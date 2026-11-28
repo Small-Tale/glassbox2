@@ -90,17 +90,24 @@ test(
   },
 );
 
-test('HS2-5TFS63 comparison captures real states at desktop and compact widths', { timeout: 180_000 }, async () => {
-  const cases = {
-    'workbench-error-narrow-dark': 'Repository folder not found.',
-    'workbench-empty-medium-light': 'No Changed Files',
-    'workbench-loading-wide-dark': 'Git Repository',
-  };
-  for (const [id, content] of Object.entries(cases)) {
-    const scene = comparisonScenes.find((entry) => entry.id === id);
-    assert(scene, id);
-    const artifacts = await runScene(scene);
-    const svg = artifacts[id + '.svg'].toString('utf8');
-    assert(accessibleText(svg).toLowerCase().includes(content.toLowerCase()), id + ' shows the expected state');
-  }
-});
+test(
+  'HS2-5TFS63 GB2-Q71QW4 comparison captures real states and repeats the compact error exactly',
+  { timeout: 180_000 },
+  async () => {
+    const cases = [
+      { id: 'workbench-error-narrow-dark', content: 'Repository folder not found.', repeats: 3 },
+      { id: 'workbench-empty-medium-light', content: 'No Changed Files', repeats: 1 },
+      { id: 'workbench-loading-wide-dark', content: 'Git Repository', repeats: 1 },
+    ];
+    for (const { id, content, repeats } of cases) {
+      const scene = comparisonScenes.find((entry) => entry.id === id);
+      assert(scene, id);
+      const runs = await runRepeatedScene(scene, repeats);
+      const differing = differingArtifacts(runs);
+      await retainDivergentCaptures(runs, differing);
+      assert.deepEqual(differing, [], id + ' repeats byte for byte');
+      const svg = runs[0][id + '.svg'].toString('utf8');
+      assert(accessibleText(svg).toLowerCase().includes(content.toLowerCase()), id + ' shows the expected state');
+    }
+  },
+);

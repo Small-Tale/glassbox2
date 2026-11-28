@@ -7,10 +7,12 @@ showcase (`HS2-WRKR5E`) and the version-comparison suite (`HS2-5TFS63`) share th
 
 ## Run it
 
-Build the host and the client once, then run a suite:
+Install the locked web dependencies and their bundled Chromium, then build the host and client once.
 
 ```
-cargo build -p glassbox-server
+npm --prefix clients/web ci
+npm --prefix clients/web exec -- playwright install chromium
+cargo build --locked -p glassbox-server
 npm --prefix clients/web run build
 npm --prefix clients/web run demo:capture -- --suite comparison --runs 3
 ```
@@ -23,8 +25,9 @@ npm --prefix clients/web run demo:capture -- --suite comparison --runs 3
 | `--out`   | Output folder. The default `clients/web/demo-output/<suite>` is ignored by Git. |
 | `--showcase` | Public suite only. Write one PNG per still and one animated SVG for the hero. |
 
-Each run starts its own host and its own Chromium. The command exits non-zero and names the differing artifacts when
-runs disagree, and otherwise writes the artifacts of the last run.
+Each run starts its own host and uses Playwright's pinned Chromium with ANGLE's SwiftShader software driver
+(`GB2-Q71QW4`). The command exits non-zero and names the differing artifacts when runs disagree, and otherwise
+writes the artifacts of the last run.
 
 ## Regenerate the README showcase
 
@@ -105,9 +108,8 @@ prevent an archive from being recorded (`GB2-Q71QW4`).
 - `review-tour`, an animation: the changed files, the diff, a commented line, then the dark scheme.
 - `direct-comparison`, `image-comparison`, `review-outline` and `review-handoff` capture those focused flows.
 
-The browser tests compare three Chromium runs of each scene. The same tests run on every
-platform the web browser job covers. Determinism is within one machine: different operating systems rasterize text
-differently, so compare artifacts only between runs on the same platform.
+The browser tests compare three Chromium runs of each public scene and the compact error scene on every platform in the
+browser job. Compare artifacts from the same machine because operating systems rasterize text differently.
 
 ## Tests
 

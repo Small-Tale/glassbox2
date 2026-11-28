@@ -219,7 +219,8 @@ async function captureScene(scene, analysisFixture) {
   let browser;
   try {
     const compact = scene.viewport.width < 730;
-    browser = await chromium.launch();
+    // GB2-Q71QW4: keep the capture compositor on the bundled software driver across CI machines.
+    browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
     const context = await browser.newContext({
       viewport: scene.viewport,
       deviceScaleFactor: 1,

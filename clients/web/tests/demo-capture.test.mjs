@@ -79,6 +79,7 @@ test('HS2-5HS40W repeated runs differ when any artifact byte differs or an artif
   const same = { 'a.png': Buffer.from('x'), 'a.svg': Buffer.from('y') };
   assert.deepEqual(differingArtifacts([same]), []);
   assert.deepEqual(differingArtifacts([same, { ...same }, { ...same }]), []);
+  assert.deepEqual(differingArtifacts([same, { ...same, 'a.png': Buffer.from('y') }]), ['a.png']);
   assert.deepEqual(differingArtifacts([same, { ...same, 'a.svg': Buffer.from('z') }]), ['a.svg']);
   assert.deepEqual(differingArtifacts([same, { 'a.png': Buffer.from('x') }]), ['a.svg']);
   assert.deepEqual(differingArtifacts([{ 'b.png': Buffer.from('x') }, same]), ['a.png', 'a.svg', 'b.png']);
