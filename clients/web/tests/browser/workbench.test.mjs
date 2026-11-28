@@ -888,6 +888,77 @@ test('GB2-8T670B the image view modes fit a narrow toolbar', { timeout: 60_000 }
   });
 });
 
+test('GB2-N9HQJT the built Workbench keeps changed files selectable in every order', { timeout: 30_000 }, async () => {
+  await withWorkbench(
+    async (page, url, { repo }, settings) => {
+      await mkdir(settings, { recursive: true });
+      await writeFile(
+        join(settings, 'settings.json'),
+        JSON.stringify({
+          version: 1,
+          appearance: 'system',
+          analysis: { provider: 'desktop', model: 'fixture', guidance_topics: [] },
+        }),
+      );
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const fileTree = page.getByRole('tree', { name: 'Changed Files', exact: true });
+      const rows = fileTree.getByRole('treeitem');
+      const fileRows = fileTree.locator('[role="treeitem"][data-item-id^="file:"]');
+      const labels = () => rows.evaluateAll((items) => items.map((item) => item.textContent?.trim() ?? ''));
+      const files = ['bundle.ts', 'flow.dot', 'long.txt', 'mark.svg'];
+      const assertRoster = async () => {
+        assert.equal(await fileRows.count(), files.length);
+        for (const name of files) assert.equal(await fileRows.filter({ hasText: name }).count(), 1, name);
+      };
+      const select = async (name) => {
+        await fileRows.filter({ hasText: name }).click();
+        await page.getByRole('heading', { name, exact: true }).waitFor();
+      };
+      const assertBefore = async (group, file, followingGroup) => {
+        const names = await labels();
+        const start = names.findIndex((name) => name.startsWith(group));
+        const middle = names.findIndex((name) => name.includes(file));
+        const end = names.findIndex((name) => name.startsWith(followingGroup));
+        assert(start >= 0 && start < middle && middle < end, JSON.stringify(names));
+      };
+
+      await page.goto(url);
+      await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+      await button('Open Comparison').click();
+      await page.getByText('A to Z by path.', { exact: true }).waitFor();
+      await assertRoster();
+
+      await page.locator('[data-segment-value="risk"]').click();
+      await fileTree.getByText('Highest Risk First', { exact: true }).waitFor();
+      await fileTree.getByText('Not Analyzed', { exact: true }).waitFor();
+      await assertRoster();
+      await assertBefore('Highest Risk First', 'long.txt', 'Not Analyzed');
+      await select('long.txt');
+      await page.locator('.text-diff').getByText('new 0', { exact: true }).waitFor();
+
+      await page.locator('[data-segment-value="narrative"]').click();
+      await fileTree.getByText('Review in This Order', { exact: true }).waitFor();
+      await fileTree.getByText('Not in the Narrative', { exact: true }).waitFor();
+      await assertRoster();
+      await assertBefore('Review in This Order', 'bundle.ts', 'Not in the Narrative');
+      await select('bundle.ts');
+      await page.locator('.text-diff').getByText('export const revision = 2;', { exact: true }).waitFor();
+
+      await page.locator('[data-segment-value="path"]').click();
+      await page.getByText('A to Z by path.', { exact: true }).waitFor();
+      await assertRoster();
+      const pathLabels = await fileRows.allTextContents();
+      assert.deepEqual(
+        pathLabels.map((label) => files.find((name) => label.includes(name))),
+        files,
+      );
+      await select('mark.svg');
+      await page.getByRole('img', { name: 'After image' }).waitFor();
+    },
+    { provider: true },
+  );
+});
+
 // HS2-B5K6GM: a cited commit opens in a new tab at the cited line and leaves the original review as it was.
 test(
   'HS2-B5K6GM a cited commit opens in a new review tab and the original review is untouched',
