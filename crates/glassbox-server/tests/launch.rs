@@ -3,6 +3,7 @@
 // launcher cannot be shimmed because System32 wins over PATH).
 #![cfg(unix)]
 
+use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::os::unix::fs::PermissionsExt;
@@ -137,4 +138,77 @@ fn a_browser_that_cannot_be_opened_does_not_stop_the_host() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+#[test]
+fn concurrent_local_comparisons_reuse_one_host_until_the_current_build_changes() {
+    let scratch = tempfile::tempdir().unwrap();
+    let directory = scratch.path();
+    shim(directory);
+    let repo = directory.join("repo & notes");
+    let build = directory.join("build-123456");
+    let assets = build.join("web");
+    fs::create_dir(&repo).unwrap();
+    fs::create_dir_all(assets.join("ux-demo")).unwrap();
+    for page in ["index.html", "ux-demo/index.html"] {
+        fs::write(assets.join(page), "<!doctype html>").unwrap();
+    }
+    let marker = directory.join("current");
+    fs::write(&marker, "build-123456\n").unwrap();
+    let executable = build.join("glassbox-server");
+    fs::copy(env!("CARGO_BIN_EXE_glassbox-server"), &executable).unwrap();
+    // A leftover state file cannot send the browser to an old address once its host lock is free.
+    fs::write(build.join("address"), "127.0.0.1:1").unwrap();
+    let before = "a".repeat(40);
+    let after = "b".repeat(40);
+    let launch_range = || {
+        Command::new(&executable)
+            .args(["--open-local-range", &before, &after])
+            .current_dir(&repo)
+            .env("PATH", directory)
+            .env("GLASSBOX_SETTINGS_DIRECTORY", directory.join("settings"))
+            .env("GLASSBOX_FEEDBACK_DIRECTORY", directory.join("feedback"))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap()
+    };
+    let first = launch_range();
+    let second = launch_range();
+    let urls = [first, second].map(|child| {
+        let output = child.wait_with_output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    });
+    assert_eq!(urls[0], urls[1]);
+    let address = fs::read_to_string(build.join("address")).unwrap();
+    assert_ne!(address, "127.0.0.1:1");
+    assert!(health(&address).starts_with("HTTP/1.1 200"));
+    assert!(urls[0].starts_with(&format!("http://{address}/?open=range&directory=")));
+    assert!(urls[0].ends_with(&format!("repo+%26+notes&before={before}&after={after}")));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if opened(directory) == vec![format!("1|{}", urls[0]); 2] {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "both launches must hand the URL to the opener"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    fs::write(marker, "build-replaced\n").unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while TcpStream::connect(&address).is_ok() {
+        assert!(
+            Instant::now() < deadline,
+            "the old host did not retire after a rebuild"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }

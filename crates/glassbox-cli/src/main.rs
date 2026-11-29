@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::{Command, ExitStatus};
 
 mod group;
+mod local_review;
 mod register;
 
 const TOOL_COMMAND: &str = r#"if [ -n "$GLASSBOX_DIFFTOOL_SELF" ]; then "$GLASSBOX_DIFFTOOL_SELF" --git-difftool "$LOCAL" "$REMOTE"; else glassbox-cli --git-difftool "$LOCAL" "$REMOTE"; fi"#;
@@ -84,6 +85,9 @@ fn run(args: Vec<OsString>) -> io::Result<i32> {
     }
 
     reject_tool_overrides(&args)?;
+    if let Some(status) = local_review::open(&args)? {
+        return Ok(exit_code(status));
+    }
     let executable = env::current_exe()?;
     #[cfg(windows)]
     let executable = executable.to_string_lossy().replace('\\', "/");

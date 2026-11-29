@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseReviewLink, reviewLinkUrl } from '../src/components/review/review-link.ts';
+import { parseRangeLink, parseReviewLink, reviewLinkUrl } from '../src/components/review/review-link.ts';
 
 // HS2-B5K6GM: the deep link for a cited commit round-trips and refuses anything malformed.
 const target = { directory: '/work/my repo', commit: 'abcdef1234', path: 'src/a&b.ts', line: 42 };
+
+test('GB2-EVPW1F reads a CLI range with an escaped path and two full hashes', () => {
+  const range = { directory: '/tmp/repo & β', before: 'a'.repeat(40), after: 'b'.repeat(40) };
+  const query = new URLSearchParams({ open: 'range', ...range });
+  assert.deepEqual(parseRangeLink(query.toString()), range);
+  assert.equal(parseReviewLink(query.toString()), null);
+  query.set('after', '--all');
+  assert.equal(parseRangeLink(query.toString()), null);
+  query.set('after', 'b'.repeat(64));
+  query.delete('directory');
+  assert.equal(parseRangeLink(query.toString()), null);
+});
 
 test('a cited commit link round-trips through a page address', () => {
   const url = new URL(reviewLinkUrl('http://127.0.0.1:4100', target));

@@ -6,7 +6,7 @@ import { createReviewSourceState } from '../src/components/review/review-source.
 const source = { kind: 'paths', before: '/before', after: '/after' };
 const review = { identity: 'project', branch: null, comparison: 'Direct comparison', files: [] };
 
-test('only single-file difftool launches automatically select the changed file', async () => {
+test('single-file difftool launches automatically select the changed file', async () => {
   const first = { path: 'a.ts', previous_path: null, status: 'modified' };
   const second = { path: 'b.ts', previous_path: null, status: 'modified' };
   let files = [first];
@@ -21,6 +21,34 @@ test('only single-file difftool launches automatically select the changed file',
   assert.equal(state.selected.value, undefined);
   files = [];
   await state.open(difftool);
+  assert.equal(state.selected.value, undefined);
+});
+
+test('GB2-EVPW1F opens a range with the first changed file selected and fills the source form', async () => {
+  const range = { directory: '/work/repo', before: 'a'.repeat(40), after: 'b'.repeat(40) };
+  const files = [
+    { path: 'a.ts', previous_path: null, status: 'modified' },
+    { path: 'b.ts', previous_path: null, status: 'modified' },
+  ];
+  let next = files;
+  const state = createReviewSourceState(undefined, async (request) => {
+    assert.deepEqual(request, {
+      kind: 'git',
+      directory: range.directory,
+      mode: { kind: 'range', before: range.before, after: range.after },
+    });
+    return { ...review, files: next };
+  });
+  await state.openRange(range);
+  assert.equal(state.selected.value, 0);
+  assert.equal(state.gitMode.value, 'range');
+  assert.deepEqual(state.fields.value, {
+    repository: range.directory,
+    'from-revision': range.before,
+    'to-revision': range.after,
+  });
+  next = [];
+  await state.openRange(range);
   assert.equal(state.selected.value, undefined);
 });
 

@@ -32,6 +32,8 @@
     "catalog:generate": "kerf-component-catalog --write",
     "catalog:check": "kerf-component-catalog --check",
     "dev": "vite",
+    "dev:rebuild": "node scripts/rebuild.mjs dev",
+    "prod:rebuild": "node scripts/rebuild.mjs release",
     "build": "vite build",
     "test:browser": "node --test tests/browser/*.test.mjs",
     "test:structure": "node --test tests/structure.test.mjs",

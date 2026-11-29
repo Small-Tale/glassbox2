@@ -7,6 +7,7 @@ rust-version.workspace = true
 [dependencies]
 axum.workspace = true
 base64 = "0.22"
+form_urlencoded = "1"
 fs2 = "0.4"
 glassbox-ai = { path = "../glassbox-ai", default-features = false }
 glassbox-comparison = { path = "../glassbox-comparison" }
@@ -17,7 +18,7 @@ serde_json.workspace = true
 sha2 = "0.10"
 tempfile.workspace = true
 glassbox-settings.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["time"] }
 tower-http.workspace = true
 tree-sitter = "0.25.10"
 tree-sitter-rust = "0.24"

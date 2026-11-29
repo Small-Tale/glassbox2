@@ -23,6 +23,12 @@ Git subprocess state. Text hunk parsing and media presentation are tracked in
 
 ## Git difftool
 
+After installing the [local browser launcher](hosting.md#local-rebuild-and-launch),
+`glassbox-cli <before> <after>` opens a repository-based commit range in the
+browser when both arguments resolve to commits. An explicit
+`GLASSBOX_DIFFTOOL_CLIENT` value or Git options such as `--dir-diff` select the
+Git difftool behavior below.
+
 `glassbox-cli` runs Git's difftool with Glassbox selected for that invocation.
 Git interprets revision, pathspec and difftool arguments. For example:
 

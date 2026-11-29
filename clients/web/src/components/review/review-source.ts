@@ -1,5 +1,7 @@
 import { signal } from 'kerfjs';
 
+import type { RangeTarget } from './review-link.js';
+
 export const gitModes = [
   { value: 'working_tree', label: 'Working Tree' },
   { value: 'staged', label: 'Staged Changes' },
@@ -115,6 +117,15 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
     }
   }
 
+  async function openRange({ directory, before, after }: RangeTarget) {
+    sourceKind.value = 'git';
+    gitMode.value = 'range';
+    fields.value = { repository: directory, 'from-revision': before, 'to-revision': after };
+    const input = { kind: 'git', directory, mode: { kind: 'range', before, after } } as const;
+    await open(input);
+    if (activeSource.value === input && (review.value?.files.length ?? 0) > 0) selected.value = 0;
+  }
+
   async function runFileAction(action: FileAction) {
     const index = selected.value;
     const source = activeSource.value;
@@ -149,6 +160,7 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
     fields,
     open,
     openDifftool,
+    openRange,
   };
 }
 

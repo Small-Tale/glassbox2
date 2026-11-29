@@ -268,6 +268,46 @@ test('built workbench reviews Git and direct files with persistent preferences',
   await withWorkbench(exerciseWorkbench);
 });
 
+test('GB2-EVPW1F opens the requested commit range and selects its first diff', { timeout: 60_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', windowsHide: true }).trim();
+    const before = git('rev-parse', 'HEAD');
+    git('add', 'bundle.ts');
+    git(
+      '-c',
+      'commit.gpgsign=false',
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.invalid',
+      'commit',
+      '-qm',
+      'second',
+    );
+    const after = git('rev-parse', 'HEAD');
+    await writeFile(join(repo, 'bundle.ts'), 'export const revision = 99;\n');
+    const address = new URL(url);
+    address.search = new URLSearchParams({ open: 'range', directory: repo, before, after }).toString();
+    await page.goto(address.href);
+    const diff = page.locator('.text-diff');
+    const line = page.getByRole('button', { name: 'Add Comment to After Line 1', exact: true });
+    await line.waitFor();
+    assert.match(await diff.textContent(), /revision = 1/u);
+    assert.match(await diff.textContent(), /revision = 2/u);
+    assert.doesNotMatch(await diff.textContent(), /revision = 99/u);
+    for (const width of [1440, 900, 400, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await line.waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await capture(page, `GB2-EVPW1F-range-${width}`);
+    }
+    await page.getByRole('button', { name: 'Change Source', exact: true }).click();
+    assert.equal(await page.getByRole('textbox', { name: 'Repository Path', exact: true }).inputValue(), repo);
+    assert.equal(await page.getByRole('textbox', { name: 'From Revision', exact: true }).inputValue(), before);
+    assert.equal(await page.getByRole('textbox', { name: 'To Revision', exact: true }).inputValue(), after);
+  });
+});
+
 test('HS2-V6962Y keeps wrapped code within its diff row after a compact resize', { timeout: 60_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
     const text = 'export async function writeBundle(review: Review) { return bundlePath(review.id); }';

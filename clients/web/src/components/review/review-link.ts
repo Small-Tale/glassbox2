@@ -4,6 +4,21 @@ export type CommitTarget = { directory: string; commit: string; path: string; li
 /** What following a commit citation answers: a target to open in a new review instead of a destination. */
 export type CommitLink = CommitTarget & { kind: 'commit' };
 
+/** A comparison from the installed Glassbox CLI (GB2-EVPW1F). */
+export type RangeTarget = { directory: string; before: string; after: string };
+
+export function parseRangeLink(search: string): RangeTarget | null {
+  const query = new URLSearchParams(search);
+  if (query.get('open') !== 'range') return null;
+  const directory = query.get('directory');
+  const before = query.get('before');
+  const after = query.get('after');
+  const hash = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu;
+  if (directory === null || directory === '' || before === null || after === null) return null;
+  if (!hash.test(before) || !hash.test(after)) return null;
+  return { directory, before, after };
+}
+
 /**
  * The address of a new review at a cited commit, on the same origin so the host and its saved state are shared.
  * The query is the deep-link scheme: `open=commit` with the repository, commit, file and line.

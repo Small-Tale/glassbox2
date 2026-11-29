@@ -1,5 +1,23 @@
 # Web and Tauri host
 
+## Local rebuild and launch
+
+From `clients/web`, run `npm ci` once, then `npm run dev:rebuild` or
+`npm run prod:rebuild` (`GB2-EVPW1F`). Both commands build the Rust server and
+CLI, build the web client, and install `glassbox-cli` into Cargo's install
+root. The development command builds debug binaries and web source maps. The
+production command builds optimized binaries and web assets. The last command
+you run selects the build used by the installed CLI.
+
+Run `glassbox-cli <before> <after>` from any directory within the Git checkout
+you want to review. Both arguments can be full hashes, abbreviated hashes, or
+references such as `HEAD~1` and `HEAD`. The launcher opens the commit range in
+the default browser and prints its URL. It starts a loopback host on the first
+launch and reuses it for subsequent comparisons. A rebuild of that profile
+retires its previous host. Launching another profile uses its own host.
+
+## Manual host launch
+
 For the browser client, run `npm --prefix clients/web ci`,
 `npm --prefix clients/web run build`, then
 `cargo run -p glassbox-server -- --assets clients/web/dist`. Open the loopback address

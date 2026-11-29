@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use glassbox_server::{DifftoolInput, LocalHost, browser};
 
+mod local_build;
+
 /// The terminal launch options (HS2-M7CXQV). Everything after the options is the Git difftool
 /// input, so these options stay compatible with `--difftool <before> <after>`.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -42,6 +44,13 @@ fn parse(args: &[OsString]) -> io::Result<Launch> {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    match args.as_slice() {
+        [flag, before, after] if flag == "--open-local-range" => {
+            return local_build::open_range(before, after);
+        }
+        [flag] if flag == "--serve-local-build" => return local_build::serve().await,
+        _ => {}
+    }
     let launch = parse(&args)?;
     let assets = launch
         .assets

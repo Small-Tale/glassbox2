@@ -53,6 +53,12 @@ and `npm --prefix clients/web run check` to verify the client. Start Vite with
 `npm --prefix clients/web run dev` and open `/ux-demo` for the component
 catalog. See the [UI conventions](clients/web/docs/ui-conventions.md) for Kerf guidance.
 
+To rebuild and install the local browser launcher, run `npm run dev:rebuild`
+from `clients/web`. Use `npm run prod:rebuild` for optimized Rust and web builds.
+With Cargo's `bin` directory on `PATH`, switch to the repository you want to
+review and run `glassbox-cli <before-commit> <after-commit>`. The browser opens
+the range with its first changed file selected. See [local launcher details](docs/hosting.md#local-rebuild-and-launch).
+
 ## Web coding conventions
 
 Use the Hot Sheet 2 web client as the reference for Glassbox TypeScript and Kerf
