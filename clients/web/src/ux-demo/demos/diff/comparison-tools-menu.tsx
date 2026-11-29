@@ -5,6 +5,7 @@ import { signal } from 'kerfjs';
 import { Columns2, ListTree, Rows2, Search, WrapText } from 'lucide';
 
 import { ComparisonToolsMenu, wireComparisonToolsMenu } from '../../../components/diff/comparison-tools-menu.js';
+import { comparisonContentExamples } from './comparison-content-examples.js';
 
 const id = 'demo-comparison-tools';
 const chosen = signal('Nothing chosen yet.');
@@ -40,6 +41,26 @@ export function ComparisonToolsMenuDemo() {
         <Text role="status" rootAttributes={{ 'data-demo-tools-result': '' }}>
           {chosen.value}
         </Text>
+      </CatalogExample>
+      {comparisonContentExamples()}
+      <CatalogExample label="Long Tool Labels" viewport={{ width: 'sidebar' }}>
+        <Toolbar
+          label="Comparison"
+          trailing={
+            <ComparisonToolsMenu
+              id={id}
+              tools={[
+                {
+                  action: 'demo:find',
+                  label: 'Find the Selected Identifier in Changed and Unchanged Lines',
+                  icon: Search,
+                  iconName: 'search',
+                },
+                { action: 'demo:inline', label: 'Inline', icon: Rows2, iconName: 'rows-2', checked: true },
+              ]}
+            />
+          }
+        />
       </CatalogExample>
     </CatalogExampleStack>
   );

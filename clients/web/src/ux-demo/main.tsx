@@ -5,6 +5,7 @@ import '@kerfjs/ui/popup-menu/register';
 import './style.css';
 
 import { Catalog, type CatalogBackgroundStyle, CatalogExample } from '@kerfjs/ui/catalog';
+import { Pane } from '@kerfjs/ui/pane';
 import { Text } from '@kerfjs/ui/text';
 import { wireCatalog } from '@kerfjs/ui/wire-catalog';
 import { wireToolbarVisibility } from '@kerfjs/ui/wire-toolbar-visibility';
@@ -37,8 +38,10 @@ import { wireRendererDialogDemo } from './demos/settings/renderer-dialog.js';
 import { wireStorageDialogDemo } from './demos/settings/storage-dialog.js';
 
 const urlParam = 'component';
+const params = new URLSearchParams(location.search);
 // HS2-S9EG8B: ids are qualified by Kerf's composed catalog; a bare Glassbox id from an older link still resolves.
-const initial = resolveCatalogId(new URLSearchParams(location.search).get(urlParam)) ?? defaultEntry;
+const initial = resolveCatalogId(params.get(urlParam)) ?? defaultEntry;
+const comparisonDemo = params.get('comparison') === '1' ? demoIdOf(initial) : undefined;
 const active = signal(initial);
 const expandedGroups = signal<ReadonlySet<string>>(new Set([graph.entries.get(initial)?.package ?? '']));
 const showDiscouraged = signal(false);
@@ -61,6 +64,9 @@ void effect(() => {
 });
 
 mount(root, () => {
+  if (comparisonDemo !== undefined) {
+    return <Pane fill>{componentDemos[comparisonDemo]()}</Pane>;
+  }
   const id = active.value;
   const demo = demoIdOf(id);
   return (

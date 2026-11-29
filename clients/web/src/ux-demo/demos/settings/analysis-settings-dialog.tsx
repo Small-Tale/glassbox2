@@ -11,20 +11,50 @@ import {
 } from '../../../components/settings/analysis-settings-state.js';
 
 const id = 'demo-analysis-settings';
-let preferences: AnalysisPreferences = { provider: 'desktop', model: null, guidance_topics: ['testing'] };
-const state = createAnalysisSettingsState(
-  () =>
+const provider = { id: 'desktop', name: 'Desktop Adapter', executable: '/opt/glassbox/desktop-adapter' };
+type ReadSettings = NonNullable<Parameters<typeof createAnalysisSettingsState>[0]>;
+function fixtureRead(providers: (typeof provider)[]): ReadSettings {
+  return () =>
     Promise.resolve({
-      preferences,
-      providers: [{ id: 'desktop', name: 'Desktop Adapter', executable: '/opt/glassbox/desktop-adapter' }],
-    }),
-  () => Promise.resolve(['Standard', 'Compact']),
-  (value) => {
-    preferences = value;
-    return Promise.resolve();
+      preferences: { provider: providers[0]?.id ?? null, model: null, guidance_topics: ['testing'] },
+      providers,
+    });
+}
+const fixtures = [
+  { id, label: 'Provider and Guidance Preferences', read: fixtureRead([provider]) },
+  { id: `${id}-empty`, label: 'No Available Providers', read: fixtureRead([]) },
+  {
+    id: `${id}-loading`,
+    label: 'Reading AI Settings',
+    read: () => new Promise<Awaited<ReturnType<ReadSettings>>>(() => undefined),
   },
-);
-void state.refresh();
+  {
+    id: `${id}-error`,
+    label: 'AI Settings Read Error',
+    read: () => Promise.reject(new Error('AI settings are temporarily unavailable.')),
+  },
+  {
+    id: `${id}-overflow`,
+    label: 'Long Provider Name',
+    read: fixtureRead([
+      { ...provider, name: 'Desktop Adapter for release-candidate compatibility and migration review' },
+    ]),
+  },
+].map((fixture) => {
+  let preferences: AnalysisPreferences | undefined;
+  const state = createAnalysisSettingsState(
+    async () => {
+      const view = await fixture.read();
+      return { ...view, preferences: preferences ?? view.preferences };
+    },
+    () => Promise.resolve(['Standard', 'Compact']),
+    (value) => {
+      preferences = value;
+      return Promise.resolve();
+    },
+  );
+  return { ...fixture, state };
+});
 
 export function AnalysisSettingsDialogDemo() {
   return (
@@ -32,13 +62,21 @@ export function AnalysisSettingsDialogDemo() {
       <CatalogExample label="Toolbar Action">
         <AnalysisSettingsAction id={id} />
       </CatalogExample>
-      <CatalogExample label="Provider and Guidance Preferences" viewport={{ width: 'full' }}>
-        <AnalysisSettingsDialog id={id} state={state} embedded />
-      </CatalogExample>
+      {fixtures.map((fixture) => (
+        <CatalogExample label={fixture.label} viewport={{ width: 'full' }}>
+          <AnalysisSettingsDialog id={fixture.id} state={fixture.state} embedded />
+        </CatalogExample>
+      ))}
     </CatalogExampleStack>
   );
 }
 
 export function wireAnalysisSettingsDialogDemo(root: HTMLElement) {
-  return wireAnalysisSettingsDialog(root, id, state);
+  const disposers = fixtures.map((fixture) => {
+    void fixture.state.refresh();
+    return wireAnalysisSettingsDialog(root, fixture.id, fixture.state);
+  });
+  return () => {
+    for (const dispose of disposers) dispose();
+  };
 }

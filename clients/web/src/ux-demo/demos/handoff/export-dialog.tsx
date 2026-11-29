@@ -19,22 +19,62 @@ const preview: ExportPreview = {
   },
   message: null,
 };
-const state = createExportState(
-  () => Promise.resolve(preview),
-  () => Promise.resolve({ ticket: 'FN-4QX8M2', batch_id: 'example' }),
-);
-void state.open({ kind: 'difftool' }, () => Promise.resolve(true));
+const fixtures = [
+  { id, label: 'Full Review Delivery', read: () => Promise.resolve(preview) },
+  {
+    id: `${id}-empty`,
+    label: 'No Review Feedback',
+    read: () =>
+      Promise.resolve({
+        ...preview,
+        feedback: { threads: 0, replies: 0, attachments: 0, paths: [], entries: [] },
+      }),
+  },
+  {
+    id: `${id}-loading`,
+    label: 'Finding the Hot Sheet Project',
+    read: () => new Promise<ExportPreview>(() => undefined),
+  },
+  {
+    id: `${id}-error`,
+    label: 'Hot Sheet Project Error',
+    read: () => Promise.reject(new Error('The Hot Sheet project could not be opened.')),
+  },
+  {
+    id: `${id}-overflow`,
+    label: 'Long Hot Sheet Project Name',
+    read: () =>
+      Promise.resolve({
+        ...preview,
+        destination: {
+          name: 'Fieldnotes Compatibility Review Across Release Candidates and Long-Running Branches',
+          path: 'Fieldnotes.hs2',
+        },
+      }),
+  },
+].map((fixture) => ({
+  ...fixture,
+  state: createExportState(fixture.read, () => Promise.resolve({ ticket: 'FN-4QX8M2', batch_id: 'example' })),
+}));
 
 export function ExportDialogDemo() {
   return (
     <CatalogExampleStack label="Hot Sheet Export" rootAttributes={{ 'data-demo': 'export-dialog' }}>
-      <CatalogExample label="Full Review Delivery" viewport={{ width: 'full' }}>
-        <ExportDialog id={id} state={state} embedded />
-      </CatalogExample>
+      {fixtures.map((fixture) => (
+        <CatalogExample label={fixture.label} viewport={{ width: 'full' }}>
+          <ExportDialog id={fixture.id} state={fixture.state} embedded />
+        </CatalogExample>
+      ))}
     </CatalogExampleStack>
   );
 }
 
 export function wireExportDialogDemo(root: HTMLElement) {
-  return wireExportDialog(root, id, state).stop;
+  const stops = fixtures.map((fixture) => {
+    void fixture.state.open({ kind: 'difftool' }, () => Promise.resolve(true));
+    return wireExportDialog(root, fixture.id, fixture.state).stop;
+  });
+  return () => {
+    for (const stop of stops) stop();
+  };
 }

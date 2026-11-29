@@ -26,10 +26,13 @@ import {
   wireReviewWorkbench,
 } from '../../../components/review/review-workbench.js';
 import { SourceContext } from '../../../components/review/source-context.js';
+import { comparisonContentExamples } from './comparison-content-examples.js';
 
 const id = 'catalog-text-diff';
 const workbench = createReviewWorkbenchState();
 const state = createTextDiffState();
+const unwrapped = createTextDiffState();
+unwrapped.wrap.value = false;
 const contextId = 'catalog-text-diff-context';
 const findId = 'catalog-text-diff-find';
 const find = createFindState();
@@ -197,6 +200,24 @@ export function TextDiffDemo() {
             line: 2,
             index: null,
             text: 'type ReviewId = string;\nexport function bundlePath(id: ReviewId) {\n  return id + ".md";\n}',
+          }}
+          snapshot
+        />
+      </CatalogExample>
+      {comparisonContentExamples()}
+      <CatalogExample label="Long Unwrapped Line" viewport={{ width: 'medium' }}>
+        <TextDiff
+          hunks={[]}
+          path="src/bundle.ts"
+          state={unwrapped}
+          definition={{
+            path: 'src/bundle.ts',
+            side: 'after',
+            revision: 'fixture',
+            diff_revision: null,
+            line: 1,
+            index: null,
+            text: 'export const review = resolveRepositoryCompatibilityResultsForReleaseCandidatesWithLongRunningBranches();',
           }}
           snapshot
         />

@@ -9,49 +9,105 @@ import { createAnalysisState } from '../../../components/analysis/analysis-state
 
 const id = 'demo-analysis-controls';
 const selection = { path: 'src/bundle.ts', revision: 'sample' };
-const state = createAnalysisState(() => undefined, {
-  start: (_, mode) =>
-    Promise.resolve({
-      id: 1,
-      status: 'complete',
-      result: {
-        files: [
-          {
-            ...selection,
-            analysis:
-              mode === 'risk'
-                ? { kind: 'risk', rationale: 'Review concurrent writes.' }
-                : {
-                    kind: 'guidance',
-                    overview: 'Review the new bundle writer.',
-                    steps: [
-                      { side: 'after', line: 23, text: 'Start with the temporary filename.' },
-                      { side: 'after', line: 24, text: 'Check that writes use different paths.' },
-                    ],
+type AnalysisOptions = NonNullable<Parameters<typeof createAnalysisState>[1]>;
+const available: AnalysisOptions['start'] = (_, mode) =>
+  Promise.resolve({
+    id: 1,
+    status: 'complete',
+    result: {
+      files: [
+        {
+          ...selection,
+          analysis:
+            mode === 'risk'
+              ? { kind: 'risk', rationale: 'Review concurrent writes.' }
+              : {
+                  kind: 'guidance',
+                  overview: 'Review the new bundle writer.',
+                  steps: [
+                    { side: 'after', line: 23, text: 'Start with the temporary filename.' },
+                    { side: 'after', line: 24, text: 'Check that writes use different paths.' },
+                  ],
+                },
+        },
+      ],
+      skipped: [],
+    },
+  });
+const fixtures = [
+  { id, label: 'Independent Review Controls', start: available, enabled: true },
+  { id: `${id}-empty`, label: 'No Analysis Requested', start: available, enabled: false },
+  {
+    id: `${id}-loading`,
+    label: 'Starting Analysis',
+    start: () => new Promise<Awaited<ReturnType<AnalysisOptions['start']>>>(() => undefined),
+    enabled: true,
+  },
+  {
+    id: `${id}-error`,
+    label: 'Analysis Provider Unavailable',
+    start: () => Promise.resolve({ id: 1, status: 'unavailable' as const, message: 'The provider is unavailable.' }),
+    enabled: true,
+  },
+  {
+    id: `${id}-overflow`,
+    label: 'Long Guidance Step',
+    start: () =>
+      Promise.resolve({
+        id: 1,
+        status: 'complete' as const,
+        result: {
+          files: [
+            {
+              ...selection,
+              analysis: {
+                kind: 'guidance' as const,
+                overview: 'Review the bundle writer.',
+                steps: [
+                  {
+                    side: 'after' as const,
+                    line: 23,
+                    text: 'Check that independent reviews use different temporary paths, preserve their previous revisions, and can recover after an interrupted replacement without losing an editable draft.',
                   },
-          },
-        ],
-        skipped: [],
-      },
-    }),
-  status: () => Promise.resolve({ id: 1, status: 'unavailable', message: 'The provider is unavailable.' }),
-  cancel: () => Promise.resolve({ id: 1, status: 'cancelled' }),
-  wait: () => Promise.resolve(),
+                ],
+              },
+            },
+          ],
+          skipped: [],
+        },
+      }),
+    enabled: true,
+  },
+].map((fixture) => {
+  const state = createAnalysisState(() => undefined, {
+    start: fixture.start,
+    status: () => Promise.resolve({ id: 1, status: 'unavailable', message: 'The provider is unavailable.' }),
+    cancel: () => Promise.resolve({ id: 1, status: 'cancelled' }),
+    wait: () => Promise.resolve(),
+  });
+  state.setSource({ kind: 'difftool' });
+  return { ...fixture, state };
 });
-state.setSource({ kind: 'difftool' });
-void state.toggle('guidance', selection);
 
 export function AnalysisControlsDemo() {
   return (
     <CatalogExampleStack label="Review Analysis" rootAttributes={{ 'data-demo': 'analysis-controls' }}>
-      <CatalogExample label="Independent Review Controls">
-        <AnalysisControls id={id} state={state} />
-        <AnalysisContext id={id} state={state} selection={selection} />
-      </CatalogExample>
+      {fixtures.map((fixture) => (
+        <CatalogExample label={fixture.label} viewport={{ width: 'compact' }}>
+          <AnalysisControls id={fixture.id} state={fixture.state} />
+          <AnalysisContext id={fixture.id} state={fixture.state} selection={selection} />
+        </CatalogExample>
+      ))}
     </CatalogExampleStack>
   );
 }
 
 export function wireAnalysisControlsDemo(root: HTMLElement) {
-  return wireAnalysisControls(root, id, state, () => selection);
+  const stops = fixtures.map((fixture) => {
+    if (fixture.enabled) void fixture.state.toggle('guidance', selection);
+    return wireAnalysisControls(root, fixture.id, fixture.state, () => selection);
+  });
+  return () => {
+    for (const stop of stops) stop();
+  };
 }

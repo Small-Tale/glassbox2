@@ -42,7 +42,7 @@ type Fixture = {
   label: string;
   status: string;
   path: string;
-  outline: (side: OutlineSide) => OutlineResult;
+  outline: (side: OutlineSide) => OutlineResult | Promise<OutlineResult>;
 };
 const fixtures: Fixture[] = [
   // The declarations sit two lines lower After, as they would once a header was added.
@@ -73,6 +73,40 @@ const fixtures: Fixture[] = [
     status: 'modified',
     path: 'src/empty.ts',
     outline: (side) => ({ status: 'found', file: file(side), symbols: [], truncated: false }),
+  },
+  {
+    id: 'demo-outline-loading',
+    label: 'Reading the Outline',
+    status: 'modified',
+    path: 'src/session.ts',
+    outline: () => new Promise<OutlineResult>(() => undefined),
+  },
+  {
+    id: 'demo-outline-failed',
+    label: 'Outline Read Error',
+    status: 'modified',
+    path: 'src/session.ts',
+    outline: () => Promise.reject(new Error('The selected revision could not be read.')),
+  },
+  {
+    id: 'demo-outline-overflow',
+    label: 'Long Declaration Name',
+    status: 'modified',
+    path: 'src/session.ts',
+    outline: (side) => ({
+      status: 'found',
+      file: file(side),
+      symbols: [
+        ...symbols,
+        {
+          name: 'resolveRepositoryReviewNavigationForCompatibilityVerificationAcrossReleaseCandidates',
+          kind: 'function',
+          line: 29,
+          depth: 0,
+        },
+      ],
+      truncated: false,
+    }),
   },
 ];
 const revealed = signal('Nothing revealed yet.');

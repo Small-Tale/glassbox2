@@ -78,10 +78,36 @@ const fixtures: { id: string; label: string; readiness: Readiness }[] = [
     },
   },
 ];
-const states = fixtures.map((fixture) => ({
-  ...fixture,
-  state: createRendererState(() => Promise.resolve(fixture.readiness)),
-}));
+const states = [
+  ...fixtures.map((fixture) => ({
+    ...fixture,
+    state: createRendererState(() => Promise.resolve(fixture.readiness)),
+  })),
+  {
+    id: 'demo-renderers-loading',
+    label: 'Checking Renderer Readiness',
+    state: createRendererState(() => new Promise<Readiness>(() => undefined)),
+  },
+  {
+    id: 'demo-renderers-error',
+    label: 'Renderer Readiness Error',
+    state: createRendererState(() => Promise.reject(new Error('Renderer readiness is temporarily unavailable.'))),
+  },
+  {
+    id: 'demo-renderers-overflow',
+    label: 'Long Renderer Path',
+    state: createRendererState(() =>
+      Promise.resolve({
+        renderer: {
+          state: 'custom',
+          variable: 'GLASSBOX_CONTENT_RENDERER',
+          path: '/opt/glassbox/compatibility-verification/release-candidate-tools/diagram-conversion/glassbox-render-local',
+        },
+        formats: [format('graphviz', 'Graphviz', ['.dot', '.gv'], 'unchecked')],
+      }),
+    ),
+  },
+];
 
 export function RendererDialogDemo() {
   return (

@@ -111,9 +111,13 @@ async function repository(name, changes) {
  * Starts the host and returns its address with the fixture paths. `stop` shuts the host down and removes the run's
  * private folders; the fixture repositories stay at their fixed paths so their text is the same in every capture.
  */
-export async function startHost(analysisFixture) {
+export async function startHost(analysisFixture, overflow = false) {
   const changed = await repository('Fieldnotes', true);
   const clean = await repository('Quiet', false);
+  if (overflow) {
+    const files = Array.from({ length: 36 }, (_, index) => `review-${index + 10}-compatibility-fixture.ts`);
+    await Promise.all(files.map((file) => writeFile(join(changed, file), 'export const reviewed = false;\n')));
+  }
   const beforeFolder = join(fixtureRoot, 'Before');
   const afterFolder = join(fixtureRoot, 'After');
   await mkdir(beforeFolder, { recursive: true });

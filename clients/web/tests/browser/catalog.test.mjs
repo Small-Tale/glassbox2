@@ -219,10 +219,11 @@ test('GB2-8T670B the More Tools demo opens its menu and records the chosen entry
     const demo = page.locator('[data-demo="comparison-tools-menu"]');
     const result = demo.locator('[data-demo-tools-result]');
     await result.getByText('Nothing chosen yet.').waitFor();
-    const tools = demo.getByRole('button', { name: 'More Tools', exact: true });
+    const example = demo.getByRole('region', { name: 'Narrow Toolbar', exact: true });
+    const tools = example.getByRole('button', { name: 'More Tools', exact: true });
     await tools.waitFor();
     await tools.click();
-    const entry = (name) => page.locator('[role^="menuitem"]').filter({ hasText: new RegExp(`^${name}$`, 'u') });
+    const entry = (name) => example.locator('[role^="menuitem"]').filter({ hasText: new RegExp(`^${name}$`, 'u') });
     assert.equal(await entry('Inline').getAttribute('aria-checked'), 'true');
     assert.equal(await entry('Wrap').getAttribute('aria-checked'), 'true');
     assert.equal(await entry('Symbol Outline').isDisabled(), true, 'an unavailable tool is disabled, not hidden');

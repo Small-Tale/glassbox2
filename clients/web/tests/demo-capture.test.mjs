@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 
+import { catalogScenes } from '../demo-capture/catalog-scenes.mjs';
 import { differingArtifacts, showcaseArtifact, suiteScenes, validateScene } from '../demo-capture/scene.mjs';
 import { scenes } from '../demo-capture/scenes.mjs';
 
@@ -91,4 +92,13 @@ test('HS2-5HS40W the harness never waits for a duration', async () => {
     const source = await readFile(new URL(name, folder), 'utf8');
     assert.doesNotMatch(source, /waitForTimeout|setTimeout|\bsleep\b/u, `${name} waits on time`);
   }
+});
+
+test('GB2-KHTG30 catalog frames require explicit examples and comparison-only scenes', () => {
+  const fixture = structuredClone(catalogScenes.find(({ catalog }) => catalog === 'source-context'));
+  assert.doesNotThrow(() => validateScene(fixture));
+  assert.throws(() => validateScene({ ...fixture, suites: ['public'] }), /comparison suite/u);
+  assert.throws(() => validateScene({ ...fixture, catalog: 'invalid.id' }), /component id/u);
+  delete fixture.frames[0].example;
+  assert.throws(() => validateScene(fixture), /example label/u);
 });

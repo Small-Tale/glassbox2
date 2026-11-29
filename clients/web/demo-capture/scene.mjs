@@ -5,10 +5,11 @@
 // app reports that state, never after a pause. Loading, empty and error frames appear only when a scene asks for them.
 
 export const suiteNames = ['public', 'comparison'];
-export const sceneKinds = ['still', 'animation'];
+export const sceneKinds = ['still', 'animation', 'catalog'];
 export const schemes = ['light', 'dark'];
 /** Opt-in frame states. Every other frame is a settled review, so a capture never shows a spinner by accident. */
-export const optInStates = ['loading', 'empty', 'error'];
+export const optInStates = ['loading', 'empty', 'error', 'overflow'];
+export const componentStates = ['empty', 'loading', 'error', 'populated', 'overflow'];
 /** The named states a frame may wait for. The runner owns what each one means in the real workbench. */
 export const readyStates = [
   'source-entry',
@@ -88,6 +89,20 @@ function validateFrame(path, frame, analysis) {
   if (frame.hold !== undefined) positive(`${path}.hold`, frame.hold);
 }
 
+function validateCatalogFrame(path, frame) {
+  if (!componentStates.includes(frame?.name)) fail(path, 'catalog frame needs a component state');
+  if (typeof frame.example !== 'string' || frame.example.trim() === '')
+    fail(path, 'catalog frame needs an example label');
+  if (frame.evidence !== 'component' && frame.evidence !== 'context')
+    fail(path, 'catalog frame needs an evidence type');
+  if (frame.menu !== undefined && (typeof frame.menu !== 'string' || frame.menu.trim() === '')) {
+    fail(path, 'catalog frame menu needs a trigger label');
+  }
+  if (frame.search !== undefined && (typeof frame.search !== 'string' || frame.search.trim() === '')) {
+    fail(path, 'catalog frame search needs a query');
+  }
+}
+
 /** Checks one scene and returns it, or throws a message that names the offending path. */
 export function validateScene(scene) {
   if (typeof scene !== 'object' || scene === null) fail('', 'must be an object');
@@ -102,9 +117,16 @@ export function validateScene(scene) {
   if (!schemes.includes(scene.scheme)) fail('.scheme', `must be one of ${schemes.join(', ')}`);
   if (scene.analysis !== undefined && scene.analysis !== 'fixture') fail('.analysis', 'must be fixture');
   if (!Array.isArray(scene.frames) || scene.frames.length === 0) fail('.frames', 'needs at least one frame');
-  scene.frames.forEach((frame, index) => {
-    validateFrame(`.frames[${index}]`, frame, scene.analysis);
-  });
+  if (scene.kind === 'catalog') {
+    if (typeof scene.catalog !== 'string' || !identifier.test(scene.catalog)) fail('.catalog', 'needs a component id');
+    if (scene.suites.includes('public') || scene.analysis !== undefined) {
+      fail('.catalog', 'catalog frames are for the comparison suite');
+    }
+    scene.frames.forEach((frame, index) => validateCatalogFrame(`.frames[${index}]`, frame));
+  } else {
+    if (scene.catalog !== undefined) fail('.catalog', 'requires a catalog scene');
+    scene.frames.forEach((frame, index) => validateFrame(`.frames[${index}]`, frame, scene.analysis));
+  }
   const names = scene.frames.map((frame) => frame.name);
   if (new Set(names).size !== names.length) fail('.frames', 'frame names must be unique');
   if (scene.kind === 'still' && scene.frames.length !== 1) fail('.frames', 'a still has exactly one frame');

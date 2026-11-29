@@ -1,13 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 
+import { comparisonWidths } from './catalog-scenes.mjs';
 import { comparisonScenes } from './comparison-scenes.mjs';
+import { componentStates, schemes } from './scene.mjs';
 
-const profiles = ['wide', 'medium', 'narrow'];
-const schemes = ['light', 'dark'];
-const states = ['empty', 'loading', 'error', 'populated', 'overflow'];
+const profiles = Object.keys(comparisonWidths);
 const required = profiles.flatMap((profile) =>
-  schemes.flatMap((scheme) => states.map((state) => `${profile}/${scheme}/${state}`)),
+  schemes.flatMap((scheme) => componentStates.map((state) => `${profile}/${scheme}/${state}`)),
 );
 
 const diff = ['review-tour/diff', 'review-tour/comment', 'review-tour/dark'];
@@ -64,28 +64,46 @@ const flows = {
 };
 
 const frames = new Map();
+const catalogEvidence = new Map();
+const knownFrames = new Set();
 for (const scene of comparisonScenes) {
   const profile = scene.viewport.width >= 1080 ? 'wide' : scene.viewport.width >= 730 ? 'medium' : 'narrow';
   let scheme = scene.scheme;
   for (const frame of scene.frames) {
-    for (const step of frame.steps) if (step.action === 'appearance') scheme = step.scheme;
-    frames.set(`${scene.id}/${frame.name}`, `${profile}/${scheme}/${frame.state ?? 'populated'}`);
+    const reference = `${scene.id}/${frame.name}`;
+    if (knownFrames.has(reference)) throw new Error(`Duplicate capture frame: ${reference}`);
+    knownFrames.add(reference);
+    if (scene.catalog === undefined) {
+      for (const step of frame.steps) if (step.action === 'appearance') scheme = step.scheme;
+      frames.set(reference, `${profile}/${scheme}/${frame.state ?? 'populated'}`);
+    } else {
+      const key = `${profile}/${scheme}/${frame.name}`;
+      const evidence = catalogEvidence.get(scene.catalog) ?? [];
+      evidence.push({ frame: reference, example: frame.example, profile: key, kind: frame.evidence });
+      catalogEvidence.set(scene.catalog, evidence);
+    }
   }
 }
 
 function componentCoverage(id) {
   const alwaysVisible = id === 'review-workbench' || id === 'review-navigator';
-  const captured = alwaysVisible ? [...frames.keys()] : (components[id] ?? []);
-  const evidence = new Set(captured.map((frame) => frames.get(frame)));
-  return { id, captured, missing: required.filter((profile) => !evidence.has(profile)) };
+  const workbench = alwaysVisible ? [...frames.keys()] : (components[id] ?? []);
+  const catalog = catalogEvidence.get(id) ?? [];
+  const captured = [...workbench, ...catalog.map(({ frame }) => frame)];
+  const evidence = new Set([...workbench.map((frame) => frames.get(frame)), ...catalog.map(({ profile }) => profile)]);
+  return { id, captured, catalog, missing: required.filter((profile) => !evidence.has(profile)) };
 }
 
 const { values } = parseArgs({ options: { check: { type: 'boolean', default: false } } });
 const catalog = JSON.parse(await readFile(new URL('../component-catalog.json', import.meta.url), 'utf8'));
+const catalogIds = new Set(catalog.entries.map(({ id }) => id));
+for (const id of catalogEvidence.keys()) {
+  if (!catalogIds.has(id)) throw new Error(`Coverage references unknown catalog component: ${id}`);
+}
 const componentRows = catalog.entries.map(({ id }) => componentCoverage(id));
 const flowRows = Object.entries(flows).map(([id, captured]) => ({ id, captured }));
 const unknownFrames = new Set(
-  [...componentRows, ...flowRows].flatMap(({ captured }) => captured).filter((frame) => !frames.has(frame)),
+  [...componentRows, ...flowRows].flatMap(({ captured }) => captured).filter((frame) => !knownFrames.has(frame)),
 );
 if (unknownFrames.size > 0) throw new Error(`Coverage references missing scenes: ${[...unknownFrames].join(', ')}`);
 const missing = {

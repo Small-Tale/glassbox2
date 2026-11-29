@@ -11,6 +11,7 @@ import {
   wireTextDiffToolbar,
 } from '../../../components/diff/text-diff.js';
 import type { DiffLine, TextHunk } from '../../../components/diff/text-diff-model.js';
+import { comparisonContentExamples } from './comparison-content-examples.js';
 
 const id = 'catalog-diff-find';
 const find = createFindState();
@@ -49,6 +50,7 @@ export function DiffFindControlsDemo() {
         <DiffFindControls id={id} state={find} readout={findReadout(found)} matches={found.matches.length} />
         <TextDiff hunks={hunks} path="src/lookup.ts" state={diffState} find={found} />
       </CatalogExample>
+      {comparisonContentExamples({ empty: false })}
     </CatalogExampleStack>
   );
 }

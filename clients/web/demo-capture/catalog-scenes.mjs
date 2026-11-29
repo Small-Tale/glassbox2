@@ -1,0 +1,150 @@
+import { schemes, validateScene } from './scene.mjs';
+
+export const comparisonWidths = { wide: 1440, medium: 900, narrow: 400 };
+
+// Each value names a real CatalogExample. Context fixtures for a static component
+// are explicit, so the report can distinguish them from a component-owned state.
+const comparisonContext = {
+  empty: ['No File Selected', 'context'],
+  loading: ['Reading the Selected File', 'context'],
+  error: ['Selected File Unavailable', 'context'],
+};
+const examples = {
+  'source-context': {
+    populated: 'Git Working Tree',
+    empty: ['No Review Source', 'context'],
+    loading: ['Opening a Review Source', 'context'],
+    error: ['Review Source Unavailable', 'context'],
+    overflow: 'Long Review Source',
+  },
+  'appearance-menu': {
+    populated: 'Appearance Menu',
+    empty: 'No Saved Appearance',
+    loading: ['Reading Appearance', 'context'],
+    error: 'Appearance Read Error',
+    overflow: 'Long Appearance Status',
+  },
+  'analysis-controls': {
+    populated: 'Independent Review Controls',
+    empty: 'No Analysis Requested',
+    loading: 'Starting Analysis',
+    error: 'Analysis Provider Unavailable',
+    overflow: 'Long Guidance Step',
+  },
+  'analysis-settings-dialog': {
+    populated: 'Provider and Guidance Preferences',
+    empty: 'No Available Providers',
+    loading: 'Reading AI Settings',
+    error: 'AI Settings Read Error',
+    overflow: 'Long Provider Name',
+  },
+  'comparison-tools-menu': { populated: 'Narrow Toolbar', ...comparisonContext, overflow: 'Long Tool Labels' },
+  'context-expander': {
+    populated: 'Between Hunks',
+    empty: ['All Context Visible', 'context'],
+    loading: 'Loading',
+    error: 'Source Changed',
+    overflow: 'Long Recovery Message',
+  },
+  'diff-find-controls': {
+    populated: 'Find in a Diff',
+    ...comparisonContext,
+    empty: 'Find in a Diff',
+    overflow: 'Find in a Diff',
+  },
+  'export-dialog': {
+    populated: 'Full Review Delivery',
+    empty: 'No Review Feedback',
+    loading: 'Finding the Hot Sheet Project',
+    error: 'Hot Sheet Project Error',
+    overflow: 'Long Hot Sheet Project Name',
+  },
+  'media-diff': { populated: 'Image Review', ...comparisonContext, overflow: 'Zoomed Image' },
+  'relocation-offer': {
+    populated: 'One Match',
+    loading: 'Looking',
+    empty: 'No Match',
+    error: 'Text Not Recorded',
+    overflow: 'More Than One Match',
+  },
+  'renderer-dialog': {
+    populated: 'Local Adapter Needing Setup',
+    empty: 'No Renderer Configured',
+    loading: 'Checking Renderer Readiness',
+    error: 'Renderer Readiness Error',
+    overflow: 'Long Renderer Path',
+  },
+  'review-discussion': {
+    populated: 'Independent Threads on One Line',
+    empty: ['No Selected Discussion', 'context'],
+    loading: ['Reading Discussions', 'context'],
+    error: ['Discussions Unavailable', 'context'],
+    overflow: 'Long Discussion Preview',
+  },
+  'review-navigator': { populated: 'Git Changed Files', empty: 'Unchanged Comparison' },
+  'review-workbench': { populated: 'Responsive Workbench' },
+  'saved-review-dialog': {
+    populated: 'Reopen and Find Stale Discussions',
+    empty: 'No Saved Reviews',
+    loading: 'Loading Saved Reviews',
+    error: 'Saved Reviews Read Error',
+    overflow: 'Long Saved Review Name',
+  },
+  'share-menu': {
+    populated: 'Review Open',
+    empty: 'No Review Open',
+    loading: 'Preparing an AI Instruction',
+    error: 'AI Instruction Error',
+    overflow: 'Long Handoff Status',
+  },
+  'storage-dialog': {
+    populated: 'Usage and Cleanup',
+    empty: 'No Saved Feedback',
+    loading: 'Loading Storage Usage',
+    error: 'Storage Read Error',
+    overflow: 'Long Project Name',
+  },
+  'symbol-outline-dialog': {
+    populated: 'Both Sides',
+    empty: 'No Declarations',
+    loading: 'Reading the Outline',
+    error: 'Outline Read Error',
+    overflow: 'Long Declaration Name',
+  },
+  'text-diff': { populated: 'Text Review', ...comparisonContext, overflow: 'Long Unwrapped Line' },
+};
+
+const menus = {
+  'appearance-menu/populated': 'Appearance',
+  'appearance-menu/empty': 'Appearance',
+  'comparison-tools-menu/populated': 'More Tools',
+  'comparison-tools-menu/overflow': 'More Tools',
+  'share-menu/populated': 'Share Feedback',
+};
+const searches = {
+  'diff-find-controls/populated': 'needle',
+  'diff-find-controls/empty': 'unmatched',
+  'diff-find-controls/overflow': 'compatibilitySummaryForReleaseCandidatesAcrossLongRunningReviewBranches',
+};
+
+export const catalogScenes = Object.entries(examples).flatMap(([catalog, specimens]) => {
+  const frames = Object.entries(specimens).map(([name, specimen]) => {
+    const [example, evidence = 'component'] = typeof specimen === 'string' ? [specimen] : specimen;
+    const fixture = `${catalog}/${name}`;
+    return { name, example, evidence, menu: menus[fixture], search: searches[fixture] };
+  });
+  return Object.entries(comparisonWidths).flatMap(([profile, width]) =>
+    schemes.map((scheme) =>
+      validateScene({
+        id: `catalog-${catalog}-${profile}-${scheme}`,
+        title: `Catalog example for ${catalog}, ${profile} ${scheme}`,
+        catalog,
+        suites: ['comparison'],
+        kind: 'catalog',
+        viewport: { width, height: 1200 },
+        scheme,
+        frames,
+      }),
+    ),
+  );
+});

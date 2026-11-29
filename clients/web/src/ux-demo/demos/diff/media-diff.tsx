@@ -13,10 +13,13 @@ import {
   wireReviewWorkbench,
 } from '../../../components/review/review-workbench.js';
 import { SourceContext } from '../../../components/review/source-context.js';
+import { comparisonContentExamples } from './comparison-content-examples.js';
 
 const id = 'catalog-media-diff';
 const workbench = createReviewWorkbenchState();
 const state = createMediaDiffState();
+const zoomed = createMediaDiffState();
+zoomed.zoom.value = 200;
 function illustration(color: string) {
   const source = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#e7eaef"/><circle cx="160" cy="100" r="65" fill="${color}"/></svg>`;
   return {
@@ -44,6 +47,10 @@ export function MediaDiffDemo() {
           comparisonToolbar={<MediaDiffToolbar id={id} images={images} state={state} />}
           inspector={<EmptyState title="No Discussion Selected" />}
         />
+      </CatalogExample>
+      {comparisonContentExamples()}
+      <CatalogExample label="Zoomed Image" viewport={{ width: 'medium', height: 'short', frame: 'solid' }}>
+        <MediaDiff id={`${id}-zoomed`} images={images} state={zoomed} />
       </CatalogExample>
     </CatalogExampleStack>
   );

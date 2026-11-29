@@ -1,4 +1,5 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
+import { EmptyState } from '@kerfjs/ui/empty-state';
 
 import { ContextExpander } from '../../../components/diff/context-expander.js';
 import type { Gap } from '../../../components/diff/context-expansion.js';
@@ -37,6 +38,18 @@ export function ContextExpanderDemo() {
           hidden={53}
           pending={false}
           error="The file changed after it was opened. Open the comparison again."
+        />
+      </CatalogExample>
+      <CatalogExample label="All Context Visible" viewport={{ width: 'medium' }}>
+        <EmptyState title="No Hidden Lines" />
+      </CatalogExample>
+      <CatalogExample label="Long Recovery Message" viewport={{ width: 'sidebar' }}>
+        <ContextExpander
+          id={id}
+          gap={between}
+          hidden={53}
+          pending={false}
+          error="This comparison changed while Glassbox was reading its unchanged lines. Reopen the comparison and select the updated file before trying again."
         />
       </CatalogExample>
     </CatalogExampleStack>

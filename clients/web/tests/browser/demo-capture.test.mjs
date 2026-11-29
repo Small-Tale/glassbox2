@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { runRepeatedScene, runScene } from '../../demo-capture/capture.mjs';
+import { catalogScenes } from '../../demo-capture/catalog-scenes.mjs';
 import { comparisonScenes } from '../../demo-capture/comparison-scenes.mjs';
 import { differingArtifacts, validateScene } from '../../demo-capture/scene.mjs';
 import { scenes } from '../../demo-capture/scenes.mjs';
@@ -87,6 +88,47 @@ test(
     // A settled scene never captures a held request: its first frame is already a populated review.
     const settled = await runScene({ ...scenes[0], id: 'settled-check' });
     assert.notDeepEqual(settled['settled-check.png'], frames[0]);
+  },
+);
+
+test('GB2-KHTG30 catalog capture records each state as an isolated PNG and SVG', { timeout: 240_000 }, async () => {
+  const scene = catalogScenes.find(({ id }) => id === 'catalog-source-context-narrow-dark');
+  assert(scene);
+  const expected = {
+    populated: 'Git Working Tree',
+    empty: 'No Review Open',
+    loading: 'Opening',
+    error: 'Repository Folder Not Found',
+    overflow: 'Long Review Source',
+  };
+  const runs = await runRepeatedScene(scene, 2);
+  const differing = differingArtifacts(runs);
+  await retainDivergentCaptures(runs, differing);
+  assert.deepEqual(differing, []);
+  const artifacts = runs[0];
+  assert.equal(Object.keys(artifacts).length, 2 * Object.keys(expected).length);
+  for (const [state, label] of Object.entries(expected)) {
+    const key = `${scene.id}-${state}`;
+    assert(artifacts[`${key}.png`].length > 0);
+    const svg = accessibleText(artifacts[`${key}.svg`].toString('utf8'));
+    assert(svg.toLowerCase().includes(label.toLowerCase()), svg);
+    if (state !== 'empty') assert(!svg.includes('No Review Open'), 'other examples stay outside the frame');
+  }
+});
+
+test(
+  'GB2-KHTG30 scrolled catalog dialogs repeat without transient native scrollbar ink',
+  { timeout: 240_000 },
+  async () => {
+    const scene = catalogScenes.find(({ id }) => id === 'catalog-storage-dialog-medium-light');
+    assert(scene);
+    const runs = await runRepeatedScene(scene, 2);
+    const differing = differingArtifacts(runs);
+    await retainDivergentCaptures(runs, differing);
+    assert.deepEqual(differing, []);
+    const overflow = runs[0][`${scene.id}-overflow.svg`].toString('utf8');
+    assert.match(accessibleText(overflow), /Long Project Name/iu);
+    assert.doesNotMatch(overflow, /data-domotion-scrollbar-route="native-raster"/u);
   },
 );
 

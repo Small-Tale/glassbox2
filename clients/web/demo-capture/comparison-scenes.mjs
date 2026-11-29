@@ -1,12 +1,12 @@
+import { catalogScenes, comparisonWidths } from './catalog-scenes.mjs';
 import { validateScene } from './scene.mjs';
 import { scenes } from './scenes.mjs';
 
-const windows = { wide: 1440, medium: 900, narrow: 400 };
-const states = ['loading', 'empty', 'error'];
+const states = ['loading', 'empty', 'error', 'overflow'];
 const schemes = ['light', 'dark'];
 
 /** These states open real repositories or hold the real files request at the browser boundary. */
-const workbenchStates = Object.entries(windows).flatMap(([widthName, width]) =>
+const workbenchStates = Object.entries(comparisonWidths).flatMap(([widthName, width]) =>
   schemes.flatMap((scheme) =>
     states.map((state) =>
       validateScene({
@@ -22,4 +22,4 @@ const workbenchStates = Object.entries(windows).flatMap(([widthName, width]) =>
   ),
 );
 
-export const comparisonScenes = [...scenes, ...workbenchStates];
+export const comparisonScenes = [...scenes, ...workbenchStates, ...catalogScenes];

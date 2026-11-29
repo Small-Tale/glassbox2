@@ -1,4 +1,6 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
+import { EmptyState } from '@kerfjs/ui/empty-state';
+import { StateBanner } from '@kerfjs/ui/state-banner';
 import { Text } from '@kerfjs/ui/text';
 import { signal } from 'kerfjs';
 
@@ -68,7 +70,8 @@ const initial: Thread[] = [
     origin: { kind: 'reviewer', category: 'style' },
     opening: {
       author: 'Reviewer',
-      markdown: 'Use a name that explains what is being written.',
+      markdown:
+        'Use a name that explains what is being written. Include the review bundle and temporary location so another reviewer can tell which replacement is safe to keep.',
       attachments: [
         { id: 10, filename: 'rename-sketch.png', preview: 'image', openable: true },
         { id: 11, filename: 'naming-notes.pdf', preview: 'pdf', openable: true },
@@ -127,6 +130,21 @@ export function DiscussionDemo() {
       </CatalogExample>
       <CatalogExample label="Contextual Inspector" viewport={{ width: 'sidebar' }}>
         <DiscussionInspector state={state} path={anchor.path} revision={anchor.revision} />
+      </CatalogExample>
+      <CatalogExample label="No Selected Discussion" viewport={{ width: 'sidebar' }}>
+        <EmptyState title="No Discussion Selected" />
+      </CatalogExample>
+      <CatalogExample label="Reading Discussions" viewport={{ width: 'sidebar' }}>
+        <EmptyState title="Loading Discussions" busy />
+      </CatalogExample>
+      <CatalogExample label="Discussions Unavailable" viewport={{ width: 'sidebar' }}>
+        <StateBanner title="Could Not Load Discussions" tone="danger" urgency="alert" />
+      </CatalogExample>
+      <CatalogExample label="Long Discussion Preview" viewport={{ width: 'sidebar' }}>
+        <LineDiscussion
+          threads={state.threads.value.filter((thread) => thread.id === 1)}
+          active={state.threadId.value}
+        />
       </CatalogExample>
       <CatalogExample label="Source Link Result">
         <Text role="status" rootAttributes={{ 'data-demo-link-result': '' }}>

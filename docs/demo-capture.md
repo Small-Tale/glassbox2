@@ -66,13 +66,21 @@ Comparison checks the digest of every stored artifact and exits nonzero when
 images changed, were added, or were removed. Accepting intentional changes
 means selecting the approved version as the next baseline.
 
-The comparison suite includes the public scenes and the real Workbench’s
-empty, loading, and error states across wide, medium, and narrow viewports in
-both color schemes. `demo:coverage` lists the Glassbox catalog entries and
-user flows, their captured frames, and missing profiles. Its `--check` mode
-fails while gaps remain. The full matrix and first complete version baseline
-are still tracked by `HS2-5TFS63`. Chromium PNG raster differences can also
-prevent an archive from being recorded (`GB2-Q71QW4`).
+The comparison suite includes the public scenes, named Glassbox catalog
+examples, and the real Workbench’s empty, loading, error, and overflow states
+in wide, medium, and narrow viewports and both color schemes. A catalog scene
+opens the built developer catalog’s focused preview and records each named
+example as its own PNG and SVG pair. PNGs crop the full Chromium viewport
+losslessly to the specimen. The component uses its production UI and
+fixture data. Where a static component has no state of its own, a synthetic
+catalog example shows the surrounding state and the report marks that evidence
+as `context` (`GB2-KHTG30`).
+
+`demo:coverage` lists the Glassbox catalog entries and user flows, the source
+of each catalog frame, and missing profiles. Its `--check` mode fails while
+gaps remain. The full matrix and first complete version baseline are tracked
+by `HS2-5TFS63`. PNG and SVG repeats require exact byte agreement
+(`GB2-Q71QW4`).
 
 ## Requirements
 
@@ -90,15 +98,17 @@ prevent an archive from being recorded (`GB2-Q71QW4`).
   The analysis states wait for the ordered navigator or the cited note in the discussion inspector.
   Before reading a settled frame, the runner moves the pointer off the controls, waits for in-flight host requests,
   and lets Chromium paint with the loaded fonts. A deliberately held loading frame skips the host wait.
-- **Opt-in states.** A frame with `state: 'loading' | 'empty' | 'error'` captures that state on purpose: loading holds the
+- **Opt-in states.** A Workbench frame with `state: 'loading' | 'empty' | 'error' | 'overflow'` captures that state on purpose. Loading holds the
   files request behind a promise, empty opens the clean repository, and error opens a repository that does not exist so
-  the host's real error shows. Any other frame waits for a settled review, so a spinner never appears by accident.
+  the host's real error shows. Overflow opens a fixture with enough changed files to scroll the navigator. Any other
+  Workbench frame waits for a named settled state.
 - **One scene format.** Scenes live in `clients/web/demo-capture/scenes.mjs` and are checked by `validateScene`
   (`scene.mjs`). A scene names its suites, window, kind (`still` or `animation`) and frames; a still has one frame and an
   animation at least two. Steps include `open-comparison`, `select-file`, `comment` and `appearance`.
   Fixture scenes also support `order-files` for risk or narrative and `open-ai-note`.
 - **Artifacts.** A still gives `<id>.png` and `<id>.svg`. An animation gives one `<id>-<frame>.png` per frame and one
-  animated `<id>.svg` that crossfades between them.
+  animated `<id>.svg` that crossfades between them. Catalog scenes give one `<id>-<state>.png` and
+  `<id>-<state>.svg` per named specimen.
 - **Flake check.** `--runs N` compares every artifact byte for byte across fresh runs.
 
 ## Sample scenes

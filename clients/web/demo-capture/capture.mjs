@@ -13,6 +13,7 @@ import {
   generateAnimatedSvg,
   getEmbeddedFontFaceCss,
 } from 'domotion-svg';
+import sharp from 'sharp';
 
 import { buildAnalysisFixture, fixtureTime, startHost } from './host.mjs';
 
@@ -104,6 +105,10 @@ const optInStates = {
     // A repository that does not exist fails with the host's real error, so the fixture cannot drift from it.
     await openComparison(page, context.paths.missing);
     await page.getByRole('alert').first().waitFor();
+  },
+  async overflow(page, context) {
+    await openComparison(page, context.paths.changed);
+    await page.getByRole('treeitem', { name: /review-45-compatibility-fixture\.ts/u }).waitFor();
   },
 };
 
@@ -210,12 +215,56 @@ async function afterPaint(page) {
   });
 }
 
+async function catalogExampleClip(page, scene, frame) {
+  const demo = page.locator(`[data-demo="${scene.catalog}"]`);
+  const example = demo.getByRole('region', { name: frame.example, exact: true });
+  await example.waitFor();
+  await example.evaluate((element) => element.scrollIntoView({ block: 'start', inline: 'nearest' }));
+  if (frame.search !== undefined) {
+    await page.keyboard.press('Control+f');
+    await example.getByRole('searchbox', { name: 'Find in Diff' }).fill(frame.search);
+  }
+  let specimen = example;
+  if (frame.menu !== undefined) {
+    await example.getByRole('button', { name: frame.menu, exact: true }).click();
+    specimen = example.getByRole('menu');
+    await specimen.waitFor();
+    await page.mouse.move(0, scene.viewport.height - 1);
+  }
+  await afterPaint(page);
+  const bounds = await specimen.boundingBox();
+  // A scroll offset is device-pixel aligned while layout bounds may be fractional.
+  const rounding = 0.5;
+  if (
+    bounds === null ||
+    bounds.x < -rounding ||
+    bounds.x + bounds.width > scene.viewport.width + rounding ||
+    bounds.y < -rounding ||
+    bounds.y + bounds.height > scene.viewport.height + rounding
+  ) {
+    throw new Error(`${scene.id}/${frame.name}: catalog example is clipped`);
+  }
+  const outset = frame.menu === undefined ? 0 : 8;
+  const x = Math.max(0, Math.floor(bounds.x) - outset);
+  const y = Math.max(0, Math.floor(bounds.y) - outset);
+  return {
+    x,
+    y,
+    width: Math.min(scene.viewport.width, Math.ceil(bounds.x + bounds.width) + outset) - x,
+    height: Math.min(scene.viewport.height, Math.ceil(bounds.y + bounds.height) + outset) - y,
+  };
+}
+
 /**
  * Runs `scene` on a fresh host and browser and returns its artifacts: `<id>.png` and `<id>.svg` for a still, and
- * `<id>.svg` (animated) plus one `<id>-<frame>.png` per frame for an animation.
+ * `<id>.svg` (animated) plus one `<id>-<frame>.png` per frame for an animation. Catalog examples
+ * each produce a cropped `<id>-<frame>.png` and `<id>-<frame>.svg` pair.
  */
 async function captureScene(scene, analysisFixture) {
-  const host = await startHost(analysisFixture);
+  const host = await startHost(
+    analysisFixture,
+    scene.frames.some((frame) => frame.state === 'overflow'),
+  );
   let browser;
   try {
     const compact = scene.viewport.width < 730;
@@ -230,21 +279,49 @@ async function captureScene(scene, analysisFixture) {
       reducedMotion: 'reduce',
     });
     const page = await context.newPage();
+    if (scene.kind === 'catalog') {
+      // Native scrollbar overlays can linger after scrolling a specimen into view.
+      const devtools = await context.newCDPSession(page);
+      await devtools.send('Emulation.setScrollbarsHidden', { hidden: true });
+    }
     const waitForHost = watchHostRequests(page);
     page.setDefaultTimeout(15_000);
     await page.addInitScript(freezeNondeterminism, frozenTime);
-    await page.goto(host.url);
+    const url = new URL(scene.catalog === undefined ? '/' : '/ux-demo/', host.url);
+    if (scene.catalog !== undefined) {
+      url.searchParams.set('component', scene.catalog);
+      url.searchParams.set('comparison', '1');
+    }
+    await page.goto(url.href);
     await page.addStyleTag({ content: quiet });
-    if (compact) {
+    if (scene.catalog === undefined && compact) {
       const showFiles = page.getByRole('button', { name: 'Show Files', exact: true }).first();
       await showFiles.click();
     }
-    await readyStates['source-entry'](page);
+    if (scene.catalog === undefined) await readyStates['source-entry'](page);
 
     const artifacts = {};
     const trees = [];
     const state = { paths: host.paths };
     clearEmbeddedFonts();
+    if (scene.kind === 'catalog') {
+      await page.mouse.move(0, scene.viewport.height - 1);
+      for (const frame of scene.frames) {
+        const clip = await catalogExampleClip(page, scene, frame);
+        const artifact = `${scene.id}-${frame.name}`;
+        // GB2-KHTG30: keep Chromium's viewport raster stable and crop the rendered pixels losslessly.
+        const viewport = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+        artifacts[`${artifact}.png`] = await sharp(viewport)
+          .extract({ left: clip.x, top: clip.y, width: clip.width, height: clip.height })
+          .png()
+          .toBuffer();
+        const tree = await captureElementTree(page, 'body', clip);
+        artifacts[`${artifact}.svg`] = Buffer.from(elementTreeToSvg(tree, clip.width, clip.height));
+        clearEmbeddedFonts();
+        if (frame.menu !== undefined) await page.keyboard.press('Escape');
+      }
+      return artifacts;
+    }
     for (const frame of scene.frames) {
       for (const step of frame.steps) await stepRunners[step.action](page, step, state);
       if (frame.state) await optInStates[frame.state](page, state);
