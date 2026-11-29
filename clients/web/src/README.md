@@ -6,14 +6,43 @@ the browser and the Tauri client.
 
 - [`app/main.tsx`](app/main.tsx) mounts the Workbench, connects its state and
   effects, and routes startup URLs to the review source.
-- [`components/review/review-source.ts`](components/review/review-source.ts)
-  owns source fields, the loaded file list, and selection. `openRange` chooses
-  the initial file once the range opens.
-- [`components/diff/selected-diff.ts`](components/diff/selected-diff.ts)
-  fetches the active file and cancels the previous fetch when selection changes.
-- [`ux-demo/`](ux-demo/) assembles the component catalog. Start with the
-  [UI conventions](../docs/ui-conventions.md) before changing a component.
 
-For startup selection changes, use the
-[state tests](../tests/review-source.test.mjs) and the
-[built-browser regression](../tests/browser/workbench.test.mjs).
+## Find the feature you’re changing
+
+| Area                          | Where to start                                                                                                                                                                                                                                                   | Tests                                                                                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Review opening and navigation | [`review-source.ts`](components/review/review-source.ts) owns source fields, the file list, and selection. `openRange` chooses the initial file once the range opens. [`review-history.ts`](components/review/review-history.ts) owns file visits.               | [Source state](../tests/review-source.test.mjs) and [history](../tests/review-history.test.mjs)                                                            |
+| Text and image comparison     | [`selected-diff.ts`](components/diff/selected-diff.ts) fetches the active file and cancels the previous fetch when selection changes. [`text-diff.tsx`](components/diff/text-diff.tsx) and [`media-diff.tsx`](components/diff/media-diff.tsx) render the result. | [Text state](../tests/text-diff.test.mjs), [context expansion](../tests/context-expansion.test.mjs), and [media gestures](../tests/media-gesture.test.mjs) |
+| Discussion and saved reviews  | [`discussion-state.ts`](components/discussion/discussion-state.ts) routes edits and selections. [`saved-review-state.ts`](components/discussion/saved-review-state.ts) drives the saved-review dialog.                                                           | [Discussion](../tests/discussion.test.mjs) and [saved-review state](../tests/saved-review-state.test.mjs)                                                  |
+| Analysis and settings         | [`analysis-state.ts`](components/analysis/analysis-state.ts) tracks job status and cancellation. [`analysis-settings-state.ts`](components/settings/analysis-settings-state.ts) handles provider and model preferences.                                          | [Analysis jobs](../tests/analysis-state.test.mjs) and [settings](../tests/analysis-settings.test.mjs)                                                      |
+| Sharing and export            | [`handoff-state.ts`](components/handoff/handoff-state.ts) prepares the handoff. [`export-state.ts`](components/handoff/export-state.ts) drives delivery to Hot Sheet.                                                                                            | [Handoff](../tests/handoff.test.mjs) and [export](../tests/export-state.test.mjs)                                                                          |
+
+The [UI conventions](../docs/ui-conventions.md) cover component ownership and
+the [catalog](ux-demo/). [`design-mock/`](design-mock/) holds the design fixture.
+The `features`, `platform`, and `shared` indexes currently have no runtime
+feature implementation. The requirements for the live feature areas are in
+[Git review](../../../docs/git-review.md),
+[comparison content](../../../docs/comparison-content.md),
+[feedback](../../../docs/feedback.md),
+[analysis](../../../docs/ai-providers.md), and [settings](../../../docs/settings.md).
+
+## Follow a developer task
+
+**Find where a file becomes text or an image.** Trace the selected path from
+`review-source.ts` into `selected-diff.ts`, then follow the request to
+[`review_files::selected`](../../../crates/glassbox-server/src/review_files.rs).
+The [comparison source guide](../../../crates/glassbox-comparison/src/README.md)
+explains where its content variant is chosen. Check the selected file’s
+content kind and revision before changing how the Workbench presents it.
+
+**Trace a line comment into saved feedback.** Start with the line action in
+`text-diff.tsx`, then follow the selection and edit wiring through `app/main.tsx`
+to `discussion-state.ts`. The [feedback source guide](../../../crates/glassbox-feedback/src/README.md)
+picks up at the server and follows the revision-bound anchor into the bundle.
+Keep anchor validation on the server when changing the client editor.
+
+Use the [built Workbench tests](../tests/browser/workbench.test.mjs) for both
+paths. They build review data in isolated fixture repositories. From
+`clients/web`, `npm run check` covers client lint, types, unit tests, catalog
+checks and build. The [developer guide](../../../docs/developer-guide.md)
+describes how to build the host and run a focused browser case.

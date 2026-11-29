@@ -4,6 +4,19 @@ Start with [`lib.rs`](lib.rs) for the loopback host and HTTP routes. The
 [developer guide](../../../docs/developer-guide.md) follows those routes from a
 commit-range launch through the first rendered diff.
 
+| If you’re changing… | Start here |
+| --- | --- |
+| Standalone startup, browser opening, or host reuse | [`main.rs`](main.rs), [`local_build.rs`](local_build.rs), and the [launch tests](../tests/launch.rs) |
+| Review inputs, selected files, or unchanged context | [`review_files.rs`](review_files.rs) and the [review-file tests](../tests/review_files.rs) |
+| Symbol definitions and outlines | [`symbols.rs`](symbols.rs) and the [outline tests](../tests/review_outline.rs) |
+| Reviewer edits, attachments, and feedback delivery | [`discussion.rs`](discussion.rs), [`attachments.rs`](attachments.rs), [`export.rs`](export.rs), and the [HTTP tests](../tests/http.rs) |
+| Analysis jobs or adapter selection | [`analysis/mod.rs`](analysis/mod.rs), [`analysis/preferences.rs`](analysis/preferences.rs), and the [adapter guide](../../../plugins/README.md) |
+
+The router serves the Workbench and API from the same loopback origin. Preserve
+the Host and Origin checks in `lib.rs` when adding routes. Use
+`cargo test --locked -p glassbox-server` from the repository root for the
+real-host suite. Its tests use isolated settings and feedback directories.
+
 ## Find the saved-review handlers
 
 The Saved Reviews dialog lists, reopens, and deletes feedback for the current
