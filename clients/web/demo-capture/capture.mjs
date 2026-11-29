@@ -48,6 +48,11 @@ const quiet = `
   html { scroll-behavior: auto !important; }
 `;
 
+// GB2-KHTG30: Domotion probes computed scrollbar styles independently of Chromium's paint state.
+const catalogQuiet = `${quiet}
+  * { scrollbar-width: none !important; }
+`;
+
 /** A named state is reached when the real workbench shows it. These are the only synchronisation points. */
 const readyStates = {
   'source-entry': (page) => page.getByRole('textbox', { name: 'Repository Path', exact: true }).waitFor(),
@@ -279,11 +284,6 @@ async function captureScene(scene, analysisFixture) {
       reducedMotion: 'reduce',
     });
     const page = await context.newPage();
-    if (scene.kind === 'catalog') {
-      // Native scrollbar overlays can linger after scrolling a specimen into view.
-      const devtools = await context.newCDPSession(page);
-      await devtools.send('Emulation.setScrollbarsHidden', { hidden: true });
-    }
     const waitForHost = watchHostRequests(page);
     page.setDefaultTimeout(15_000);
     await page.addInitScript(freezeNondeterminism, frozenTime);
@@ -293,7 +293,7 @@ async function captureScene(scene, analysisFixture) {
       url.searchParams.set('comparison', '1');
     }
     await page.goto(url.href);
-    await page.addStyleTag({ content: quiet });
+    await page.addStyleTag({ content: scene.kind === 'catalog' ? catalogQuiet : quiet });
     if (scene.catalog === undefined && compact) {
       const showFiles = page.getByRole('button', { name: 'Show Files', exact: true }).first();
       await showFiles.click();
