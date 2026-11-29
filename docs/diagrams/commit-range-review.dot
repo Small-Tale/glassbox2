@@ -1,0 +1,50 @@
+digraph commit_range_review {
+  graph [bgcolor="#f8fafc", pad=0.24, ranksep=0.58, nodesep=0.46, splines=line];
+  node [shape=box, style="rounded,filled", fillcolor="#e5edf7", color="#55718d",
+        fontcolor="#182b3e", fontname="Helvetica", fontsize=12, width=1.30];
+  edge [fontname="Helvetica", fontsize=11, fontcolor="#182b3e", color="#426788", arrowsize=0.65];
+
+  cli [label="Installed CLI", group=cli];
+  launch [label="Server launcher", group=launch];
+  web [label="Workbench", group=web];
+  host [label="HTTP host", group=host];
+  git [label="Git comparison", group=git];
+  { rank=same; cli -> launch -> web -> host -> git [style=invis]; }
+
+  node [shape=point, style=invis, fixedsize=true, width=0.01, height=0.01];
+  c1 [group=cli]; l1 [group=launch]; w1 [group=web]; h1 [group=host]; g1 [group=git];
+  c2 [group=cli]; l2 [group=launch]; w2 [group=web]; h2 [group=host]; g2 [group=git];
+  c3 [group=cli]; l3 [group=launch]; w3 [group=web]; h3 [group=host]; g3 [group=git];
+  c4 [group=cli]; l4 [group=launch]; w4 [group=web]; h4 [group=host]; g4 [group=git];
+  c5 [group=cli]; l5 [group=launch]; w5 [group=web]; h5 [group=host]; g5 [group=git];
+  c6 [group=cli]; l6 [group=launch]; w6 [group=web]; h6 [group=host]; g6 [group=git];
+  c7 [group=cli]; l7 [group=launch]; w7 [group=web]; h7 [group=host]; g7 [group=git];
+  c8 [group=cli]; l8 [group=launch]; w8 [group=web]; h8 [group=host]; g8 [group=git];
+
+  { rank=same; c1 -> l1 -> w1 -> h1 -> g1 [style=invis]; }
+  { rank=same; c2 -> l2 -> w2 -> h2 -> g2 [style=invis]; }
+  { rank=same; c3 -> l3 -> w3 -> h3 -> g3 [style=invis]; }
+  { rank=same; c4 -> l4 -> w4 -> h4 -> g4 [style=invis]; }
+  { rank=same; c5 -> l5 -> w5 -> h5 -> g5 [style=invis]; }
+  { rank=same; c6 -> l6 -> w6 -> h6 -> g6 [style=invis]; }
+  { rank=same; c7 -> l7 -> w7 -> h7 -> g7 [style=invis]; }
+  { rank=same; c8 -> l8 -> w8 -> h8 -> g8 [style=invis]; }
+
+  edge [style=dashed, color="#a7b6c8", arrowhead=none, weight=30];
+  cli -> c1 -> c2 -> c3 -> c4 -> c5 -> c6 -> c7 -> c8;
+  launch -> l1 -> l2 -> l3 -> l4 -> l5 -> l6 -> l7 -> l8;
+  web -> w1 -> w2 -> w3 -> w4 -> w5 -> w6 -> w7 -> w8;
+  host -> h1 -> h2 -> h3 -> h4 -> h5 -> h6 -> h7 -> h8;
+  git -> g1 -> g2 -> g3 -> g4 -> g5 -> g6 -> g7 -> g8;
+
+  edge [style=solid, color="#426788", arrowhead=normal, weight=1, constraint=false];
+  c1 -> l1 [label="Two resolved commit IDs"];
+  l2 -> h2 [label="Start or reuse the build host"];
+  l3 -> w3 [label="Open range URL"];
+  w4 -> h4 [label="Request changed files"];
+  h4 -> g4 [label="Compare commit trees"];
+  h5 -> w5 [label="Changed files"];
+  w6 -> h6 [label="Request first file’s diff"];
+  h6 -> g6 [label="Read both committed sides"];
+  h7 -> w7 [label="Selected diff"];
+}

@@ -45,6 +45,9 @@ Copy an instruction for an AI tool, send the review to Hot Sheet 2, or return to
 
 ## Development
 
+Start with the [developer guide](docs/developer-guide.md) for the repository
+layout and a walkthrough from two Git revisions to the diff in the browser.
+
 The shared Rust core lives in `crates/`. The browser client and its Tauri
 wrapper live in `clients/web/`.
 
