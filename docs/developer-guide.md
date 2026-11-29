@@ -8,7 +8,7 @@ desktop client runs the same host in-process inside a Tauri window.
 | --- | --- |
 | Repository discovery, Git modes, or file comparison | [Rust workspace](../Cargo.toml) and [comparison crate](../crates/glassbox-comparison/src/lib.rs) |
 | Shell invocation and Git difftool integration | [CLI entry point](../crates/glassbox-cli/src/main.rs) |
-| HTTP request handling or browser host startup | [Host and router](../crates/glassbox-server/src/lib.rs) and [server entry point](../crates/glassbox-server/src/main.rs) |
+| HTTP request handling or browser host startup | [Server source guide](../crates/glassbox-server/src/README.md) and [server entry point](../crates/glassbox-server/src/main.rs) |
 | Workbench state, interactions, or rendering | [Web source guide](../clients/web/src/README.md) and [web package scripts](../clients/web/package.json) |
 | Native window startup or external navigation | [Tauri entry point](../clients/web/src-tauri/src/main.rs) |
 

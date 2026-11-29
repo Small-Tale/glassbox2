@@ -121,6 +121,8 @@ you opened it conflicts rather than being overwritten. Moving a stale thread to
 a line of the current revision rebinds it.
 Unchanged lines, whether or not the diff shows them, are valid destinations (`GB2-5QQPPW`).
 
+### Saved reviews
+
 The open comparison retains its editable discussions as files are switched.
 Each successful change publishes the current review to its stable local
 handoff bundle, which survives the Glassbox process. New bundle publications
