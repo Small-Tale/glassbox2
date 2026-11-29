@@ -16,12 +16,17 @@ modes.
 | --- | --- |
 | Local OpenAI-compatible server, including Ollama and LM Studio | The `glassbox-provider-local` executable supports loopback servers on macOS, Linux, and Windows. Configure the numeric loopback socket address with the `address` setting. The default is `127.0.0.1:11434`. |
 | Apple Foundation Models | The optional `plugins/ai/apple-foundation/provider.swift` adapter targets Apple Silicon and macOS 26 or later. It reports unavailable when the on-device model cannot run. |
-| OpenAI, Anthropic and Google | Deferred until the app has provider credential storage and a user-visible choice about sending review material remotely. |
 
 The local HTTP adapter uses the server’s Chat Completions and Models
 endpoints under `/v1`. The address must be loopback and redirects are rejected.
 The local model and the optional Apple adapter run independently. Retry and
 fallback decisions belong to the analysis caller.
+
+## Planned compatibility
+
+Hot Sheet 2’s AI-tool plugin support is the compatibility target for Glassbox
+review analysis (`GB2-Z31YHP`). Separate built-in adapters for the Glassbox v1
+cloud providers are out of scope (`HS2-8NY70Y`).
 
 ## Discovery and invocation
 
