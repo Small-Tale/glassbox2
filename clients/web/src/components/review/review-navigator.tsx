@@ -266,6 +266,19 @@ export function ReviewNavigator({
       : orderedTree(review?.files ?? [], order, ordering.analysis, filter, marks);
   const tree = ordered ?? fileTree(review?.files ?? [], filter, marks);
   const selection = state.selected.value;
+  const fileList =
+    tree.nodes.length === 0 ? null : (
+      <TreeList
+        id={`${id}-files`}
+        label="Changed Files"
+        nodes={tree.nodes}
+        expanded={tree.expanded.filter((folder) => !state.collapsed.value.has(folder))}
+        selected={selection === undefined ? undefined : `file:${selection}`}
+        action="review-file-select"
+        toggleAction="review-folder-toggle"
+        density="compact"
+      />
+    );
   return (
     <div class="review-navigator" id={id}>
       {review === null ? null : (
@@ -363,22 +376,14 @@ export function ReviewNavigator({
               </Text>
             </>
           )}
-          {tree.nodes.length === 0 ? (
+          {fileList === null ? (
             <EmptyState title={review.files.length === 0 ? 'No Changed Files' : 'No Matching Files'} />
-          ) : (
-            <TreeList
-              id={`${id}-files`}
-              label="Changed Files"
-              nodes={tree.nodes}
-              expanded={tree.expanded.filter((folder) => !state.collapsed.value.has(folder))}
-              selected={selection === undefined ? undefined : `file:${selection}`}
-              action="review-file-select"
-              toggleAction="review-folder-toggle"
-              density="compact"
-            />
-          )}
+          ) : ordered === null ? (
+            fileList
+          ) : null}
         </div>
       )}
+      {ordered === null ? null : fileList}
     </div>
   );
 }

@@ -963,7 +963,7 @@ test('GB2-EAARSN filenames and order badges fit the Changed Files rail', { timeo
             const badgeNodes = [...item.querySelectorAll('[role="img"]')];
             return {
               fullPath: filename.title,
-              prefixFits: prefix.getBoundingClientRect().right <= labelRight + 1,
+              prefixFits: prefix.getBoundingClientRect().right <= labelRight,
               badgesFit: badges.every((name) => {
                 const badge = badgeNodes.find((node) => node.getAttribute('aria-label') === name);
                 const { left, right, top, bottom } = badge.getBoundingClientRect();
@@ -986,6 +986,9 @@ test('GB2-EAARSN filenames and order badges fit the Changed Files rail', { timeo
       await button('Open Comparison').click();
       await button('Risk').click();
       await panel.getByText('Highest Risk First', { exact: true }).waitFor();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
       assert.equal(await rail.getAttribute('aria-valuenow'), '236');
       await assertRow('bundle.ts', ['Medium Risk', 'Modified']);
       await assertRow(longName, ['Medium Risk', 'Added'], 12);
