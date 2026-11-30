@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { uxReviewPlugin } from '@kerfjs/ui/vite-ux-review';
 import { defineConfig } from 'vite';
 
 function configureCatalogRoute(server) {
@@ -16,6 +17,7 @@ function configureCatalogRoute(server) {
 
 export default defineConfig({
   plugins: [
+    uxReviewPlugin(),
     {
       name: 'glassbox-catalog-route',
       configureServer: configureCatalogRoute,

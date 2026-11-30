@@ -9,7 +9,9 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+
+import { resolveUxReviewProject, UX_REVIEW_PROJECT_PATH, uxReviewProjectResponse } from '@kerfjs/ui/vite-ux-review';
 
 const web = resolve(import.meta.dirname, '..');
 const root = resolve(web, '../..');
@@ -43,6 +45,13 @@ try {
     [join(web, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', join(generation, 'web'), ...viteOptions],
     { cwd: web },
   );
+  if (profile === 'dev') {
+    const request = new Request(new URL(UX_REVIEW_PROJECT_PATH, 'http://localhost/ux-demo/'));
+    const response = uxReviewProjectResponse(request, resolveUxReviewProject({ root: web }));
+    const metadata = join(generation, 'web', 'ux-demo', UX_REVIEW_PROJECT_PATH);
+    mkdirSync(dirname(metadata), { recursive: true });
+    writeFileSync(metadata, await response.text());
+  }
   run(
     'cargo',
     [

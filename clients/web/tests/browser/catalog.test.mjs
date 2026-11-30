@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import test from 'node:test';
 
+import { resolveUxReviewProject } from '@kerfjs/ui/vite-ux-review';
 import { chromium } from 'playwright';
 import { createServer as createViteServer } from 'vite';
 
@@ -26,6 +29,34 @@ async function withCatalog(run) {
     await vite.close();
   }
 }
+
+test('GB2-DVQ6Z1 Capture Region hands off the displayed catalog entry and page', async () => {
+  await withCatalog(async (page, url) => {
+    await page.goto(`${url}?component=saved-review-dialog`);
+    const link = page.getByRole('link', { name: 'Capture Saved Reviews in UX Review' });
+    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+    if (output !== undefined) await mkdir(output, { recursive: true });
+    for (const width of [1440, 900, 400, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await link.waitFor();
+      if (output !== undefined) {
+        await page.screenshot({ path: join(output, `GB2-DVQ6Z1-capture-region-${width}.png`), animations: 'disabled' });
+      }
+    }
+    // Let Kerf stamp the page URL without opening the user's external capture tool.
+    await page.evaluate(() => {
+      window.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    });
+    await link.click();
+    const handoff = new URL(await link.getAttribute('href'));
+    assert.equal(handoff.protocol, 'uxreview:');
+    assert.equal(handoff.hostname, 'capture');
+    assert.equal(handoff.searchParams.get('target'), 'region');
+    assert.equal(handoff.searchParams.get('project'), resolveUxReviewProject());
+    assert.equal(handoff.searchParams.get('title'), 'Glassbox: Saved Reviews');
+    assert(handoff.searchParams.get('context').endsWith(`\nPage: ${page.url()}`));
+  });
+});
 
 // HS2-S9EG8B: Kerf's composed catalog supplies the library groups and the relationships.
 test('HS2-S9EG8B the catalog composes Kerf libraries, links both ways and keeps older links', async () => {

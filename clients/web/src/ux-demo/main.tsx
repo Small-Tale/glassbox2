@@ -51,6 +51,7 @@ const contrast = signal(false);
 const reducedMotion = signal(false);
 const background = signal<CatalogBackgroundStyle>('checkerboard');
 const collapsed = signal(false);
+const uxReviewProject = signal<string | undefined>(undefined);
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root.');
 
@@ -98,10 +99,14 @@ mount(root, () => {
       reducedMotion={reducedMotion.value}
       backgroundControl
       backgroundStyle={background.value}
+      uxReview={uxReviewProject.value === undefined ? undefined : { projectDirectory: uxReviewProject.value }}
     />
   );
 });
 void wireCatalog(root, {
+  onUxReviewProject: (directory) => {
+    uxReviewProject.value = directory;
+  },
   onSelect: (id) => {
     const owner = graph.entries.get(id)?.package;
     if (owner === undefined) return;

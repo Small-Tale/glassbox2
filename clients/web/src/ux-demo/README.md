@@ -9,3 +9,7 @@ For a component state change, update the closest example and run
 `npm run catalog:generate` and `npm run catalog:check` from `clients/web`.
 Open `/ux-demo/` locally and verify the state through the
 [catalog browser tests](../../tests/browser/catalog.test.mjs) where appropriate.
+
+**Capture Region** passes the selected entry and page URL to UX Review. It
+appears on the local Vite development and preview servers and in a catalog
+served by `npm run dev:rebuild`. See the [local rebuild guide](../../../../docs/hosting.md#local-rebuild-and-launch).
