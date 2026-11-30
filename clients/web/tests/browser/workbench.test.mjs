@@ -1035,7 +1035,29 @@ test(
         await button(page, 'Open Comparison').click();
         await page.getByPlaceholder('Filter Changed Files').fill('bundle');
         await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
-        await button(page, 'Risk Analysis').click();
+        // GB2-72ZRAD: give provider completion its own deadline before exercising the pointer action.
+        let lastRiskProgress = 'no analysis response';
+        const riskFinished = page
+          .waitForResponse(
+            async (response) => {
+              const path = new URL(response.url()).pathname;
+              if (!/^\/api\/v1\/review\/analysis(?:\/\d+)?$/u.test(path)) return false;
+              if (!response.ok()) {
+                lastRiskProgress = `HTTP ${response.status()}`;
+                return true;
+              }
+              const job = await response.json();
+              lastRiskProgress = job.status === 'running' ? `running (${job.completed}/${job.total})` : job.status;
+              return job.status !== 'running';
+            },
+            { timeout: 30_000 },
+          )
+          .catch((error) => {
+            throw new Error(`Risk analysis did not finish. Last progress: ${lastRiskProgress}.`, { cause: error });
+          });
+        const [riskResponse] = await Promise.all([riskFinished, button(page, 'Risk Analysis').click()]);
+        assert(riskResponse.ok(), `Risk analysis failed with ${lastRiskProgress}`);
+        assert.equal((await riskResponse.json()).status, 'complete', 'the fixture must produce all analysis results');
         await button(page, /AI note.*See/).click();
 
         // Only a citation the host could resolve is a link, and it says it opens a new review.
