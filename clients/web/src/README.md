@@ -7,6 +7,35 @@ the browser and the Tauri client. The [web package guide](../README.md) covers b
 - The [app entry guide](app/README.md) describes how [`app/main.tsx`](app/main.tsx) mounts the Workbench, connects its state and
   effects, and routes startup URLs to the review source.
 
+## How the Workbench changes
+
+![Startup and navigation update the review source. Selection drives the comparison pane and supplies revision anchors for discussion. Analysis follows the active source and refreshes the discussion when results arrive.](../../../docs/diagrams/workbench-state.svg)
+
+The feature modules own their signals. In [`app/main.tsx`](app/main.tsx),
+the `wire*` handlers connect actions to those state owners, `effect`
+callbacks react to changes, and `mount` renders the current state.
+
+- **Open or navigate.** [Review source](components/review/review-source.ts)
+  accepts results from the latest open request. [Review history](components/review/review-history.ts)
+  saves pending edits before restoring a file visit and its scroll position.
+- **Select a file.** [Selected diff](components/diff/selected-diff.ts)
+  cancels superseded requests. A new result collapses revealed context and
+  returns Find to its first match while keeping the query.
+- **Add or edit feedback.** [Discussion state](components/discussion/discussion-state.ts)
+  keeps the draft and active thread. Line and region actions bind the draft
+  to a path, side, and revision. Reopening a saved review refreshes the
+  discussion through [saved-review state](components/discussion/saved-review-state.ts).
+- **Run analysis.** [Analysis state](components/analysis/analysis-state.ts)
+  tracks risk, narrative, and guidance separately. Changing the active source
+  cancels in-flight work and clears job status. Complete or partial results
+  refresh discussion threads.
+
+The [Workbench shell](components/review/review-workbench.tsx) owns rail size,
+collapse, and overlay state. Footer actions use their own
+[handoff](components/handoff/README.md) and [settings](components/settings/README.md)
+state. The [selected-file diagram](components/diff/README.md) shows the
+request and rendering path in more detail.
+
 ## Find the feature you’re changing
 
 The [component folder index](components/README.md) lists the local source guides.

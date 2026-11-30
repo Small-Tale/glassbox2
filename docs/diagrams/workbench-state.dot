@@ -1,0 +1,33 @@
+digraph workbench_state {
+  graph [bgcolor="#f8fafc", pad=0.24, nodesep=0.36, ranksep=0.53, splines=polyline];
+  node [shape=box, style="rounded,filled", fillcolor="#d5e5f7", color="#55718d",
+        fontcolor="#182b3e", fontname="Helvetica", fontsize=13, margin="0.15,0.09"];
+  edge [color="#426788", fontcolor="#182b3e", fontname="Helvetica", fontsize=11, arrowsize=0.65];
+
+  entry [label="Source form and startup links", fillcolor="#ffffff"];
+  navigation [label="Changed Files and navigation\nFile picks, history, symbol jumps", fillcolor="#ffffff"];
+  source [label="Review source and selection\nreview-source.ts", penwidth=1.5];
+  diff [label="Selected content\nselected-diff.ts\nLoading → content or error"];
+  discussion [label="Drafts, active thread, and edits\ndiscussion-state.ts\nEdit → save → refresh"];
+  analysis [label="Jobs by analysis mode\nanalysis-state.ts\nIdle → running → result or error"];
+  pane [label="Comparison pane\nText, media, and status views", fillcolor="#ffffff"];
+  inspector [label="Inspector and inline threads\nDraft, edit, or saved discussion", fillcolor="#ffffff"];
+  indicators [label="Analysis controls and results\nGuidance and file order", fillcolor="#ffffff"];
+
+  { rank=same; entry; navigation; }
+  { rank=same; diff; discussion; analysis; }
+  { rank=same; pane; inspector; indicators; }
+
+  entry -> source [label="Open review"];
+  navigation -> source [label="Select or restore file"];
+  source -> diff [label="Source and file"];
+  source -> discussion [label="Active source"];
+  source -> analysis [label="Active source"];
+  diff -> discussion [label="Revision for\nline or region anchor", constraint=false];
+  analysis -> discussion [label="Refresh threads\non complete or partial", constraint=false];
+  diff -> pane [label="Render by content kind"];
+  discussion -> inspector [dir=both, label="Edit actions and state"];
+  analysis -> indicators [dir=both, label="Start or stop, show result"];
+
+  pane -> inspector -> indicators [style=invis];
+}
