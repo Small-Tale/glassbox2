@@ -434,8 +434,8 @@ async function captureScene(scene, analysisFixture, rendererFixture) {
     staged: scene.frames.some((frame) => frame.steps?.some((step) => step.mode === 'Staged Changes')),
     difftool: scene.difftool,
     extended: scene.extended,
-    // GB2-K4E9CS: keep the region overlay over a fixed raster rather than a re-rasterized SVG edge.
-    rasterImage: scene.frames.some((frame) => frame.steps?.some(({ action }) => action === 'start-image-region')),
+    // GB2-K4E9CS: the region overlay is visible without resampling a synthetic shape edge.
+    solidImage: scene.frames.some((frame) => frame.steps?.some(({ action }) => action === 'start-image-region')),
     rendererFixture,
   });
   let browser;

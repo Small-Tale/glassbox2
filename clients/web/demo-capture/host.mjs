@@ -107,14 +107,14 @@ function git(repo, ...args) {
   );
 }
 
-async function repository(name, changes, rasterImage = false) {
+async function repository(name, changes, solidImage = false) {
   const repo = join(fixtureRoot, name);
   await rm(repo, { recursive: true, force: true });
   await mkdir(repo, { recursive: true });
   git(repo, 'init', '-q', '--initial-branch=review');
   const writeMark = (color) =>
-    rasterImage
-      ? sharp(Buffer.from(mark(color)))
+    solidImage
+      ? sharp({ create: { width: 320, height: 180, channels: 3, background: color } })
           .png()
           .toFile(join(repo, 'mark.png'))
       : writeFile(join(repo, 'mark.svg'), mark(color));
@@ -135,9 +135,9 @@ async function repository(name, changes, rasterImage = false) {
  */
 export async function startHost(
   analysisFixture,
-  { overflow = false, staged = false, difftool = false, extended = false, rasterImage = false, rendererFixture } = {},
+  { overflow = false, staged = false, difftool = false, extended = false, solidImage = false, rendererFixture } = {},
 ) {
-  const changed = await repository('Fieldnotes', true, rasterImage);
+  const changed = await repository('Fieldnotes', true, solidImage);
   const clean = await repository('Quiet', false);
   if (staged) {
     await writeFile(join(changed, 'history.ts'), 'export const recordedRevision = 2;\n');

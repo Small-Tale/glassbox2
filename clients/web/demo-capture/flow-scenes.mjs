@@ -153,7 +153,7 @@ export const flowScenes = [
       open,
       select('mark.png'),
       { action: 'start-image-region' },
-      control('textbox', 'Comment', 'Check the fill inside the circle.'),
+      control('textbox', 'Comment', 'Check the fill inside this region.'),
       button('Add Comment'),
     ]),
   ]),

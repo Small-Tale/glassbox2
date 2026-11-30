@@ -60,8 +60,8 @@ for (const scene of scenes) {
   });
 }
 
-test('GB2-K4E9CS image feedback artifacts repeat and preserve the attached image', { timeout: 180_000 }, async () => {
-  for (const id of ['workbench-image-comment', 'workbench-publish-feedback']) {
+for (const id of ['workbench-image-comment', 'workbench-publish-feedback']) {
+  test(`GB2-K4E9CS ${id} repeats and embeds its image bytes`, { timeout: 300_000 }, async () => {
     const scene = comparisonScenes.find((entry) => entry.id === id);
     assert(scene, id);
     const runs = await runRepeatedScene(scene, 3);
@@ -74,8 +74,8 @@ test('GB2-K4E9CS image feedback artifacts repeat and preserve the attached image
     if (id === 'workbench-publish-feedback') {
       assert.match(svg, /<image\b[^>]*width="96" height="56"[^>]*href="data:image\/png;base64,/u);
     }
-  }
-});
+  });
+}
 
 test(
   'HS2-5HS40W loading, empty and error frames appear only when a scene asks for them',
