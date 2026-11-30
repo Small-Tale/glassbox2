@@ -1,0 +1,28 @@
+digraph workbench_diff {
+  graph [bgcolor="#f8fafc", pad=0.22, nodesep=0.28, ranksep=0.44, splines=polyline];
+  node [shape=box, style="rounded,filled", fillcolor="#e5edf7", color="#55718d",
+        fontcolor="#182b3e", fontname="Helvetica", fontsize=13, margin="0.13,0.09"];
+  edge [color="#426788", fontcolor="#182b3e", fontname="Helvetica", fontsize=11, arrowsize=0.65];
+
+  source [label="Review source\nreview-source.ts"];
+  selected [label="Selected-file state\nselected-diff.ts", fillcolor="#d5e5f7"];
+  route [label="POST /api/v1/review/file\nHost validates index and path", fillcolor="#e9edf0"];
+  app [label="Workbench chooses a view\napp/main.tsx", fillcolor="#d5e5f7"];
+  text [label="TextDiff\nSplit and inline rows"];
+  image [label="MediaDiff\nImage views and regions"];
+  fallback [label="Other Workbench states\nLoading, errors, binary,\nmissing LFS"];
+  text_helpers [label="Context and Find\nReveal lines and match text"];
+  image_helpers [label="Image interaction\nView modes, zoom, regions"];
+
+  { rank=same; selected; route; }
+  { rank=same; text; image; fallback; }
+
+  source -> selected [label="Source, file index, path"];
+  selected -> route [dir=both, label="File request and response"];
+  selected -> app [label="Content and status"];
+  app -> text [label="Text hunks"];
+  app -> image [label="Media"];
+  app -> fallback;
+  text -> text_helpers [label="Uses"];
+  image -> image_helpers [label="Uses"];
+}

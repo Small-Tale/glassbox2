@@ -1,0 +1,24 @@
+digraph glassbox_architecture {
+  graph [bgcolor="#f8fafc", pad=0.22, nodesep=0.25, ranksep=0.43, splines=polyline];
+  node [shape=box, style="rounded,filled", fillcolor="#e5edf7", color="#55718d",
+        fontcolor="#182b3e", fontname="Helvetica", fontsize=13, margin="0.13,0.09"];
+  edge [color="#426788", fontcolor="#182b3e", fontname="Helvetica", fontsize=11, arrowsize=0.65];
+
+  cli [label="Installed CLI\nStarts or reuses the host"];
+  desktop [label="Tauri desktop app\nEmbeds the host"];
+  workbench [label="Shared Workbench\nclients/web/src", fillcolor="#d5e5f7"];
+  host [label="Loopback HTTP host\nglassbox-server", fillcolor="#d5e5f7"];
+  comparison [label="Git and path comparison\nglassbox-comparison"];
+  storage [label="Feedback and settings\nglassbox-feedback · glassbox-settings"];
+  adapters [label="AI and diagram adapters\nglassbox-ai · glassbox-render-local"];
+
+  { rank=same; cli; desktop; }
+  { rank=same; comparison; storage; adapters; }
+
+  cli -> workbench [label="Opens browser"];
+  desktop -> workbench [label="Opens native window"];
+  workbench -> host [dir=both, label="Review API"];
+  host -> comparison;
+  host -> storage;
+  host -> adapters;
+}

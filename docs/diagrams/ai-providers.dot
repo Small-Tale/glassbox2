@@ -1,0 +1,26 @@
+digraph ai_providers {
+  graph [bgcolor="#f8fafc", pad=0.22, nodesep=0.30, ranksep=0.44, splines=polyline];
+  node [shape=box, style="rounded,filled", fillcolor="#e5edf7", color="#55718d",
+        fontcolor="#182b3e", fontname="Helvetica", fontsize=13, margin="0.13,0.09"];
+  edge [color="#426788", fontcolor="#182b3e", fontname="Helvetica", fontsize=11, arrowsize=0.65];
+
+  sources [label="JSON manifests and tool profiles\nInstalled executable lookup"];
+  discovery [label="Provider discovery\nglassbox-ai"];
+  registry [label="Host-approved providers\nanalysis/preferences.rs", fillcolor="#d5e5f7"];
+  workbench [label="Workbench\nExplicit analysis action"];
+  job [label="Host analysis job\nCapture input · check results", fillcolor="#d5e5f7"];
+  invoke [label="Provider::invoke\nglassbox-ai", fillcolor="#d5e5f7"];
+  manifest [label="JSON over stdin/stdout\nLocal HTTP or Apple adapter"];
+  tool [label="Structured tool call\nClaude Code"];
+
+  { rank=same; registry; workbench; }
+  { rank=same; manifest; tool; }
+
+  sources -> discovery;
+  discovery -> registry [label="Provider metadata"];
+  registry -> job [label="Approved provider"];
+  workbench -> job [label="Start analysis"];
+  job -> invoke [dir=both, label="Generate and return result\nwhen cache misses"];
+  invoke -> manifest;
+  invoke -> tool;
+}

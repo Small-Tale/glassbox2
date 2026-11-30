@@ -4,6 +4,8 @@ This crate discovers and invokes review analysis providers. The [server analysis
 guide](../../glassbox-server/src/analysis/README.md) owns provider approval,
 job state, and publication of review results.
 
+![The host filters discovered providers by approval. A Workbench analysis action starts a host job that can invoke the approved provider through JSON stdio or a Claude Code structured call.](../../../docs/diagrams/ai-providers.svg)
+
 | File                                           | Where to start                                                                                         |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | [`lib.rs`](lib.rs)                             | JSON manifest discovery, the shared invocation types, and the bounded stdin/stdout exchange.           |

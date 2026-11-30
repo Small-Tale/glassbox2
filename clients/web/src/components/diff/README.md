@@ -5,6 +5,8 @@ This folder fetches and renders the selected file. The
 [server selected-file handler](../../../../../crates/glassbox-server/src/review_files.rs)
 validates the selected index and path and supplies the content.
 
+![Review source feeds the selected-file state. It fetches from the host and gives the Workbench the content and status used to choose TextDiff, MediaDiff, or a status view.](../../../../../docs/diagrams/workbench-diff.svg)
+
 | Task                                            | Start here                                                                                                                                                                                                      |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Trace file selection into content               | [`selected-diff.ts`](selected-diff.ts) fetches the selected entry and cancels superseded work.                                                                                                                  |

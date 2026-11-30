@@ -4,6 +4,8 @@ Glassbox’s Rust host serves the Workbench and the review API on the same
 loopback origin. The installed CLI can open a review in the browser. The
 desktop client runs the same host in-process inside a Tauri window.
 
+![The CLI opens the browser Workbench and Tauri opens the same Workbench in a native window. Both use the loopback host for comparison, storage, and adapters.](diagrams/glassbox-architecture.svg)
+
 | If you’re changing…                                   | Start here                                                                                                                                                             |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A Rust change and you’re looking for the owning crate | [Rust workspace guide](../crates/README.md)                                                                                                                            |
@@ -88,5 +90,5 @@ npm run build
 node --test --test-name-pattern=GB2-EVPW1F tests/browser/workbench.test.mjs
 ```
 
-The [diagram source](diagrams/commit-range-review.dot) renders with Graphviz.
-From the checkout root, use `dot -Tsvg docs/diagrams/commit-range-review.dot -o docs/diagrams/commit-range-review.svg`.
+The [diagram index](diagrams/README.md) links the Graphviz sources and lists
+the regeneration command.
