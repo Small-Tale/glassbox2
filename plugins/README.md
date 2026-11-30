@@ -5,10 +5,12 @@ request runs and how the result is returned to the host.
 
 ## Review analysis
 
-Start with [provider discovery and the stdio contract](../crates/glassbox-ai/src/lib.rs).
+The [AI adapter index](ai/README.md) lists the provider executables in this folder.
+
+Start with [provider discovery and the stdio contract](../crates/glassbox-ai/src/README.md).
 The [local HTTP adapter](../crates/glassbox-ai/src/local.rs) talks to a
 loopback model server. The optional
-[Apple Foundation Models adapter](ai/apple-foundation/provider.swift) runs
+[Apple Foundation Models adapter](ai/apple-foundation/README.md) runs
 on-device on a supported Mac. The [analysis host](../crates/glassbox-server/src/analysis/mod.rs)
 manages jobs and [provider preferences](../crates/glassbox-server/src/analysis/preferences.rs)
 determine which approved adapter and model the user can choose.
@@ -25,7 +27,7 @@ real-engine smoke commands.
 
 The [server diagram module](../crates/glassbox-server/src/diagrams.rs)
 detects supported formats and calls the configured renderer.
-The [local renderer executable](../crates/glassbox-render-local/src/main.rs)
+The [local renderer executable](../crates/glassbox-render-local/src/README.md)
 adapts Graphviz, Mermaid, and PlantUML. Its [process layer](../crates/glassbox-render-local/src/process.rs)
 handles subprocess input, output, and lifetime.
 

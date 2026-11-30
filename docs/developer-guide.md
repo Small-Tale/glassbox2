@@ -4,21 +4,23 @@ Glassbox’s Rust host serves the Workbench and the review API on the same
 loopback origin. The installed CLI can open a review in the browser. The
 desktop client runs the same host in-process inside a Tauri window.
 
-| If you’re changing… | Start here |
-| --- | --- |
-| A Rust change and you’re looking for the owning crate | [Rust workspace guide](../crates/README.md) |
-| Repository discovery, Git modes, or file comparison | [Comparison source guide](../crates/glassbox-comparison/src/README.md) |
-| Shell invocation and Git difftool integration | [CLI source guide](../crates/glassbox-cli/src/README.md) |
-| HTTP request handling or browser host startup | [Server source guide](../crates/glassbox-server/src/README.md) and [server entry point](../crates/glassbox-server/src/main.rs) |
-| Workbench state, interactions, or rendering | [Web source guide](../clients/web/src/README.md) and [web package scripts](../clients/web/package.json) |
-| Native window startup or external navigation | [Tauri source guide](../clients/web/src-tauri/README.md) |
-| Feedback persistence or sharing | [Feedback source guide](../crates/glassbox-feedback/src/README.md) |
-| AI providers or diagram rendering | [Adapter guide](../plugins/README.md) |
+| If you’re changing…                                   | Start here                                                                                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A Rust change and you’re looking for the owning crate | [Rust workspace guide](../crates/README.md)                                                                                                                            |
+| Repository discovery, Git modes, or file comparison   | [Comparison source guide](../crates/glassbox-comparison/src/README.md)                                                                                                 |
+| Shell invocation and Git difftool integration         | [CLI source guide](../crates/glassbox-cli/src/README.md)                                                                                                               |
+| HTTP request handling or browser host startup         | [Server source guide](../crates/glassbox-server/src/README.md) and [server entry point](../crates/glassbox-server/src/main.rs)                                         |
+| Workbench state, interactions, or rendering           | [Web source guide](../clients/web/src/README.md), [component folder index](../clients/web/src/components/README.md), and [web package guide](../clients/web/README.md) |
+| Native window startup or external navigation          | [Tauri source guide](../clients/web/src-tauri/README.md)                                                                                                               |
+| Feedback persistence or sharing                       | [Feedback source guide](../crates/glassbox-feedback/src/README.md)                                                                                                     |
+| AI providers or diagram rendering                     | [AI provider source guide](../crates/glassbox-ai/src/README.md) and [adapter guide](../plugins/README.md)                                                              |
 
-The guides cover human-maintained feature and crate entry points. Small leaf
-modules, tests, and fixtures are indexed by their owning area. Generated
-catalog and demo artifacts, build output, tool metadata, and design mocks are
-covered from the nearest guide where they affect a change.
+Look for a `README.md` in a source folder, or in the crate's `src/` folder when
+starting from a Rust manifest. The [client index](../clients/README.md) and
+[workspace scripts](../scripts/README.md) also have guides. Parent guides
+cover fixture-only folders, placeholder modules, HTML entry points, and
+assets. Tool metadata, generated output, and dependency directories are
+outside the source guide inventory.
 
 ## Run a commit-range review
 
@@ -69,11 +71,11 @@ the file list has entries before assigning index `0`. Keep those two checks
 when changing which file opens. An empty range leaves selection unset, and
 the selected diff effect waits for a valid selection before fetching content.
 
-| To verify… | Use this test |
-| --- | --- |
-| Range state selects the first file and handles an empty range | [Review source unit tests](../clients/web/tests/review-source.test.mjs) |
-| Simultaneous launches reuse a host and rebuilding retires the old host | [Server launch integration tests](../crates/glassbox-server/tests/launch.rs) |
-| The first diff shows the two committed values | [Built Workbench test `GB2-EVPW1F`](../clients/web/tests/browser/workbench.test.mjs). The two commits contain `1` and `2`, while the working tree contains `99`. The test expects both committed values in the diff. |
+| To verify…                                                             | Use this test                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Range state selects the first file and handles an empty range          | [Review source unit tests](../clients/web/tests/review-source.test.mjs)                                                                                                                                              |
+| Simultaneous launches reuse a host and rebuilding retires the old host | [Server launch integration tests](../crates/glassbox-server/tests/launch.rs)                                                                                                                                         |
+| The first diff shows the two committed values                          | [Built Workbench test `GB2-EVPW1F`](../clients/web/tests/browser/workbench.test.mjs). The two commits contain `1` and `2`, while the working tree contains `99`. The test expects both committed values in the diff. |
 
 Build the host and web client, then run that browser regression from the
 checkout root. The test supplies its own repository and host settings.

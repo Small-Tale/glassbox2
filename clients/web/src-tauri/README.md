@@ -1,12 +1,13 @@
 # Tauri wrapper
 
-[`src/main.rs`](src/main.rs) opens the native window and starts the shared
+The [native source guide](src/README.md) explains how [`src/main.rs`](src/main.rs) opens the native window and starts the shared
 [`LocalHost`](../../../crates/glassbox-server/src/lib.rs) in the same process.
 The [host requirements](../../../docs/hosting.md#manual-host-launch) describe
 debug and packaged assets. The [web guide](../src/README.md) covers the
 Workbench rendered inside the window.
 
-`tauri.conf.json` describes the desktop application and bundle. The native
+`tauri.conf.json` describes the desktop application and bundle. The
+`icons/` folder contains bundle assets. The native
 entry owns the origin boundary, including when to keep a link in the review
 window and when to send a web URL to the default browser. Use the shared
 server contract when changing review behavior across desktop and browser.
