@@ -128,4 +128,6 @@ browser job. Compare artifacts from the same machine because operating systems r
 - `tests/browser/demo-capture.test.mjs` runs each sample scene three times and checks identical bytes, and runs one scene
   with a loading, an empty and an error frame to prove the opt-in states look different from a settled review.
   The internal image-feedback scenes also repeat three times and verify that the SVG carries its image bytes.
+  A watchdog interruption closes the browser and waits for fixture cleanup before the next test starts. The four-frame
+  review tour has its own deadline based on observed macOS CI timing (`GB2-ZKF2CD`).
   CI retains divergent PNG or SVG files in `demo-repeat-failures` inside its browser artifact (`GB2-Q71QW4`).

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { runRepeatedScene, runScene } from '../../demo-capture/capture.mjs';
+import { runRepeatedScene } from '../../demo-capture/capture.mjs';
 import { catalogScenes } from '../../demo-capture/catalog-scenes.mjs';
 import { comparisonScenes } from '../../demo-capture/comparison-scenes.mjs';
 import { differingArtifacts, validateScene } from '../../demo-capture/scene.mjs';
@@ -29,6 +29,13 @@ function accessibleText(svg) {
   return [...svg.matchAll(/aria-label="([^"]+)"/gu)].map((match) => match[1]).join(' ');
 }
 
+function captureForTest(context, scene, count = 1) {
+  const capture = runRepeatedScene(scene, count, context.signal);
+  // GB2-ZKF2CD: a watchdog aborts the test body. Hold the fixture and font state until disposal finishes.
+  context.after(() => capture.catch(() => {}));
+  return capture;
+}
+
 async function retainDivergentCaptures(runs, differing) {
   const captureDirectory = process.env.GLASSBOX_BROWSER_CAPTURES;
   if (captureDirectory === undefined || differing.length === 0) return;
@@ -42,8 +49,18 @@ async function retainDivergentCaptures(runs, differing) {
 }
 
 for (const scene of scenes) {
-  test(`HS2-5HS40W ${scene.id} produces identical bytes on every run`, { timeout: 300_000 }, async () => {
-    const runs = await runRepeatedScene(scene, 3);
+  // GB2-ZKF2CD: the four-frame tour took 268 s and later exceeded 300 s on a macOS CI runner.
+  const timeout = scene.id === 'review-tour' ? 420_000 : 300_000;
+  test(`HS2-5HS40W ${scene.id} produces identical bytes on every run`, { timeout }, async (context) => {
+    if (scene.id === 'direct-comparison') {
+      await context.test('GB2-ZKF2CD disposes an interrupted capture before the next run', async () => {
+        const controller = new AbortController();
+        const capture = runRepeatedScene(scene, 1, controller.signal);
+        controller.abort(new Error('Interrupted capture fixture'));
+        await assert.rejects(capture, { message: 'Interrupted capture fixture' });
+      });
+    }
+    const runs = await captureForTest(context, scene, 3);
     assert.deepEqual(Object.keys(runs[0]).sort(), expected[scene.id]);
     const differing = differingArtifacts(runs);
     await retainDivergentCaptures(runs, differing);
@@ -61,10 +78,10 @@ for (const scene of scenes) {
 }
 
 for (const id of ['workbench-image-comment', 'workbench-publish-feedback']) {
-  test(`GB2-K4E9CS ${id} repeats and embeds its image bytes`, { timeout: 300_000 }, async () => {
+  test(`GB2-K4E9CS ${id} repeats and embeds its image bytes`, { timeout: 300_000 }, async (context) => {
     const scene = comparisonScenes.find((entry) => entry.id === id);
     assert(scene, id);
-    const runs = await runRepeatedScene(scene, 3);
+    const runs = await captureForTest(context, scene, 3);
     const differing = differingArtifacts(runs);
     await retainDivergentCaptures(runs, differing);
     assert.deepEqual(differing, [], `${id} repeats byte for byte`);
@@ -80,7 +97,7 @@ for (const id of ['workbench-image-comment', 'workbench-publish-feedback']) {
 test(
   'HS2-5HS40W loading, empty and error frames appear only when a scene asks for them',
   { timeout: 300_000 },
-  async () => {
+  async (context) => {
     const scene = validateScene({
       id: 'opt-in-states',
       title: 'The states a capture never shows by accident',
@@ -94,7 +111,7 @@ test(
         { name: 'error', state: 'error', steps: [] },
       ],
     });
-    const artifacts = await runScene(scene);
+    const [artifacts] = await captureForTest(context, scene);
     const frames = ['loading', 'empty', 'error'].map((name) => artifacts[`opt-in-states-${name}.png`]);
     for (const frame of frames) assert(frame.length > 0);
     assert.equal(new Set(frames.map((frame) => frame.toString('base64'))).size, 3, 'each state looks different');
@@ -103,43 +120,47 @@ test(
     const labels = accessibleText(artifacts['opt-in-states.svg'].toString('utf8'));
     assert(labels.includes('Repository folder not found. Check the path and try again.'), 'shows the recovery message');
     // A settled scene never captures a held request: its first frame is already a populated review.
-    const settled = await runScene({ ...scenes[0], id: 'settled-check' });
+    const [settled] = await captureForTest(context, { ...scenes[0], id: 'settled-check' });
     assert.notDeepEqual(settled['settled-check.png'], frames[0]);
   },
 );
 
-test('GB2-KHTG30 catalog capture records each state as an isolated PNG and SVG', { timeout: 240_000 }, async () => {
-  const scene = catalogScenes.find(({ id }) => id === 'catalog-source-context-narrow-dark');
-  assert(scene);
-  const expected = {
-    populated: 'Git Working Tree',
-    empty: 'No Review Open',
-    loading: 'Opening',
-    error: 'Repository Folder Not Found',
-    overflow: 'Long Review Source',
-  };
-  const runs = await runRepeatedScene(scene, 2);
-  const differing = differingArtifacts(runs);
-  await retainDivergentCaptures(runs, differing);
-  assert.deepEqual(differing, []);
-  const artifacts = runs[0];
-  assert.equal(Object.keys(artifacts).length, 2 * Object.keys(expected).length);
-  for (const [state, label] of Object.entries(expected)) {
-    const key = `${scene.id}-${state}`;
-    assert(artifacts[`${key}.png`].length > 0);
-    const svg = accessibleText(artifacts[`${key}.svg`].toString('utf8'));
-    assert(svg.toLowerCase().includes(label.toLowerCase()), svg);
-    if (state !== 'empty') assert(!svg.includes('No Review Open'), 'other examples stay outside the frame');
-  }
-});
+test(
+  'GB2-KHTG30 catalog capture records each state as an isolated PNG and SVG',
+  { timeout: 240_000 },
+  async (context) => {
+    const scene = catalogScenes.find(({ id }) => id === 'catalog-source-context-narrow-dark');
+    assert(scene);
+    const expected = {
+      populated: 'Git Working Tree',
+      empty: 'No Review Open',
+      loading: 'Opening',
+      error: 'Repository Folder Not Found',
+      overflow: 'Long Review Source',
+    };
+    const runs = await captureForTest(context, scene, 2);
+    const differing = differingArtifacts(runs);
+    await retainDivergentCaptures(runs, differing);
+    assert.deepEqual(differing, []);
+    const artifacts = runs[0];
+    assert.equal(Object.keys(artifacts).length, 2 * Object.keys(expected).length);
+    for (const [state, label] of Object.entries(expected)) {
+      const key = `${scene.id}-${state}`;
+      assert(artifacts[`${key}.png`].length > 0);
+      const svg = accessibleText(artifacts[`${key}.svg`].toString('utf8'));
+      assert(svg.toLowerCase().includes(label.toLowerCase()), svg);
+      if (state !== 'empty') assert(!svg.includes('No Review Open'), 'other examples stay outside the frame');
+    }
+  },
+);
 
 test(
   'GB2-KHTG30 scrolled catalog dialogs repeat without transient native scrollbar ink',
   { timeout: 240_000 },
-  async () => {
+  async (context) => {
     const scene = catalogScenes.find(({ id }) => id === 'catalog-storage-dialog-medium-light');
     assert(scene);
-    const runs = await runRepeatedScene(scene, 2);
+    const runs = await captureForTest(context, scene, 2);
     const differing = differingArtifacts(runs);
     await retainDivergentCaptures(runs, differing);
     assert.deepEqual(differing, []);
@@ -152,7 +173,7 @@ test(
 test(
   'HS2-5TFS63 GB2-Q71QW4 comparison captures real states and repeats the compact error exactly',
   { timeout: 180_000 },
-  async () => {
+  async (context) => {
     const cases = [
       { id: 'workbench-error-narrow-dark', content: 'Repository folder not found.', repeats: 3 },
       { id: 'workbench-empty-medium-light', content: 'No Changed Files', repeats: 1 },
@@ -161,7 +182,7 @@ test(
     for (const { id, content, repeats } of cases) {
       const scene = comparisonScenes.find((entry) => entry.id === id);
       assert(scene, id);
-      const runs = await runRepeatedScene(scene, repeats);
+      const runs = await captureForTest(context, scene, repeats);
       const differing = differingArtifacts(runs);
       await retainDivergentCaptures(runs, differing);
       assert.deepEqual(differing, [], id + ' repeats byte for byte');

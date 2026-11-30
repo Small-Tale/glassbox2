@@ -428,7 +428,8 @@ async function catalogExampleClip(page, scene, frame) {
  * `<id>.svg` (animated) plus one `<id>-<frame>.png` per frame for an animation. Catalog examples
  * each produce a cropped `<id>-<frame>.png` and `<id>-<frame>.svg` pair.
  */
-async function captureScene(scene, analysisFixture, rendererFixture) {
+async function captureScene(scene, analysisFixture, rendererFixture, signal) {
+  signal?.throwIfAborted();
   const host = await startHost(analysisFixture, {
     overflow: scene.frames.some((frame) => frame.state === 'overflow'),
     staged: scene.frames.some((frame) => frame.steps?.some((step) => step.mode === 'Staged Changes')),
@@ -439,10 +440,18 @@ async function captureScene(scene, analysisFixture, rendererFixture) {
     rendererFixture,
   });
   let browser;
+  let browserClosing;
+  const closeBrowser = () => (browserClosing ??= browser?.close());
+  const abortCapture = () => {
+    void closeBrowser()?.catch(() => {});
+  };
+  signal?.addEventListener('abort', abortCapture, { once: true });
   try {
+    signal?.throwIfAborted();
     const compact = scene.viewport.width < 730;
     // GB2-Q71QW4: keep the capture compositor on the bundled software driver across CI machines.
     browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
+    signal?.throwIfAborted();
     const context = await browser.newContext({
       viewport: scene.viewport,
       deviceScaleFactor: 1,
@@ -538,19 +547,30 @@ async function captureScene(scene, analysisFixture, rendererFixture) {
     }
     return artifacts;
   } finally {
-    await browser?.close();
-    await host.stop();
+    signal?.removeEventListener('abort', abortCapture);
+    try {
+      await closeBrowser();
+    } finally {
+      await host.stop();
+    }
   }
 }
 
-export async function runRepeatedScene(scene, count) {
+export async function runRepeatedScene(scene, count, signal) {
+  signal?.throwIfAborted();
   const analysisFixture = scene.analysis === 'fixture' ? await buildAnalysisFixture() : undefined;
   let rendererFixture;
   try {
     rendererFixture = scene.renderer === 'fixture' ? await buildRendererFixture() : undefined;
     const runs = [];
-    for (let run = 0; run < count; run += 1) runs.push(await captureScene(scene, analysisFixture, rendererFixture));
+    for (let run = 0; run < count; run += 1) {
+      runs.push(await captureScene(scene, analysisFixture, rendererFixture, signal));
+      signal?.throwIfAborted();
+    }
     return runs;
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw error;
   } finally {
     await Promise.all([analysisFixture?.stop(), rendererFixture?.stop()]);
   }
