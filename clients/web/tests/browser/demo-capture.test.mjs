@@ -76,7 +76,11 @@ for (const scene of scenes) {
     }
     if (scene.id === 'review-outline') {
       const labels = accessibleText(svg);
-      assert.match(labels, /Before After/u, 'GB2-DYX90W preserves both sides of the outline selector');
+      assert.match(
+        labels,
+        /Choosing a symbol shows review\.ts on the After side\..* Before After Note Line 1/u,
+        'GB2-DYX90W preserves both sides of the outline selector',
+      );
     }
   });
 }
