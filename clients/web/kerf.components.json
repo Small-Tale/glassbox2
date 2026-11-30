@@ -227,6 +227,7 @@
           "lucide-icon",
           "toolbar-control-group",
           "progress-bar",
+          "row",
           "segmented-control",
           "state-banner",
           "text"

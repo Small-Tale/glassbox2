@@ -275,7 +275,7 @@ test('HS2-TGAGQ4 the Review Discussion demo moves a thread to another line and s
 });
 
 // HS2-5P1B23: the navigator lists files in risk and narrative order and returns to the path tree.
-test('HS2-5P1B23 the Review Navigator demo orders files by risk and narrative and returns to the tree', async () => {
+test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows file metadata', async () => {
   await withCatalog(async (page, url) => {
     await page.goto(`${url}?component=review-navigator`);
     const example = page.locator('#demo-review-order');
@@ -299,10 +299,11 @@ test('HS2-5P1B23 the Review Navigator demo orders files by risk and narrative an
       'every file stays listed',
     );
     assert(rows.some((row) => row.includes('High Risk')));
-    await example
-      .getByRole('treeitem', { name: /bundle\.ts/u })
-      .first()
-      .click();
+    const bundle = example.getByRole('treeitem', { name: /bundle\.ts/u });
+    for (const name of ['Medium Risk', 'Reviewed', 'Modified']) {
+      await bundle.getByRole('img', { name, exact: true }).waitFor();
+    }
+    await bundle.click();
 
     await example.locator('[data-segment-value="narrative"]').click();
     await example.getByRole('treeitem', { name: /Review in This Order/u }).waitFor();
@@ -316,6 +317,9 @@ test('HS2-5P1B23 the Review Navigator demo orders files by risk and narrative an
     assert(at(rows, 'bundle.ts') < at(rows, 'settings.ts'), 'narrative order');
     assert(rows.some((row) => row.includes('Step 1')));
     assert(at(rows, 'Not in the Narrative') > at(rows, 'settings.ts'));
+    for (const name of ['Step 1', 'Reviewed', 'Modified']) {
+      await bundle.getByRole('img', { name, exact: true }).waitFor();
+    }
 
     await example.locator('[data-segment-value="path"]').click();
     await example.getByRole('treeitem', { name: /^src$/u }).waitFor();

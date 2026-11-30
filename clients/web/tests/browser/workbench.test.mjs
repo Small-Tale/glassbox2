@@ -928,6 +928,109 @@ test('GB2-8T670B the image view modes fit a narrow toolbar', { timeout: 60_000 }
   });
 });
 
+test('GB2-EAARSN filenames and order badges fit the Changed Files rail', { timeout: 60_000 }, async () => {
+  await withWorkbench(
+    async (page, url, { repo }, settings) => {
+      const longName = 'review-adapter-configuration.ts';
+      await writeFile(join(repo, longName), 'export const sample = true;\n');
+      await mkdir(settings, { recursive: true });
+      await writeFile(
+        join(settings, 'settings.json'),
+        JSON.stringify({
+          version: 1,
+          appearance: 'system',
+          analysis: { provider: 'desktop', model: 'fixture', guidance_topics: [] },
+        }),
+      );
+
+      const panel = page.getByRole('tree', { name: 'Changed Files', exact: true });
+      const row = (name) => panel.getByRole('treeitem').filter({ hasText: name });
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const rail = page.getByRole('separator', { name: /Changed Files/u });
+      const bundleDiff = page.locator('.text-diff').getByText('export const revision = 2;', { exact: true });
+      async function assertRow(name, badges, prefixLength = name.length) {
+        const file = row(name);
+        for (const badge of badges) await file.getByRole('img', { name: badge, exact: true }).waitFor();
+        const geometry = await file.evaluate(
+          (item, { badges, prefixLength }) => {
+            const label = item.querySelector('.kui-list-item__primary-label');
+            const filename = label.querySelector('span');
+            const prefix = document.createRange();
+            prefix.setStart(filename.firstChild, 0);
+            prefix.setEnd(filename.firstChild, prefixLength);
+            const labelRight = label.getBoundingClientRect().right;
+            const description = item.querySelector('.kui-list-item__description').getBoundingClientRect();
+            const badgeNodes = [...item.querySelectorAll('[role="img"]')];
+            return {
+              fullPath: filename.title,
+              prefixFits: prefix.getBoundingClientRect().right <= labelRight + 1,
+              badgesFit: badges.every((name) => {
+                const badge = badgeNodes.find((node) => node.getAttribute('aria-label') === name);
+                const { left, right, top, bottom } = badge.getBoundingClientRect();
+                return (
+                  left >= description.left &&
+                  right <= description.right + 1 &&
+                  top >= description.top &&
+                  bottom <= description.bottom + 1
+                );
+              }),
+            };
+          },
+          { badges, prefixLength },
+        );
+        assert.deepEqual(geometry, { fullPath: name, prefixFits: true, badgesFit: true });
+      }
+
+      await page.goto(url);
+      await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+      await button('Open Comparison').click();
+      await button('Risk').click();
+      await panel.getByText('Highest Risk First', { exact: true }).waitFor();
+      assert.equal(await rail.getAttribute('aria-valuenow'), '236');
+      await assertRow('bundle.ts', ['Medium Risk', 'Modified']);
+      await assertRow(longName, ['Medium Risk', 'Added'], 12);
+      await capture(page, 'GB2-EAARSN-risk-1440-default');
+
+      await rail.press('Home');
+      assert.equal(await rail.getAttribute('aria-valuenow'), '180');
+      await row('bundle.ts').click();
+      await button('Mark Reviewed').click();
+      await assertRow('bundle.ts', ['Medium Risk', 'Reviewed', 'Modified']);
+      await assertRow(longName, ['Medium Risk', 'Added'], 10);
+      await bundleDiff.waitFor();
+      await capture(page, 'GB2-EAARSN-risk-1440-compact');
+      await row(longName).click();
+      await page.getByRole('heading', { name: longName, exact: true }).waitFor();
+
+      await button('Narrative').click();
+      await panel.getByText('Review in This Order', { exact: true }).waitFor();
+      await row('bundle.ts').click();
+      await page.getByRole('heading', { name: 'bundle.ts', exact: true }).waitFor();
+      for (const [width, state] of [
+        [1440, 'compact'],
+        [940, 'compact'],
+        [390, 'compact'],
+        [1440, 'restored'],
+      ]) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width === 390) await button('Show Files').click();
+        await assertRow('bundle.ts', ['Step 1', 'Reviewed', 'Modified']);
+        await bundleDiff.waitFor();
+        await capture(page, `GB2-EAARSN-narrative-${width}-${state}`);
+      }
+      await button('Appearance').click();
+      const appearanceMenu = page.getByRole('menu');
+      await appearanceMenu.getByRole('menuitemcheckbox', { name: 'Dark', exact: true }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.kuiScheme === 'dark');
+      await page.keyboard.press('Escape');
+      await appearanceMenu.waitFor({ state: 'hidden' });
+      await assertRow('bundle.ts', ['Step 1', 'Reviewed', 'Modified']);
+      await capture(page, 'GB2-EAARSN-narrative-1440-dark');
+    },
+    { provider: true },
+  );
+});
+
 test('GB2-N9HQJT the built Workbench keeps changed files selectable in every order', { timeout: 30_000 }, async () => {
   await withWorkbench(
     async (page, url, { repo }, settings) => {

@@ -26,16 +26,19 @@ const progressId = 'demo-review-progress';
 const progressState = createReviewSourceState(sample, () => Promise.resolve(sample));
 progressState.selected.value = 1;
 // Fixture marks stand in for the host: one file reviewed, one changed since it was reviewed.
-const progress = createReviewProgress(progressState, signal({ kind: 'text', revision: 'fixture' }), {
+const progressFixture = {
   list: () =>
     Promise.resolve([
-      { path: 'src/bundle.ts', state: 'reviewed' },
-      { path: 'README.md', state: 'changed' },
+      { path: 'src/bundle.ts', state: 'reviewed' as const },
+      { path: 'README.md', state: 'changed' as const },
     ]),
   mark: () => Promise.resolve(),
-});
+};
+const progressContent = { value: { kind: 'text', revision: 'fixture' } };
+const progress = createReviewProgress(progressState, progressContent, progressFixture);
 const orderId = 'demo-review-order';
 const orderState = createReviewSourceState(sample, () => Promise.resolve(sample));
+const orderProgress = createReviewProgress(orderState, progressContent, progressFixture);
 const order = signal<FileOrder>('risk');
 // Fixture analysis: three files scored, one left out, so the Risk order shows its sections.
 const risk = (path: string, aggregate: number, rationale: string) => ({
@@ -79,7 +82,7 @@ export function ReviewNavigatorDemo() {
         <ReviewNavigator id={progressId} state={progressState} progress={progress} />
       </CatalogExample>
       <CatalogExample label="Risk and Narrative Order" viewport={{ width: 'sidebar' }}>
-        <ReviewNavigator id={orderId} state={orderState} ordering={{ order, analysis }} />
+        <ReviewNavigator id={orderId} state={orderState} ordering={{ order, analysis }} progress={orderProgress} />
       </CatalogExample>
       <CatalogExample label="Open a Comparison" viewport={{ width: 'sidebar' }}>
         <ReviewNavigator id={sourceId} state={sourceState} />
@@ -105,6 +108,7 @@ export function wireReviewNavigatorDemo(root: HTMLElement) {
   });
   const stopOrder = wireReviewNavigator(root, orderId, orderState, {
     wireKeyboard: false,
+    onToggleReviewed: () => void orderProgress.toggleSelected(),
     onOrder: (next) => {
       order.value = next;
       if (next !== 'path' && analysis.modes[next].status.value === null) void analysis.toggle(next);
@@ -115,7 +119,9 @@ export function wireReviewNavigatorDemo(root: HTMLElement) {
     void analysis.toggle('risk');
   });
   const stopWatch = watchReviewProgress(progress);
+  const stopOrderWatch = watchReviewProgress(orderProgress);
   return () => {
+    stopOrderWatch();
     stopWatch();
     stopOrder();
     stopProgress();

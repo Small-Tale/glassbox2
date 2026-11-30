@@ -7,6 +7,7 @@ import { Button } from '@kerfjs/ui/button';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { ProgressBar } from '@kerfjs/ui/progress-bar';
+import { Row } from '@kerfjs/ui/row';
 import { SegmentedControl } from '@kerfjs/ui/segmented-control';
 import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
@@ -150,37 +151,39 @@ function orderedTree(
       if (file === undefined || !file.path.toLocaleLowerCase().includes(query)) return [];
       const mark = marks.get(file.path);
       const { label, letter, tone } = statuses[file.status];
+      const description = [file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : '', detail]
+        .filter((part) => part !== '')
+        .join(' · ');
       return [
         {
           id: `file:${index}`,
-          label: file.path.split('/').at(-1) ?? file.path,
-          description:
-            [file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : '', detail]
-              .filter((part) => part !== '')
-              .join(' · ') || undefined,
-          trailing: (
+          label: <span title={file.path}>{file.path.split('/').at(-1) ?? file.path}</span>,
+          description: (
             <>
-              {badge === null ? null : (
-                <Badge size="compact" tone={badge.tone} title={badge.label} label={badge.label}>
-                  {badge.label}
+              <Row wrap gap="2xs" vAlign="middle">
+                {badge === null ? null : (
+                  <Badge size="compact" tone={badge.tone} title={badge.label} label={badge.label}>
+                    {badge.label}
+                  </Badge>
+                )}
+                {mark === undefined ? null : (
+                  <Badge
+                    size="compact"
+                    tone={mark === 'reviewed' ? 'success' : 'warning'}
+                    title={mark === 'reviewed' ? 'Reviewed' : 'Changed Since Reviewed'}
+                    label={mark === 'reviewed' ? 'Reviewed' : 'Changed Since Reviewed'}
+                  >
+                    <LucideIcon
+                      icon={mark === 'reviewed' ? Check : CircleAlert}
+                      name={mark === 'reviewed' ? 'check' : 'circle-alert'}
+                    />
+                  </Badge>
+                )}
+                <Badge size="compact" tone={tone} title={label} label={label}>
+                  {letter}
                 </Badge>
-              )}
-              {mark === undefined ? null : (
-                <Badge
-                  size="compact"
-                  tone={mark === 'reviewed' ? 'success' : 'warning'}
-                  title={mark === 'reviewed' ? 'Reviewed' : 'Changed Since Reviewed'}
-                  label={mark === 'reviewed' ? 'Reviewed' : 'Changed Since Reviewed'}
-                >
-                  <LucideIcon
-                    icon={mark === 'reviewed' ? Check : CircleAlert}
-                    name={mark === 'reviewed' ? 'check' : 'circle-alert'}
-                  />
-                </Badge>
-              )}
-              <Badge size="compact" tone={tone} title={label} label={label}>
-                {letter}
-              </Badge>
+              </Row>
+              {description}
             </>
           ),
         } satisfies TreeListNode,
