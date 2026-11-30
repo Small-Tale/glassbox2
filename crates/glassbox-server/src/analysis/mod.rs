@@ -169,7 +169,7 @@ impl Analysis {
                 total,
             },
         );
-        let key = Cache::key(&provider, &request.source, request.mode, &snapshot);
+        let key = Cache::key(&provider, &request.source, request.mode, &snapshot).await;
         let persistent = provider.can_persist();
         let gate = match key.as_deref() {
             Some(key) => Some(self.cache.acquire(key).await),

@@ -43,6 +43,7 @@ impl RunningServer {
         let mut command = Command::new(env!("CARGO_BIN_EXE_glassbox-server"));
         command
             .env_remove("GLASSBOX_AI_PROVIDER_DIRECTORY")
+            .env_remove("GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY")
             .env_remove("GLASSBOX_AI_PROVIDER")
             .env_remove("GLASSBOX_AI_MODEL")
             .env_remove("GLASSBOX_AI_MODEL_REVISION")
@@ -1036,6 +1037,139 @@ fn analysis_uses_provider_jobs_with_progress_results_cancellation_stale_and_unav
         wait_for(address, &start(address, "risk"), done)["status"],
         "unavailable"
     );
+}
+
+#[test]
+fn hotsheet_tool_provider_uses_the_approved_model_for_an_explicit_review_request() {
+    use serde_json::{Value, json};
+
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path();
+    let binary = root.join(format!("fixture-tool{}", std::env::consts::EXE_SUFFIX));
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../glassbox-ai/tests/fixtures/structured_tool.rs");
+    let compiler = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    assert!(
+        Command::new(compiler)
+            .arg("--edition=2024")
+            .arg(source)
+            .arg("-o")
+            .arg(binary)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let inherited_path = std::env::var_os("PATH").unwrap_or_default();
+    let search_path = std::env::join_paths(
+        std::iter::once(root.to_owned()).chain(std::env::split_paths(&inherited_path)),
+    )
+    .unwrap();
+    let tools = root.join("tools");
+    let manifest = r#"
+id = "fixture"
+display_name = "Fixture Tool"
+[detection]
+binaries = ["fixture-tool"]
+[drive]
+program = "fixture-tool"
+transport = "claude-channel"
+structured_call_args = ["{prompt}", "{schema}", "{system_prompt}"]
+models = [{ id = "fixture-default" }, { id = "fixture-chosen" }]
+default_model = "fixture-default"
+"#;
+    for (directory, manifest) in [
+        ("fixture", manifest.to_owned()),
+        (
+            "unapproved",
+            manifest.replace("id = \"fixture\"", "id = \"unapproved\""),
+        ),
+    ] {
+        let directory = tools.join(directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(directory.join("manifest.toml"), manifest).unwrap();
+    }
+    let before = root.join("before");
+    let after = root.join("after");
+    std::fs::create_dir(&before).unwrap();
+    std::fs::create_dir(&after).unwrap();
+    std::fs::write(before.join("review.txt"), "fixture original\n").unwrap();
+    std::fs::write(after.join("review.txt"), "fixture replacement\n").unwrap();
+    let marker = root.join("invocations");
+    let cache = root.join("analysis-cache");
+    let environment = [
+        ("PATH", search_path.as_os_str()),
+        ("GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY", tools.as_os_str()),
+        (
+            "GLASSBOX_AI_TRUSTED_PROVIDERS",
+            OsStr::new("hotsheet-fixture"),
+        ),
+        ("GLASSBOX_TOOL_FIXTURE_INVOCATIONS", marker.as_os_str()),
+        ("GLASSBOX_ANALYSIS_CACHE_DIRECTORY", cache.as_os_str()),
+    ];
+    let (_host, address) = RunningServer::start_in_environment(None, &[], Some(root), &environment);
+    let settings = "/api/v1/settings/analysis";
+    let models = "/api/v1/settings/analysis/models";
+    let call = |method, path, input: Value| {
+        exchange(
+            address,
+            method,
+            path,
+            &address.to_string(),
+            "Content-Type: application/json\r\n",
+            &input.to_string(),
+        )
+    };
+    let body = |response: String| {
+        assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+        serde_json::from_str::<Value>(response.split_once("\r\n\r\n").unwrap().1).unwrap()
+    };
+    let view = body(get(address, settings));
+    assert_eq!(view["providers"].as_array().unwrap().len(), 1);
+    assert_eq!(view["providers"][0]["id"], "hotsheet-fixture");
+    assert!(
+        call("POST", models, json!({"provider":"hotsheet-unapproved"})).starts_with("HTTP/1.1 400")
+    );
+    assert_eq!(
+        body(call("POST", models, json!({"provider":"hotsheet-fixture"}))),
+        json!(["fixture-default", "fixture-chosen"])
+    );
+    assert!(
+        call(
+            "PUT",
+            settings,
+            json!({"provider":"hotsheet-fixture","model":"fixture-chosen"})
+        )
+        .starts_with("HTTP/1.1 204")
+    );
+    assert!(!marker.exists());
+
+    let result = body(call(
+        "POST",
+        "/api/v1/review/analysis",
+        json!({
+            "mode":"risk", "source":{"kind":"paths","before":before,"after":after},
+        }),
+    ));
+    assert_eq!(result["status"], "running");
+    let endpoint = format!("/api/v1/review/analysis/{}", result["id"]);
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let result = loop {
+        let status = body(get(address, &endpoint));
+        if status["status"] != "running" {
+            break status;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "analysis did not finish"
+        );
+        std::thread::yield_now();
+    };
+    assert_eq!(result["status"], "complete", "{result}");
+    assert_eq!(
+        result["result"]["files"][0]["analysis"]["rationale"],
+        "Reviewed the synthetic change."
+    );
+    assert_eq!(std::fs::read_to_string(marker).unwrap().lines().count(), 1);
 }
 
 #[test]

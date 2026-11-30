@@ -12,21 +12,46 @@ modes.
 
 ## First-release coverage
 
-| Glassbox v1 provider | Glassbox v2 coverage |
-| --- | --- |
+| Glassbox v1 provider                                           | Glassbox v2 coverage                                                                                                                                                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Local OpenAI-compatible server, including Ollama and LM Studio | The `glassbox-provider-local` executable supports loopback servers on macOS, Linux, and Windows. Configure the numeric loopback socket address with the `address` setting. The default is `127.0.0.1:11434`. |
-| Apple Foundation Models | The optional `plugins/ai/apple-foundation/provider.swift` adapter targets Apple Silicon and macOS 26 or later. It reports unavailable when the on-device model cannot run. |
+| Apple Foundation Models                                        | The optional `plugins/ai/apple-foundation/provider.swift` adapter targets Apple Silicon and macOS 26 or later. It reports unavailable when the on-device model cannot run.                                   |
 
 The local HTTP adapter uses the server’s Chat Completions and Models
 endpoints under `/v1`. The address must be loopback and redirects are rejected.
 The local model and the optional Apple adapter run independently. Retry and
 fallback decisions belong to the analysis caller.
 
-## Planned compatibility
+## Hot Sheet 2 AI-tool compatibility
 
-Hot Sheet 2’s AI-tool plugin support is the compatibility target for Glassbox
-review analysis (`GB2-Z31YHP`). Separate built-in adapters for the Glassbox v1
-cloud providers are out of scope (`HS2-8NY70Y`).
+Glassbox uses Hot Sheet 2’s installed-program detection, declarative model
+choices, and one-shot structured call for review analysis (`GB2-Z31YHP`).
+Claude Code is the bundled tool that declares this capability. Hot Sheet
+targets, terminal sessions and ticket orchestration belong to Hot Sheet.
+
+Install Claude Code on the host and make its executable available on `PATH`.
+Add `hotsheet-claude` to the host’s `GLASSBOX_AI_TRUSTED_PROVIDERS` and start the
+host. In **AI Settings**, choose **Claude Code**, load its declared models,
+and save the model you want. Glassbox uses the default declared model when
+the approved provider has no explicit selection. The installed CLI uses its
+own authentication and backend configuration. Starting an analysis submits
+the text diff to that CLI.
+
+An operator can also set `GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY` to a directory
+of Hot Sheet plugin folders containing `manifest.toml`. A compatible profile
+declares an installed program, the `claude-channel` transport, the structured
+call capability with `{prompt}`, `{schema}` and `{system_prompt}`, and model
+IDs. Its Glassbox provider ID is `hotsheet-<id>` and requires host approval.
+The bundled tool wins over a directory profile with the same ID. An existing
+Glassbox provider retains its registered ID when the sources overlap. The
+shared Rust `discover_providers` API returns skipped and duplicate profile
+diagnostics along with the resolved providers.
+
+The shared adapter builds the one-shot command, sends the review prompt on
+stdin, and reads the CLI’s JSON structured result. It uses a temporary working
+directory and disables tools, MCP configuration inheritance, hooks, skills
+and session persistence. It applies the same input and output size limit,
+deadline, and direct subprocess cancellation as the JSON provider protocol.
 
 ## Discovery and invocation
 
@@ -55,7 +80,9 @@ The local adapter also bounds its HTTP responses.
 
 `cargo test --locked -p glassbox-ai` runs registry and subprocess contract tests
 against a local HTTP fixture, including discovery, generation, typed errors,
-deadline and cancellation. To exercise a real OpenAI-compatible engine,
+deadline and cancellation. The host HTTP suite also verifies approval, model
+selection and explicit submission with a synthetic Hot Sheet tool. To
+exercise a real OpenAI-compatible engine,
 start an engine with a model installed and run:
 
 ```sh
@@ -71,7 +98,6 @@ swiftc -parse-as-library -target arm64-apple-macosx26.0 \
 GLASSBOX_AI_SMOKE_EXECUTABLE=/tmp/glassbox-provider-apple \
   cargo test --locked -p glassbox-ai real_provider_smoke -- --ignored
 ```
-
 
 ## Optional review analysis
 

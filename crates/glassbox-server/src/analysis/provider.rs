@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 
-use glassbox_ai::{Outcome, Request, invoke};
+use glassbox_ai::{Outcome, Provider as AiProvider, Request};
 use glassbox_model::analysis::{
     AnalysisMode, AnalyzedFile, FileAnalysis, NarrativeStep, Observation, RiskScores,
 };
@@ -13,8 +12,7 @@ use sha2::{Digest, Sha256};
 use super::{input::InputFile, preferences};
 
 pub(super) struct Provider {
-    executable: PathBuf,
-    id: String,
+    adapter: AiProvider,
     model_revision: Option<String>,
     model: String,
     settings: BTreeMap<String, serde_json::Value>,
@@ -27,11 +25,11 @@ impl Provider {
         let id = configured
             .provider
             .ok_or("Choose an AI provider before running optional review analysis.")?;
-        let manifest = preferences::registry()?
+        let adapter = preferences::registry()?
             .remove(&id)
             .ok_or("The configured AI provider is unavailable or no longer approved.")?;
         let settings = preferences::adapter_settings(&id)?;
-        let models = preferences::list_models(&manifest, settings.clone()).await?;
+        let models = preferences::list_models(&adapter, settings.clone()).await?;
         let model_revision = preferences::model_revision(&id, configured.model.as_deref());
         let model = match configured.model {
             Some(model) if models.contains(&model) => model,
@@ -42,8 +40,7 @@ impl Provider {
                 .ok_or("The AI provider has no available model.")?,
         };
         Ok(Self {
-            executable: manifest.executable,
-            id,
+            adapter,
             model_revision,
             model,
             settings,
@@ -55,15 +52,26 @@ impl Provider {
         (mode == AnalysisMode::Guidance).then_some(&self.guidance_topics)
     }
 
-    pub(super) fn cache_identity(&self) -> Option<impl serde::Serialize + '_> {
-        let mut file = std::fs::File::open(&self.executable).ok()?;
-        let mut digest = Sha256::new();
-        std::io::copy(&mut file, &mut digest).ok()?;
-        let executable = format!("{:x}", digest.finalize());
-        let settings = Sha256::digest(serde_json::to_vec(&self.settings).ok()?);
+    pub(super) async fn cache_identity(&self) -> Option<impl serde::Serialize + '_> {
+        let path = self.adapter.executable.clone();
+        // Installed tools can be hundreds of megabytes. Keep status and cancellation responsive while hashing.
+        let executable = tokio::task::spawn_blocking(move || {
+            let mut file = std::fs::File::open(path).ok()?;
+            let mut digest = Sha256::new();
+            std::io::copy(&mut file, &mut digest).ok()?;
+            Some(format!("{:x}", digest.finalize()))
+        })
+        .await
+        .ok()??;
+        let mut settings = Sha256::new();
+        if let Some(transport) = self.adapter.transport_id() {
+            settings.update(transport);
+        }
+        settings.update(serde_json::to_vec(&self.settings).ok()?);
+        let settings = settings.finalize();
         Some((
-            &self.id,
-            &self.executable,
+            &self.adapter.id,
+            &self.adapter.executable,
             executable,
             &self.model,
             &self.model_revision,
@@ -117,14 +125,11 @@ impl Provider {
                 system: instruction,
                 prompt: prompt.clone(),
             };
-            let output = invoke(
-                &self.executable,
-                request,
-                settings.clone(),
-                preferences::PROVIDER_TIMEOUT,
-            )
-            .await
-            .map_err(|error| format!("AI provider failed: {error:?}"))?;
+            let output = self
+                .adapter
+                .invoke(request, settings.clone(), preferences::PROVIDER_TIMEOUT)
+                .await
+                .map_err(|error| format!("AI provider failed: {error:?}"))?;
             let Outcome::Generated { text } = output else {
                 return Err("The provider returned an unexpected result.".into());
             };

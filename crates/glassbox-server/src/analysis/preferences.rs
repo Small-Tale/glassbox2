@@ -7,7 +7,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use glassbox_ai::{Manifest, Outcome, Request, discover, invoke};
+use glassbox_ai::{Outcome, Provider, Request, discover_providers};
 use glassbox_settings::{AnalysisPreferences, SettingsStore};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -140,12 +140,7 @@ fn launch_provider() -> Option<String> {
         .filter(|id| !id.trim().is_empty())
 }
 
-pub(super) fn registry() -> Result<BTreeMap<String, Manifest>, String> {
-    let Some(directory) =
-        std::env::var_os("GLASSBOX_AI_PROVIDER_DIRECTORY").filter(|path| !path.is_empty())
-    else {
-        return Ok(BTreeMap::new());
-    };
+pub(super) fn registry() -> Result<BTreeMap<String, Provider>, String> {
     let extra = std::env::var("GLASSBOX_AI_TRUSTED_PROVIDERS").unwrap_or_default();
     let approved: BTreeSet<String> = extra
         .split(',')
@@ -157,8 +152,24 @@ pub(super) fn registry() -> Result<BTreeMap<String, Manifest>, String> {
     if approved.is_empty() {
         return Ok(BTreeMap::new());
     }
-    let mut providers = discover(&PathBuf::from(directory))
-        .map_err(|error| format!("Could not read the provider registry: {error:?}"))?;
+    let manifest_directory = std::env::var_os("GLASSBOX_AI_PROVIDER_DIRECTORY")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from);
+    let tool_directory = std::env::var_os("GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from);
+    let tool_search_path = approved
+        .iter()
+        .any(|id| id.starts_with("hotsheet-"))
+        .then(|| std::env::var_os("PATH"))
+        .flatten();
+    let mut providers = discover_providers(
+        manifest_directory.as_deref(),
+        tool_directory.as_deref(),
+        tool_search_path.as_deref(),
+    )
+    .map_err(|error| format!("Could not read the provider registry: {error:?}"))?
+    .providers;
     providers.retain(|id, _| approved.contains(id));
     Ok(providers)
 }
@@ -176,17 +187,13 @@ pub(super) fn adapter_settings(id: &str) -> Result<BTreeMap<String, Value>, Stri
 }
 
 pub(super) async fn list_models(
-    manifest: &Manifest,
+    provider: &Provider,
     settings: BTreeMap<String, Value>,
 ) -> Result<Vec<String>, String> {
-    let outcome = invoke(
-        &manifest.executable,
-        Request::ListModels,
-        settings,
-        PROVIDER_TIMEOUT,
-    )
-    .await
-    .map_err(|error| format!("The AI provider could not list models: {error:?}"))?;
+    let outcome = provider
+        .invoke(Request::ListModels, settings, PROVIDER_TIMEOUT)
+        .await
+        .map_err(|error| format!("The AI provider could not list models: {error:?}"))?;
     match outcome {
         Outcome::Models { models } => Ok(models),
         _ => Err("The AI provider returned an unexpected reply.".into()),

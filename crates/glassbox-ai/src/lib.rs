@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
+mod tool_plugins;
+pub use tool_plugins::{Provider, ProviderRegistry, ToolPluginIssue, discover_providers};
+
 pub const PROTOCOL_VERSION: u32 = 1;
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 const MAX_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
@@ -154,20 +157,23 @@ pub async fn invoke(
     if bytes.len() > MAX_MESSAGE_BYTES {
         return Err(ProviderError::MessageTooLarge);
     }
-    tokio::time::timeout(
-        timeout,
-        exchange(approved_executable, &bytes, &invocation.request),
-    )
-    .await
-    .map_err(|_| ProviderError::Timeout)?
+    let output = tokio::time::timeout(timeout, exchange(Command::new(approved_executable), &bytes))
+        .await
+        .map_err(|_| ProviderError::Timeout)??;
+    let reply: Reply = serde_json::from_slice(&output)?;
+    if reply.version != PROTOCOL_VERSION {
+        return Err(ProviderError::UnsupportedVersion(reply.version));
+    }
+    match (invocation.request, reply.outcome) {
+        (Request::ListModels, outcome @ Outcome::Models { .. })
+        | (Request::Generate { .. }, outcome @ Outcome::Generated { .. }) => Ok(outcome),
+        (_, Outcome::Error { code }) => Err(ProviderError::Backend(code)),
+        _ => Err(ProviderError::ProcessFailed),
+    }
 }
 
-async fn exchange(
-    executable: &Path,
-    bytes: &[u8],
-    request: &Request,
-) -> Result<Outcome, ProviderError> {
-    let mut child = Command::new(executable)
+async fn exchange(mut command: Command, bytes: &[u8]) -> Result<Vec<u8>, ProviderError> {
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -193,14 +199,5 @@ async fn exchange(
     if !child.wait().await?.success() {
         return Err(ProviderError::ProcessFailed);
     }
-    let reply: Reply = serde_json::from_slice(&output)?;
-    if reply.version != PROTOCOL_VERSION {
-        return Err(ProviderError::UnsupportedVersion(reply.version));
-    }
-    match (request, reply.outcome) {
-        (Request::ListModels, outcome @ Outcome::Models { .. })
-        | (Request::Generate { .. }, outcome @ Outcome::Generated { .. }) => Ok(outcome),
-        (_, Outcome::Error { code }) => Err(ProviderError::Backend(code)),
-        _ => Err(ProviderError::ProcessFailed),
-    }
+    Ok(output)
 }

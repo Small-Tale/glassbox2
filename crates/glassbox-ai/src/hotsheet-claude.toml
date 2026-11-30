@@ -1,0 +1,20 @@
+# Review-relevant declarations from the bundled Hot Sheet 2 Claude Code plugin.
+# Source: plugins/claude/manifest.toml at eef900a0c2713a37c10c03ce2d81ed9ce08c0744.
+id = "claude"
+display_name = "Claude"
+product_name = "Claude Code"
+
+[detection]
+binaries = ["claude"]
+
+[drive]
+transport = "claude-channel"
+program = "claude"
+models = [{ id = "fable" }, { id = "opus" }, { id = "sonnet" }, { id = "haiku" }]
+default_model = "sonnet"
+structured_call_args = [
+  "-p", "{prompt}", "--model", "claude-haiku-5-5", "--output-format", "json",
+  "--json-schema", "{schema}", "--system-prompt", "{system_prompt}",
+  "--tools", "", "--strict-mcp-config", "--no-session-persistence",
+  "--disable-slash-commands", "--settings", '{"disableAllHooks":true}',
+]

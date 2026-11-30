@@ -40,7 +40,7 @@ impl Cache {
         gate.lock_owned().await
     }
 
-    pub(super) fn key(
+    pub(super) async fn key(
         provider: &Provider,
         source: &ReviewSource,
         mode: AnalysisMode,
@@ -53,7 +53,7 @@ impl Cache {
             .collect();
         let value = serde_json::to_vec(&(
             FORMAT,
-            provider.cache_identity()?,
+            provider.cache_identity().await?,
             source,
             mode,
             provider.guidance_topics(mode),
