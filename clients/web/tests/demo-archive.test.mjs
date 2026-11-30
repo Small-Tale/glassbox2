@@ -60,13 +60,24 @@ test('HS2-5TFS63 preserves an existing archive and discards a failed repeat', as
   assert.deepEqual(await readdir(root), ['version-one']);
 });
 
-test('HS2-5TFS63 reports unmapped states and keeps internal scenes out of the showcase', async () => {
+test('HS2-5TFS63 maps the capture inventory and keeps internal scenes out of the showcase', async () => {
   const program = fileURLToPath(new URL('../demo-capture/coverage.mjs', import.meta.url));
   const strict = spawnSync(process.execPath, [program, '--check'], { encoding: 'utf8' });
-  assert.equal(strict.status, 1, strict.stderr);
+  assert.equal(strict.status, 0, strict.stderr || strict.stdout);
   const coverage = JSON.parse(strict.stdout);
   assert.deepEqual(coverage.missing.components, []);
-  assert(coverage.missing.flows.includes('follow-a-cited-commit'));
+  assert.deepEqual(coverage.missing.flows, []);
+  assert.deepEqual(coverage.flows.find(({ id }) => id === 'follow-a-cited-commit').captured, [
+    'workbench-cited-commit/commit',
+  ]);
+  assert.deepEqual(coverage.flows.find(({ id }) => id === 'handle-a-repository-open-error').captured, [
+    'workbench-source-recovery/error',
+    'workbench-source-recovery/recovered',
+  ]);
+  assert.equal(
+    coverage.flows.find(({ id }) => id === 'open-staged-unstaged-commit-range-or-branch').captured.length,
+    5,
+  );
   assert.equal(coverage.missing.componentProfiles, 0);
   assert(coverage.components.every(({ missing }) => missing.length === 0));
   const workbench = coverage.components.find(({ id }) => id === 'review-workbench');

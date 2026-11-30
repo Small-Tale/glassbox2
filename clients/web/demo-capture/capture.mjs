@@ -15,7 +15,7 @@ import {
 } from 'domotion-svg';
 import sharp from 'sharp';
 
-import { buildAnalysisFixture, fixtureTime, startHost } from './host.mjs';
+import { buildAnalysisFixture, buildRendererFixture, fixtureTime, startHost } from './host.mjs';
 
 const frozenTime = Date.parse(fixtureTime);
 
@@ -43,6 +43,19 @@ function freezeNondeterminism(time) {
   crypto.randomUUID = () => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`;
 }
 
+function isolateClipboard() {
+  Object.defineProperty(navigator, 'clipboard', {
+    value: {
+      async write(items) {
+        for (const item of items) await item.getType('text/plain');
+      },
+      async writeText(text) {
+        if (typeof text !== 'string') throw new Error('Expected clipboard text');
+      },
+    },
+  });
+}
+
 const quiet = `
   *, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
   html { scroll-behavior: auto !important; }
@@ -52,6 +65,10 @@ const quiet = `
 const catalogQuiet = `${quiet}
   * { scrollbar-width: none !important; }
 `;
+
+function flowControl(page, { role, name, pressed }) {
+  return page.getByRole(role, { name, exact: true, pressed });
+}
 
 /** A named state is reached when the real workbench shows it. These are the only synchronisation points. */
 const readyStates = {
@@ -69,6 +86,12 @@ const readyStates = {
       const image = document.querySelector('img[data-media-side="after"]');
       return image instanceof HTMLImageElement && image.naturalWidth > 0;
     }),
+  'media-zoomed': (page) =>
+    page.waitForFunction(() =>
+      ['before', 'after'].every(
+        (side) => document.querySelector(`img[data-media-side="${side}"]`)?.parentElement?.style.width === '300%',
+      ),
+    ),
   outline: (page) =>
     page
       .getByRole('dialog', { name: 'Symbol Outline' })
@@ -84,6 +107,15 @@ const readyStates = {
     await inspector.getByRole('button', { name: 'the previous summary', exact: true }).waitFor();
     await readyStates.diff(page);
     await inspector.getByText('This comment refers to an earlier version of the file.').waitFor({ state: 'hidden' });
+  },
+  'flow-evidence': (page, { expect }) =>
+    expect.text === undefined
+      ? flowControl(page, expect).waitFor()
+      : page.getByText(expect.text, { exact: true }).first().waitFor(),
+  'definition-target': (page) => page.locator('[data-definition-target][data-after-line="1"]').waitFor(),
+  async 'cited-commit-diff'(page) {
+    if (new URL(page.url()).searchParams.get('open') !== 'commit') throw new Error('Expected the cited commit tab');
+    await page.locator('[data-definition-target]').first().waitFor();
   },
 };
 
@@ -130,13 +162,114 @@ const stepRunners = {
     await openComparison(page, context.paths.changed);
     await readyStates.review(page);
   },
-  async 'open-direct-comparison'(page, _step, context) {
+  async 'open-direct-comparison'(page, step, context) {
     await page.getByRole('combobox', { name: 'Compare' }).click();
     await page.getByRole('option', { name: 'Files or Folders', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Before Path', exact: true }).fill(context.paths.before);
-    await page.getByRole('textbox', { name: 'After Path', exact: true }).fill(context.paths.after);
+    const { before, after, beforeFolder, afterFolder } = context.paths;
+    await page.getByRole('textbox', { name: 'Before Path', exact: true }).fill(step.folders ? beforeFolder : before);
+    await page.getByRole('textbox', { name: 'After Path', exact: true }).fill(step.folders ? afterFolder : after);
     await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
     await readyStates.review(page);
+  },
+  async 'open-git-mode'(page, step, context) {
+    const path = page.getByRole('textbox', { name: 'Repository Path', exact: true });
+    if (!(await path.isVisible())) await page.getByRole('button', { name: 'Change Source', exact: true }).click();
+    await path.fill(context.paths.changed);
+    await page.getByRole('combobox', { name: 'Git Changes', exact: true }).click();
+    await page.getByRole('option', { name: step.mode, exact: true }).click();
+    if (step.mode === 'Commit Range') {
+      await page.getByRole('textbox', { name: 'From Revision', exact: true }).fill('HEAD~1');
+      await page.getByRole('textbox', { name: 'To Revision', exact: true }).fill('HEAD');
+    } else if (step.mode === 'Commit' || step.mode === 'Branch Comparison') {
+      await page.getByRole('textbox', { name: 'Revision', exact: true }).fill('HEAD');
+    }
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+  },
+  async 'use-control'(page, step) {
+    const control = flowControl(page, step);
+    if (step.value === undefined) await control.click();
+    else await control.fill(step.value);
+  },
+  'press-key': (page, step) => page.keyboard.press(step.key),
+  async 'save-analysis-settings'(page) {
+    const dialog = page.getByRole('dialog', { name: 'AI Settings' });
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  },
+  async 'pan-image'(page) {
+    const after = page.locator('[data-media-region-side="after"]');
+    const bounds = await after.boundingBox();
+    if (bounds === null) throw new Error('No image pane to pan');
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.wheel(0, 160);
+    await page.waitForFunction(() =>
+      ['before', 'after'].every(
+        (side) => (document.querySelector(`[data-media-region-side="${side}"]`)?.scrollTop ?? 0) > 0,
+      ),
+    );
+  },
+  async 'reveal-context'(page) {
+    await page
+      .locator('.context-expander[data-gap="1"]')
+      .getByRole('button', { name: 'Show 20 Below', exact: true })
+      .click();
+  },
+  async 'jump-definition'(page) {
+    const target = page
+      .locator('[data-after-line="2"] [data-token="symbol"]')
+      .getByText('localTarget', { exact: true });
+    await target.click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+    // The link hint is transient while the modifier and pointer are over the symbol.
+    await page.mouse.move(0, 0);
+  },
+  async 'start-image-region'(page) {
+    await page.getByRole('button', { name: 'Add Region Comment', exact: true }).click();
+    await page.locator('[data-media-region-side="after"]').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+  },
+  async 'attach-sample'(page) {
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/discussion') && response.request().postDataJSON().operation?.kind === 'attach',
+    );
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'sample.png',
+      mimeType: 'image/png',
+      buffer: await sharp({
+        create: { width: 96, height: 56, channels: 3, background: '#506b91' },
+      })
+        .png()
+        .toBuffer(),
+    });
+    if (!(await saved).ok()) throw new Error('Could not attach the sample image');
+    await page.waitForFunction(() => document.querySelector('img[alt="sample.png"]')?.naturalWidth > 0);
+    await page.getByRole('button', { name: 'Enlarge sample.png', exact: true }).click();
+  },
+  async 'follow-cited-commit'(page) {
+    await readyStates['analysis-note'](page);
+    const opened = page.context().waitForEvent('page');
+    await page.getByRole('button', { name: 'the previous summary', exact: true }).click();
+    return opened;
+  },
+  async 'restore-saved-review'(page, _step, state) {
+    await state.host.restart();
+    await page.goto(state.host.url);
+    await page.addStyleTag({ content: quiet });
+    await openComparison(page, state.paths.changed);
+    await readyStates.review(page);
+    await stepRunners['open-share-menu'](page);
+    await page.getByRole('menuitem', { name: 'Saved Reviews…', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Saved Reviews', exact: true });
+    await dialog
+      .getByRole('button', { name: /^(?!Actions for).*review-/u })
+      .first()
+      .click();
+    await dialog.getByText('Review Open', { exact: true }).waitFor();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await stepRunners['select-file'](page, { name: 'review.ts' });
+    await page.getByRole('button', { name: /Check the temporary path before replacing the file/u }).click();
   },
   async 'select-file'(page, step) {
     await page
@@ -189,6 +322,36 @@ const stepRunners = {
 
 async function frameTree(page, viewport) {
   const tree = await captureElementTree(page, 'body', { x: 0, y: 0, ...viewport });
+  const images = [];
+  const nodes = [...tree];
+  while (nodes.length > 0) {
+    const node = nodes.pop();
+    if (node.imageSrc?.startsWith('blob:')) images.push(node);
+    nodes.push(...node.children);
+  }
+  if (images.length === 0) return tree;
+
+  // Attachment previews use browser-owned URLs that cannot load once the capture closes.
+  const sources = await page.evaluate(
+    async (urls) => {
+      return Promise.all(
+        urls.map(async (url) => {
+          const response = await fetch(url);
+          const blob = await response.blob();
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          });
+        }),
+      );
+    },
+    images.map((image) => image.imageSrc),
+  );
+  images.forEach((image, index) => {
+    image.imageSrc = sources[index];
+  });
   return tree;
 }
 
@@ -265,11 +428,16 @@ async function catalogExampleClip(page, scene, frame) {
  * `<id>.svg` (animated) plus one `<id>-<frame>.png` per frame for an animation. Catalog examples
  * each produce a cropped `<id>-<frame>.png` and `<id>-<frame>.svg` pair.
  */
-async function captureScene(scene, analysisFixture) {
-  const host = await startHost(
-    analysisFixture,
-    scene.frames.some((frame) => frame.state === 'overflow'),
-  );
+async function captureScene(scene, analysisFixture, rendererFixture) {
+  const host = await startHost(analysisFixture, {
+    overflow: scene.frames.some((frame) => frame.state === 'overflow'),
+    staged: scene.frames.some((frame) => frame.steps?.some((step) => step.mode === 'Staged Changes')),
+    difftool: scene.difftool,
+    extended: scene.extended,
+    // GB2-K4E9CS: keep the region overlay over a fixed raster rather than a re-rasterized SVG edge.
+    rasterImage: scene.frames.some((frame) => frame.steps?.some(({ action }) => action === 'start-image-region')),
+    rendererFixture,
+  });
   let browser;
   try {
     const compact = scene.viewport.width < 730;
@@ -283,10 +451,11 @@ async function captureScene(scene, analysisFixture) {
       timezoneId: 'UTC',
       reducedMotion: 'reduce',
     });
-    const page = await context.newPage();
-    const waitForHost = watchHostRequests(page);
+    let page = await context.newPage();
+    let waitForHost = watchHostRequests(page);
     page.setDefaultTimeout(15_000);
-    await page.addInitScript(freezeNondeterminism, frozenTime);
+    await context.addInitScript(freezeNondeterminism, frozenTime);
+    if (scene.clipboard === 'fixture') await context.addInitScript(isolateClipboard);
     const url = new URL(scene.catalog === undefined ? '/' : '/ux-demo/', host.url);
     if (scene.catalog !== undefined) {
       url.searchParams.set('component', scene.catalog);
@@ -298,11 +467,13 @@ async function captureScene(scene, analysisFixture) {
       const showFiles = page.getByRole('button', { name: 'Show Files', exact: true }).first();
       await showFiles.click();
     }
-    if (scene.catalog === undefined) await readyStates['source-entry'](page);
+    if (scene.catalog === undefined) {
+      await readyStates[scene.difftool ? 'review' : 'source-entry'](page);
+    }
 
     const artifacts = {};
     const trees = [];
-    const state = { paths: host.paths };
+    const state = { host, paths: host.paths };
     clearEmbeddedFonts();
     if (scene.kind === 'catalog') {
       await page.mouse.move(0, scene.viewport.height - 1);
@@ -323,9 +494,18 @@ async function captureScene(scene, analysisFixture) {
       return artifacts;
     }
     for (const frame of scene.frames) {
-      for (const step of frame.steps) await stepRunners[step.action](page, step, state);
+      for (const step of frame.steps) {
+        const opened = await stepRunners[step.action](page, step, state);
+        if (opened !== undefined) {
+          page = opened;
+          page.setDefaultTimeout(15_000);
+          waitForHost = watchHostRequests(page);
+          await page.waitForLoadState();
+          await page.addStyleTag({ content: quiet });
+        }
+      }
       if (frame.state) await optInStates[frame.state](page, state);
-      else await readyStates[frame.ready](page);
+      else await readyStates[frame.ready](page, frame);
       // The last click may now sit over a different control after the workbench rerenders.
       await page.mouse.move(0, 0);
       await afterPaint(page);
@@ -365,12 +545,14 @@ async function captureScene(scene, analysisFixture) {
 
 export async function runRepeatedScene(scene, count) {
   const analysisFixture = scene.analysis === 'fixture' ? await buildAnalysisFixture() : undefined;
+  let rendererFixture;
   try {
+    rendererFixture = scene.renderer === 'fixture' ? await buildRendererFixture() : undefined;
     const runs = [];
-    for (let run = 0; run < count; run += 1) runs.push(await captureScene(scene, analysisFixture));
+    for (let run = 0; run < count; run += 1) runs.push(await captureScene(scene, analysisFixture, rendererFixture));
     return runs;
   } finally {
-    await analysisFixture?.stop();
+    await Promise.all([analysisFixture?.stop(), rendererFixture?.stop()]);
   }
 }
 

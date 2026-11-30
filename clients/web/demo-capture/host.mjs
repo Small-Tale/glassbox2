@@ -12,6 +12,8 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
+import sharp from 'sharp';
+
 export const root = fileURLToPath(new URL('../../../', import.meta.url));
 const executable = join(root, 'target', 'debug', `glassbox-server${process.platform === 'win32' ? '.exe' : ''}`);
 const assets = join(root, 'clients', 'web', 'dist');
@@ -33,6 +35,20 @@ export async function buildAnalysisFixture() {
       JSON.stringify({ version: 1, id: 'demo', name: 'Demo Analysis Fixture', executable }),
     );
     return { directory, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+export async function buildRendererFixture() {
+  const directory = await mkdtemp(join(tmpdir(), 'glassbox-demo-renderer-'));
+  const executable = join(directory, `diagram-fixture${process.platform === 'win32' ? '.exe' : ''}`);
+  const source = join(root, 'crates', 'glassbox-server', 'tests', 'fixtures', 'diagram_renderer.rs');
+  const stop = () => rm(directory, { recursive: true, force: true });
+  try {
+    execFileSync('rustc', [source, '-o', executable], { windowsHide: true });
+    return { executable, stop };
   } catch (error) {
     await stop();
     throw error;
@@ -91,18 +107,24 @@ function git(repo, ...args) {
   );
 }
 
-async function repository(name, changes) {
+async function repository(name, changes, rasterImage = false) {
   const repo = join(fixtureRoot, name);
   await rm(repo, { recursive: true, force: true });
   await mkdir(repo, { recursive: true });
   git(repo, 'init', '-q', '--initial-branch=review');
+  const writeMark = (color) =>
+    rasterImage
+      ? sharp(Buffer.from(mark(color)))
+          .png()
+          .toFile(join(repo, 'mark.png'))
+      : writeFile(join(repo, 'mark.svg'), mark(color));
   await writeFile(join(repo, 'review.ts'), reviewBefore);
-  await writeFile(join(repo, 'mark.svg'), mark('#506b91'));
+  await writeMark('#506b91');
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'Start the review notes');
   if (changes) {
     await writeFile(join(repo, 'review.ts'), reviewAfter);
-    await writeFile(join(repo, 'mark.svg'), mark('#3b7c68'));
+    await writeMark('#3b7c68');
   }
   return repo;
 }
@@ -111,12 +133,43 @@ async function repository(name, changes) {
  * Starts the host and returns its address with the fixture paths. `stop` shuts the host down and removes the run's
  * private folders; the fixture repositories stay at their fixed paths so their text is the same in every capture.
  */
-export async function startHost(analysisFixture, overflow = false) {
-  const changed = await repository('Fieldnotes', true);
+export async function startHost(
+  analysisFixture,
+  { overflow = false, staged = false, difftool = false, extended = false, rasterImage = false, rendererFixture } = {},
+) {
+  const changed = await repository('Fieldnotes', true, rasterImage);
   const clean = await repository('Quiet', false);
+  if (staged) {
+    await writeFile(join(changed, 'history.ts'), 'export const recordedRevision = 2;\n');
+    git(changed, 'add', 'history.ts');
+    git(changed, 'commit', '-qm', 'Record the fixture revision');
+    git(changed, 'add', 'mark.svg');
+  }
   if (overflow) {
     const files = Array.from({ length: 36 }, (_, index) => `review-${index + 10}-compatibility-fixture.ts`);
     await Promise.all(files.map((file) => writeFile(join(changed, file), 'export const reviewed = false;\n')));
+  }
+  if (extended) {
+    const context = Array.from({ length: 90 }, (_, index) => `export const value${index + 1} = ${index + 1};`);
+    const contextPath = join(changed, 'context.ts');
+    const lookupPath = join(changed, 'lookup.ts');
+    const diagramPath = join(changed, 'flow.dot');
+    await writeFile(contextPath, `${context.join('\n')}\n`);
+    await writeFile(
+      lookupPath,
+      'export function localTarget() { return 1; }\nexport const revision = localTarget();\n',
+    );
+    await writeFile(diagramPath, 'digraph { start -> review }\n');
+    git(changed, 'add', 'context.ts', 'lookup.ts', 'flow.dot');
+    git(changed, 'commit', '-qm', 'Add extended review fixtures');
+    context[11] = 'export const value12 = 120;';
+    context[71] = 'export const value72 = 720;';
+    await writeFile(contextPath, `${context.join('\n')}\n`);
+    await writeFile(
+      lookupPath,
+      'export function localTarget() { return 2; }\nexport const revision = localTarget();\n',
+    );
+    await writeFile(diagramPath, 'digraph { start -> review -> finish }\n');
   }
   const beforeFolder = join(fixtureRoot, 'Before');
   const afterFolder = join(fixtureRoot, 'After');
@@ -139,14 +192,15 @@ export async function startHost(analysisFixture, overflow = false) {
       }),
     );
   }
-  const host = spawn(executable, ['--assets', assets], {
+  const launch = difftool ? ['--difftool', beforeFolder, afterFolder] : [];
+  const options = {
     cwd: root,
     env: {
       ...process.env,
       GLASSBOX_SETTINGS_DIRECTORY: settings,
       GLASSBOX_FEEDBACK_DIRECTORY: join(scratch, 'feedback'),
       GLASSBOX_ANALYSIS_CACHE_DIRECTORY: join(scratch, 'analysis'),
-      GLASSBOX_CONTENT_RENDERER: '',
+      GLASSBOX_CONTENT_RENDERER: rendererFixture?.executable ?? '',
       GLASSBOX_GRAPHVIZ_EXECUTABLE: '',
       GLASSBOX_MERMAID_EXECUTABLE: '',
       GLASSBOX_JAVA_EXECUTABLE: '',
@@ -155,29 +209,55 @@ export async function startHost(analysisFixture, overflow = false) {
       GLASSBOX_AI_PROVIDER: '',
       GLASSBOX_AI_TRUSTED_PROVIDERS: analysisFixture ? 'demo' : '',
       GLASSBOX_FIXTURE_DEMO_COMMIT: analysisFixture ? git(changed, 'rev-parse', 'HEAD').trim() : '',
+      HOTSHEET_STORE: join(scratch, 'unconfigured-hotsheet'),
     },
     stdio: ['ignore', 'pipe', 'inherit'],
     windowsHide: true,
-  });
-  const exited = new Promise((resolve) => {
-    host.once('close', resolve);
-  });
-  const reader = createInterface({ input: host.stdout });
-  const [address] = await Promise.race([
-    once(reader, 'line', { signal: AbortSignal.timeout(15_000) }),
-    once(host, 'exit').then(([code]) => {
-      throw new Error(`Glassbox host exited before readiness with code ${code}`);
-    }),
-  ]);
-  if (!/^127\.0\.0\.1:\d+$/u.test(address)) throw new Error(`Unexpected host address ${address}`);
-  return {
-    url: `http://${address}`,
-    // `missing` is never created, so opening it fails with the host's real error.
-    paths: { changed, clean, before, after, missing: join(fixtureRoot, 'Missing') },
-    async stop() {
+  };
+  async function launchHost() {
+    const host = spawn(executable, ['--assets', assets, ...launch], options);
+    const exited = new Promise((resolve) => {
+      host.once('close', resolve);
+    });
+    const reader = createInterface({ input: host.stdout });
+    const stop = async () => {
       reader.close();
       host.kill();
       await exited;
+    };
+    try {
+      const [address] = await Promise.race([
+        once(reader, 'line', { signal: AbortSignal.timeout(15_000) }),
+        once(host, 'exit').then(([code]) => {
+          throw new Error(`Glassbox host exited before readiness with code ${code}`);
+        }),
+      ]);
+      if (!/^127\.0\.0\.1:\d+$/u.test(address)) throw new Error(`Unexpected host address ${address}`);
+      return { url: `http://${address}`, stop };
+    } catch (error) {
+      await stop();
+      throw error;
+    }
+  }
+  let running;
+  try {
+    running = await launchHost();
+  } catch (error) {
+    await rm(scratch, { recursive: true, force: true });
+    throw error;
+  }
+  return {
+    get url() {
+      return running.url;
+    },
+    // `missing` is never created, so opening it fails with the host's real error.
+    paths: { changed, clean, before, after, beforeFolder, afterFolder, missing: join(fixtureRoot, 'Missing') },
+    async restart() {
+      await running.stop();
+      running = await launchHost();
+    },
+    async stop() {
+      await running.stop();
       await rm(scratch, { recursive: true, force: true });
     },
   };

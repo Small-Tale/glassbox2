@@ -17,13 +17,13 @@ npm --prefix clients/web run build
 npm --prefix clients/web run demo:capture -- --suite comparison --runs 3
 ```
 
-| Option    | Meaning                                                                          |
-| --------- | -------------------------------------------------------------------------------- |
-| `--suite` | `public` (default) or `comparison`.                                              |
-| `--scene` | Run one scene by id.                                                             |
-| `--runs`  | How many fresh runs to compare (default 3). Any byte difference fails the run.   |
-| `--out`   | Output folder. The default `clients/web/demo-output/<suite>` is ignored by Git. |
-| `--showcase` | Public suite only. Write one PNG per still and one animated SVG for the hero. |
+| Option       | Meaning                                                                         |
+| ------------ | ------------------------------------------------------------------------------- |
+| `--suite`    | `public` (default) or `comparison`.                                             |
+| `--scene`    | Run one scene by id.                                                            |
+| `--runs`     | How many fresh runs to compare (default 3). Any byte difference fails the run.  |
+| `--out`      | Output folder. The default `clients/web/demo-output/<suite>` is ignored by Git. |
+| `--showcase` | Public suite only. Write one PNG per still and one animated SVG for the hero.   |
 
 Each run starts its own host and uses Playwright's pinned Chromium with ANGLE's SwiftShader software driver
 (`GB2-Q71QW4`). The command exits non-zero and names the differing artifacts when runs disagree, and otherwise
@@ -76,11 +76,12 @@ fixture data. Where a static component has no state of its own, a synthetic
 catalog example shows the surrounding state and the report marks that evidence
 as `context` (`GB2-KHTG30`).
 
-`demo:coverage` lists the Glassbox catalog entries and user flows, the source
-of each catalog frame, and missing profiles. Its `--check` mode fails while
-gaps remain. The full matrix and first complete version baseline are tracked
-by `HS2-5TFS63`. PNG and SVG repeats require exact byte agreement
-(`GB2-Q71QW4`).
+`demo:coverage` lists the Glassbox catalog entries and user flows, names the
+frame for each flow and the source for each catalog frame, and reports missing
+profiles. Its `--check` mode fails while gaps remain. Flow scenes exercise
+Workbench controls against isolated Git, feedback, and local provider fixtures
+(`GB2-K4E9CS`). The first complete version baseline is tracked by `HS2-5TFS63`.
+PNG and SVG repeats require exact byte agreement (`GB2-Q71QW4`).
 
 ## Requirements
 
@@ -126,4 +127,5 @@ browser job. Compare artifacts from the same machine because operating systems r
 - `tests/demo-capture.test.mjs` covers the scene format, the suites, the byte comparison and the no-sleep rule.
 - `tests/browser/demo-capture.test.mjs` runs each sample scene three times and checks identical bytes, and runs one scene
   with a loading, an empty and an error frame to prove the opt-in states look different from a settled review.
+  The internal image-feedback scenes also repeat three times and verify that the SVG carries its image bytes.
   CI retains divergent PNG or SVG files in `demo-repeat-failures` inside its browser artifact (`GB2-Q71QW4`).

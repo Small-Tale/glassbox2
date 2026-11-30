@@ -60,6 +60,23 @@ for (const scene of scenes) {
   });
 }
 
+test('GB2-K4E9CS image feedback artifacts repeat and preserve the attached image', { timeout: 180_000 }, async () => {
+  for (const id of ['workbench-image-comment', 'workbench-publish-feedback']) {
+    const scene = comparisonScenes.find((entry) => entry.id === id);
+    assert(scene, id);
+    const runs = await runRepeatedScene(scene, 3);
+    const differing = differingArtifacts(runs);
+    await retainDivergentCaptures(runs, differing);
+    assert.deepEqual(differing, [], `${id} repeats byte for byte`);
+    const svg = runs[0][`${id}.svg`].toString('utf8');
+    assert.match(svg, /<image\b[^>]*\bhref="data:image\/png;base64,/u);
+    assert.doesNotMatch(svg, /href="blob:/u);
+    if (id === 'workbench-publish-feedback') {
+      assert.match(svg, /<image\b[^>]*width="96" height="56"[^>]*href="data:image\/png;base64,/u);
+    }
+  }
+});
+
 test(
   'HS2-5HS40W loading, empty and error frames appear only when a scene asks for them',
   { timeout: 300_000 },

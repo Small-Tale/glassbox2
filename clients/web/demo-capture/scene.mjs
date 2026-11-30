@@ -17,11 +17,15 @@ export const readyStates = [
   'diff',
   'comment-saved',
   'media',
+  'media-zoomed',
   'outline',
   'share-menu',
   'analysis-risk',
   'analysis-narrative',
   'analysis-note',
+  'flow-evidence',
+  'definition-target',
+  'cited-commit-diff',
 ];
 export const actions = [
   'open-comparison',
@@ -34,8 +38,32 @@ export const actions = [
   'open-outline',
   'open-share-menu',
   'widen-file-rail',
+  'open-git-mode',
+  'use-control',
+  'press-key',
+  'save-analysis-settings',
+  'pan-image',
+  'reveal-context',
+  'jump-definition',
+  'start-image-region',
+  'attach-sample',
+  'follow-cited-commit',
+  'restore-saved-review',
 ];
 const analysisOrders = ['risk', 'narrative'];
+const flowRoles = [
+  'button',
+  'textbox',
+  'searchbox',
+  'spinbutton',
+  'treeitem',
+  'heading',
+  'img',
+  'menuitem',
+  'combobox',
+  'option',
+];
+const gitModes = ['Staged Changes', 'Unstaged Changes', 'Commit', 'Commit Range', 'Branch Comparison'];
 
 const identifier = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
@@ -45,6 +73,15 @@ function fail(path, message) {
 
 function positive(path, value) {
   if (!Number.isInteger(value) || value <= 0) fail(path, 'must be a positive integer');
+}
+
+function validateControl(path, control) {
+  if (!flowRoles.includes(control?.role) || typeof control.name !== 'string' || control.name === '') {
+    fail(path, 'needs a named Workbench control');
+  }
+  if (control.pressed !== undefined && (control.role !== 'button' || typeof control.pressed !== 'boolean')) {
+    fail(path, 'pressed requires a button and a boolean');
+  }
 }
 
 function validateStep(path, step) {
@@ -64,6 +101,20 @@ function validateStep(path, step) {
   if (step.action === 'order-files' && !analysisOrders.includes(step.order)) {
     fail(path, 'order-files needs a risk or narrative order');
   }
+  if (step.action === 'open-git-mode' && !gitModes.includes(step.mode)) fail(path, 'needs a Git changes mode');
+  if (step.action === 'open-direct-comparison' && step.folders !== undefined && typeof step.folders !== 'boolean') {
+    fail(path, 'folders requires a boolean');
+  }
+  if (step.action === 'use-control') {
+    validateControl(path, step);
+    if (
+      step.value !== undefined &&
+      (typeof step.value !== 'string' || !['textbox', 'searchbox', 'spinbutton'].includes(step.role))
+    ) {
+      fail(path, 'a filled control needs a text value');
+    }
+  }
+  if (step.action === 'press-key' && (typeof step.key !== 'string' || step.key === '')) fail(path, 'needs a key');
 }
 
 function validateFrame(path, frame, analysis) {
@@ -76,13 +127,17 @@ function validateFrame(path, frame, analysis) {
     fail(`${path}.ready`, `must be one of ${readyStates.join(', ')}`);
   }
   if (!Array.isArray(frame.steps)) fail(`${path}.steps`, 'must be a list');
+  if (frame.ready === 'flow-evidence') {
+    if (frame.expect?.text === undefined) validateControl(`${path}.expect`, frame.expect);
+    else if (typeof frame.expect.text !== 'string' || frame.expect.text === '') fail(`${path}.expect`, 'needs text');
+  }
   frame.steps.forEach((step, index) => {
     validateStep(`${path}.steps[${index}]`, step);
   });
   if (
     analysis === undefined &&
     ((typeof frame.ready === 'string' && frame.ready.startsWith('analysis-')) ||
-      frame.steps.some((step) => step.action === 'order-files' || step.action === 'open-ai-note'))
+      frame.steps.some((step) => ['order-files', 'open-ai-note', 'follow-cited-commit'].includes(step.action)))
   ) {
     fail(path, 'analysis frames need the fixture provider');
   }
@@ -116,6 +171,18 @@ export function validateScene(scene) {
   positive('.viewport.height', scene.viewport?.height);
   if (!schemes.includes(scene.scheme)) fail('.scheme', `must be one of ${schemes.join(', ')}`);
   if (scene.analysis !== undefined && scene.analysis !== 'fixture') fail('.analysis', 'must be fixture');
+  if (scene.difftool !== undefined && (scene.difftool !== true || scene.suites.includes('public'))) {
+    fail('.difftool', 'is restricted to the comparison suite');
+  }
+  if (scene.extended !== undefined && (scene.extended !== true || scene.suites.includes('public'))) {
+    fail('.extended', 'is restricted to the comparison suite');
+  }
+  if (scene.renderer !== undefined && (scene.renderer !== 'fixture' || scene.extended !== true)) {
+    fail('.renderer', 'needs the extended fixture');
+  }
+  if (scene.clipboard !== undefined && (scene.clipboard !== 'fixture' || scene.suites.includes('public'))) {
+    fail('.clipboard', 'is restricted to the comparison suite');
+  }
   if (!Array.isArray(scene.frames) || scene.frames.length === 0) fail('.frames', 'needs at least one frame');
   if (scene.kind === 'catalog') {
     if (typeof scene.catalog !== 'string' || !identifier.test(scene.catalog)) fail('.catalog', 'needs a component id');

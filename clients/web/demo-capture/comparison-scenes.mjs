@@ -1,4 +1,5 @@
 import { catalogScenes, comparisonWidths } from './catalog-scenes.mjs';
+import { flowScenes } from './flow-scenes.mjs';
 import { validateScene } from './scene.mjs';
 import { scenes } from './scenes.mjs';
 
@@ -22,4 +23,4 @@ const workbenchStates = Object.entries(comparisonWidths).flatMap(([widthName, wi
   ),
 );
 
-export const comparisonScenes = [...scenes, ...workbenchStates, ...catalogScenes];
+export const comparisonScenes = [...scenes, ...workbenchStates, ...catalogScenes, ...flowScenes];
