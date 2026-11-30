@@ -74,6 +74,10 @@ for (const scene of scenes) {
       assert(svg.includes('aria-label="Highest Risk First"'), 'shows the risk order');
       assert(svg.includes('aria-label="the previous summary"'), 'shows the cited note');
     }
+    if (scene.id === 'review-outline') {
+      const labels = accessibleText(svg);
+      assert.match(labels, /Before After/u, 'GB2-DYX90W preserves both sides of the outline selector');
+    }
   });
 }
 

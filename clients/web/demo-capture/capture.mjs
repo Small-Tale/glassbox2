@@ -450,7 +450,12 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal) {
     signal?.throwIfAborted();
     const compact = scene.viewport.width < 730;
     // GB2-Q71QW4: keep the capture compositor on the bundled software driver across CI machines.
-    browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
+    const args = ['--use-gl=angle', '--use-angle=swiftshader'];
+    if (scene.frames.some((frame) => frame.ready === 'outline')) {
+      // GB2-DYX90W: keep the outline's scrollable selector on the same paint path as its dialog.
+      args.push('--disable-threaded-scrolling');
+    }
+    browser = await chromium.launch({ args });
     signal?.throwIfAborted();
     const context = await browser.newContext({
       viewport: scene.viewport,
