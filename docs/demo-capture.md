@@ -66,6 +66,11 @@ Comparison checks the digest of every stored artifact and exits nonzero when
 images changed, were added, or were removed. Accepting intentional changes
 means selecting the approved version as the next baseline.
 
+The first complete local baseline is `v2-first` (`HS2-5TFS63`). It was captured
+on macOS arm64 from clean commit `ffe75670077f32a0f4f49a2bd9056276968be65a`.
+All 162 scenes matched byte for byte across three runs. The verified manifest
+lists 595 PNGs and 576 SVGs.
+
 The comparison suite includes the public scenes, named Glassbox catalog
 examples, and the real Workbench’s empty, loading, error, and overflow states
 in wide, medium, and narrow viewports and both color schemes. A catalog scene
@@ -80,7 +85,7 @@ as `context` (`GB2-KHTG30`).
 frame for each flow and the source for each catalog frame, and reports missing
 profiles. Its `--check` mode fails while gaps remain. Flow scenes exercise
 Workbench controls against isolated Git, feedback, and local provider fixtures
-(`GB2-K4E9CS`). The first complete version baseline is tracked by `HS2-5TFS63`.
+(`GB2-K4E9CS`).
 PNG and SVG repeats require exact byte agreement (`GB2-Q71QW4`).
 
 ## Requirements
