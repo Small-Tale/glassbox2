@@ -135,6 +135,17 @@ pub fn open_workbench() -> io::Result<()> {
     open_path("/")
 }
 
+pub fn open_unstaged(directory: &OsStr) -> io::Result<()> {
+    let directory = directory
+        .to_str()
+        .ok_or_else(|| io::Error::other("Git directory is not valid UTF-8"))?;
+    let query = form_urlencoded::Serializer::new(String::new())
+        .append_pair("open", "unstaged")
+        .append_pair("directory", directory)
+        .finish();
+    open_path(&format!("/?{query}"))
+}
+
 pub fn open_range(before: &OsStr, after: &OsStr) -> io::Result<()> {
     let directory = env::current_dir()?;
     let directory = directory

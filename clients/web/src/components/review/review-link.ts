@@ -19,6 +19,12 @@ export function parseRangeLink(search: string): RangeTarget | null {
   return { directory, before, after };
 }
 
+export function parseUnstagedLink(search: string): string | null {
+  const query = new URLSearchParams(search);
+  const directory = query.get('directory');
+  return query.get('open') === 'unstaged' && directory !== '' ? directory : null;
+}
+
 /**
  * The address of a new review at a cited commit, on the same origin so the host and its saved state are shared.
  * The query is the deep-link scheme: `open=commit` with the repository, commit, file and line.

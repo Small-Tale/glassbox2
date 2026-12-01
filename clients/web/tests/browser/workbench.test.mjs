@@ -308,6 +308,36 @@ test('GB2-EVPW1F opens the requested commit range and selects its first diff', {
   });
 });
 
+test('GB2-90EZYR an unstaged launch displays the index-to-working-tree diff', { timeout: 60_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const git = (...args) => execFileSync('git', args, { cwd: repo, windowsHide: true });
+    git('add', 'bundle.ts', 'mark.svg', 'flow.dot', 'long.txt');
+    await writeFile(join(repo, 'bundle.ts'), 'export const revision = 3;\n');
+    await writeFile(join(repo, 'untracked.ts'), 'export const untracked = true;\n');
+    const address = new URL(url);
+    address.search = new URLSearchParams({ open: 'unstaged', directory: repo }).toString();
+    await page.goto(address.href);
+    const diff = page.locator('.text-diff');
+    await diff.getByText('export const revision = 3;', { exact: true }).waitFor();
+    const contents = await diff.textContent();
+    assert.match(contents, /revision = 2/u);
+    assert.doesNotMatch(contents, /revision = 1/u);
+    const files = page.getByRole('treeitem');
+    assert.equal(await files.count(), 1);
+    assert.match(await files.first().innerText(), /bundle\.ts/u);
+    for (const width of [1440, 900, 400, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await diff.waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await capture(page, `GB2-90EZYR-unstaged-${width}`);
+    }
+    git('add', 'bundle.ts');
+    await page.reload();
+    await page.getByText('No Changed Files', { exact: true }).waitFor();
+    assert.equal(await diff.count(), 0);
+  });
+});
+
 test('HS2-V6962Y keeps wrapped code within its diff row after a compact resize', { timeout: 60_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
     const text = 'export async function writeBundle(review: Review) { return bundlePath(review.id); }';

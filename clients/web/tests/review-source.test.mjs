@@ -52,6 +52,22 @@ test('GB2-EVPW1F opens a range with the first changed file selected and fills th
   assert.equal(state.selected.value, undefined);
 });
 
+test('GB2-90EZYR opens unstaged changes and selects a file only when one exists', async () => {
+  const directory = '/work/repo & notes';
+  let files = [{ path: 'root.ts', previous_path: null, status: 'modified' }];
+  const state = createReviewSourceState(undefined, async (request) => {
+    assert.deepEqual(request, { kind: 'git', directory, mode: { kind: 'unstaged' } });
+    return { ...review, files };
+  });
+  await state.openUnstaged(directory);
+  assert.equal(state.gitMode.value, 'unstaged');
+  assert.deepEqual(state.fields.value, { repository: directory });
+  assert.equal(state.selected.value, 0);
+  files = [];
+  await state.openUnstaged(directory);
+  assert.equal(state.selected.value, undefined);
+});
+
 test('a later source request wins and resets selection, filter and collapsed folders', async () => {
   const first = Promise.withResolvers();
   const second = Promise.withResolvers();

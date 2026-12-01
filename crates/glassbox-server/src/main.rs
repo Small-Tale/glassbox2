@@ -46,6 +46,9 @@ async fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
         [flag] if flag == "--open-local" => return local_build::open_workbench(),
+        [flag, directory] if flag == "--open-local-unstaged" => {
+            return local_build::open_unstaged(directory);
+        }
         [flag, before, after] if flag == "--open-local-range" => {
             return local_build::open_range(before, after);
         }

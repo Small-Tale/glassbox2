@@ -79,7 +79,7 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
   let requestNumber = 0;
   let actionNumber = 0;
 
-  async function open(source: ReviewSource) {
+  async function open(source: ReviewSource, selectFirst = false) {
     const request = ++requestNumber;
     pending.value = true;
     error.value = '';
@@ -88,7 +88,8 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
       if (request !== requestNumber) return;
       review.value = result;
       activeSource.value = source;
-      selected.value = source.kind === 'difftool' && result.files.length === 1 ? 0 : undefined;
+      const singleDifftoolFile = source.kind === 'difftool' && result.files.length === 1;
+      selected.value = result.files.length > 0 && (selectFirst || singleDifftoolFile) ? 0 : undefined;
       fileActionStatus.value = '';
       collapsed.value = new Set();
       filter.value = '';
@@ -121,9 +122,14 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
     sourceKind.value = 'git';
     gitMode.value = 'range';
     fields.value = { repository: directory, 'from-revision': before, 'to-revision': after };
-    const input = { kind: 'git', directory, mode: { kind: 'range', before, after } } as const;
-    await open(input);
-    if (activeSource.value === input && (review.value?.files.length ?? 0) > 0) selected.value = 0;
+    await open({ kind: 'git', directory, mode: { kind: 'range', before, after } }, true);
+  }
+
+  async function openUnstaged(directory: string) {
+    sourceKind.value = 'git';
+    gitMode.value = 'unstaged';
+    fields.value = { repository: directory };
+    await open({ kind: 'git', directory, mode: { kind: 'unstaged' } }, true);
   }
 
   async function runFileAction(action: FileAction) {
@@ -161,6 +167,7 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
     open,
     openDifftool,
     openRange,
+    openUnstaged,
   };
 }
 

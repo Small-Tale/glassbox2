@@ -13,8 +13,10 @@ If Cargo reports that `sccache` failed its Rust compiler version query, the
 rebuild retries with direct Rust compilation for the rest of the command
 (GB2-5T4RVM).
 
-Run `glassbox-cli` from any directory to open the rebuilt Workbench and choose
-a comparison there (`GB2-NVSFAP`).
+Run `glassbox-cli` inside a Git checkout to review its unstaged changes.
+From a nested directory, Glassbox still opens the entire checkout.
+Outside Git, the command opens the Workbench where you can choose a comparison
+(`GB2-NVSFAP`, `GB2-90EZYR`).
 
 Run `glassbox-cli <before> <after>` from any directory within the Git checkout
 you want to review. Both arguments can be full hashes, abbreviated hashes, or

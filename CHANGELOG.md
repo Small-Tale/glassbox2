@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Open the rebuilt Workbench when running `glassbox-cli` without arguments (`GB2-NVSFAP`).
+- Open the unstaged Git diff when running `glassbox-cli` without arguments inside a checkout. Open the Workbench when launched outside Git (`GB2-NVSFAP`, `GB2-90EZYR`).
 - Keep local rebuilds working when `sccache` cannot run the Rust compiler (`GB2-5T4RVM`).
 - Add UX Review’s Capture Region action to the local component catalog (`GB2-DVQ6Z1`).
 - Give every Glassbox component a catalog entry and label multi-component review examples as compositions (`GB2-4883VJ`).

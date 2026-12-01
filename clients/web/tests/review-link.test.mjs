@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseRangeLink, parseReviewLink, reviewLinkUrl } from '../src/components/review/review-link.ts';
+import {
+  parseRangeLink,
+  parseReviewLink,
+  parseUnstagedLink,
+  reviewLinkUrl,
+} from '../src/components/review/review-link.ts';
 
 // HS2-B5K6GM: the deep link for a cited commit round-trips and refuses anything malformed.
 const target = { directory: '/work/my repo', commit: 'abcdef1234', path: 'src/a&b.ts', line: 42 };
+
+test('GB2-90EZYR reads only unstaged launch links with a repository', () => {
+  assert.equal(parseUnstagedLink('?open=unstaged&directory=%2Ftmp%2Frepo+%26+notes'), '/tmp/repo & notes');
+  assert.equal(parseUnstagedLink('?open=unstaged&directory='), null);
+  assert.equal(parseUnstagedLink('?open=unstaged'), null);
+  assert.equal(parseUnstagedLink('?open=commit&directory=%2Ftmp'), null);
+});
 
 test('GB2-EVPW1F reads a CLI range with an escaped path and two full hashes', () => {
   const range = { directory: '/tmp/repo & β', before: 'a'.repeat(40), after: 'b'.repeat(40) };

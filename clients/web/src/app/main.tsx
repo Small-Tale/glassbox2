@@ -64,7 +64,13 @@ import {
 } from '../components/review/definition-navigation.js';
 import type { FileOrder } from '../components/review/file-order.js';
 import { createReviewHistory, wireReviewHistory } from '../components/review/review-history.js';
-import { type CommitTarget, parseRangeLink, parseReviewLink, reviewLinkUrl } from '../components/review/review-link.js';
+import {
+  type CommitTarget,
+  parseRangeLink,
+  parseReviewLink,
+  parseUnstagedLink,
+  reviewLinkUrl,
+} from '../components/review/review-link.js';
 import { ReviewNavigator, wireReviewNavigator } from '../components/review/review-navigator.js';
 import { createReviewProgress, watchReviewProgress } from '../components/review/review-progress.js';
 import { createReviewSourceState } from '../components/review/review-source.js';
@@ -677,7 +683,9 @@ async function openLinkedReview(target: CommitTarget) {
 }
 const reviewLink = parseReviewLink(window.location.search);
 const rangeLink = parseRangeLink(window.location.search);
+const unstagedLink = parseUnstagedLink(window.location.search);
 void appearance.load();
 if (reviewLink !== null) void openLinkedReview(reviewLink);
 else if (rangeLink !== null) void source.openRange(rangeLink);
+else if (unstagedLink !== null) void source.openUnstaged(unstagedLink);
 else void source.openDifftool();

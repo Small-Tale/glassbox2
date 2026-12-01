@@ -23,7 +23,7 @@ fn assert_success(output: Output) {
 
 #[cfg(unix)]
 #[test]
-fn installed_cli_without_arguments_opens_the_local_workbench_outside_git() {
+fn installed_cli_without_arguments_detects_the_git_root_from_a_nested_directory() {
     use std::os::unix::fs::PermissionsExt;
 
     let scratch = tempfile::tempdir().unwrap();
@@ -35,14 +35,28 @@ fn installed_cli_without_arguments_opens_the_local_workbench_outside_git() {
     fs::write(&server, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n").unwrap();
     fs::set_permissions(&server, fs::Permissions::from_mode(0o755)).unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_glassbox-cli"))
-        .current_dir(scratch.path())
-        .env("PATH", scratch.path())
-        .env("GLASSBOX_LOCAL_PROFILE", &profile)
-        .env_remove("GLASSBOX_DIFFTOOL_CLIENT")
-        .output()
-        .unwrap();
+    let cli = |directory: &Path| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_glassbox-cli"));
+        command
+            .current_dir(directory)
+            .env("GLASSBOX_LOCAL_PROFILE", &profile)
+            .env_remove("GLASSBOX_DIFFTOOL_CLIENT");
+        command
+    };
+    let output = cli(scratch.path()).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout), "--open-local\n");
+    assert_success(output);
+
+    let repo = scratch.path().join("repo & notes");
+    let nested = repo.join("subdirectory");
+    fs::create_dir_all(&nested).unwrap();
+    git(&repo, &["init", "-q"]);
+    let output = cli(&nested).output().unwrap();
+    let root = repo.canonicalize().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!("--open-local-unstaged\n{}\n", root.display())
+    );
     assert_success(output);
 }
 

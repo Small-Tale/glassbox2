@@ -18,7 +18,10 @@ pub fn open(args: &[OsString]) -> io::Result<Option<ExitStatus>> {
         return Ok(None);
     };
     let launch = match args {
-        [] => vec![OsString::from("--open-local")],
+        [] => match worktree_root()? {
+            Some(root) => vec![OsString::from("--open-local-unstaged"), root.into()],
+            None => vec![OsString::from("--open-local")],
+        },
         [before, after]
             if ![before, after]
                 .iter()
@@ -63,6 +66,23 @@ pub fn open(args: &[OsString]) -> io::Result<Option<ExitStatus>> {
                 format!("launch {}: {error}", server.display()),
             )
         })
+}
+
+fn worktree_root() -> io::Result<Option<String>> {
+    let output = match Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+    {
+        Ok(output) if output.status.success() => output,
+        Ok(_) => return Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let path = String::from_utf8(output.stdout).map_err(io::Error::other)?;
+    let path = path
+        .strip_suffix("\r\n")
+        .or_else(|| path.strip_suffix('\n'));
+    Ok(path.filter(|path| !path.is_empty()).map(str::to_owned))
 }
 
 fn resolve_commit(revision: &OsStr) -> io::Result<Option<String>> {
