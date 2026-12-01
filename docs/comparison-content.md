@@ -74,6 +74,7 @@ Revealed lines take comments like the diff's own lines (`GB2-5QQPPW`): the comme
 revealed line's number, and the thread shows under that line. The host accepts any line the chosen side of the
 file has, in the revision on screen, so a line past the end or a changed file is still refused (409).
 The gutter keeps each comment hit area inside its own line in split and inline views (GB2-63FWQ6).
+On hover or keyboard focus, the comment action appears on a solid surface above the line number (`GB2-910CAJ`).
 
 ### Find in the diff (`HS2-30ZEFE`)
 

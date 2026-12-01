@@ -75,6 +75,7 @@
 
 .diff-cell__number {
   position: relative;
+  isolation: isolate;
 }
 
 /* The dense row can be shorter than a compact button. Give the gutter
@@ -89,6 +90,9 @@
   max-inline-size: 100%;
   overflow: clip;
   border-radius: var(--kui-layout-rounded-radius);
+  /* GB2-910CAJ: cover the digits behind the control within this gutter. */
+  z-index: 1;
+  background-color: var(--kui-color-surface);
   opacity: 0;
 }
 

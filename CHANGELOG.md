@@ -25,3 +25,4 @@
 - Use an approved Claude Code installation for review analysis through the Hot Sheet 2 structured-call capability (`GB2-Z31YHP`).
 - Toggle a Code Guidance topic by clicking anywhere in its checkbox row in AI Settings (`GB2-JNTCQF`).
 - Use a robot icon for AI Settings (`GB2-CGPX0D`).
+- Keep Add Comment legible above the diff line number on hover and keyboard focus (`GB2-910CAJ`).

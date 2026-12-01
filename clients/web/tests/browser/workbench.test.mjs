@@ -3002,6 +3002,82 @@ test(
   },
 );
 
+test('GB2-910CAJ three-digit gutter numbers stay behind the active comment control', { timeout: 60_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const inspector = page.getByRole('region', { name: 'Discussion' });
+    const inspectorRail = page.getByRole('complementary', { name: 'Inspector', exact: true });
+    const filesRail = page.getByRole('complementary', { name: 'Changed Files', exact: true });
+    async function clearDraft(side, width) {
+      await inspector.getByText(`long.txt · ${side} line 100`, { exact: true }).waitFor();
+      await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
+      if (width < 1080) {
+        await page.keyboard.press('Escape');
+        await inspectorRail.waitFor({ state: 'hidden' });
+      }
+    }
+    async function foreground(action) {
+      return action.evaluate((button) => {
+        const overlay = button.parentElement;
+        const style = getComputedStyle(overlay);
+        const sample = document.createElement('canvas').getContext('2d');
+        sample.fillStyle = style.backgroundColor;
+        sample.fillRect(0, 0, 1, 1);
+        return {
+          alpha: sample.getImageData(0, 0, 1, 1).data[3],
+          opacity: style.opacity,
+          focusVisible: button.matches(':focus-visible'),
+          number: overlay.parentElement.getAttribute('aria-label'),
+        };
+      });
+    }
+
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await page.getByRole('treeitem', { name: /long\.txt/u }).click();
+
+    for (const [width, scheme] of [
+      [1440, 'light'],
+      [940, 'dark'],
+      [390, 'dark'],
+      [1440, 'light'],
+    ]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForFunction((scheme) => matchMedia(`(prefers-color-scheme: ${scheme})`).matches, scheme);
+      await Promise.all([
+        filesRail.waitFor({ state: width === 390 ? 'hidden' : 'visible' }),
+        inspectorRail.waitFor({ state: width < 1080 ? 'hidden' : 'visible' }),
+      ]);
+
+      for (const side of ['Before', 'After']) {
+        const action = page.getByRole('button', { name: `Add Comment to ${side} Line 100`, exact: true });
+        await action.scrollIntoViewIfNeeded();
+        await page.mouse.move(2, 2);
+        const number = `${side} line 100`;
+        assert.equal((await foreground(action)).opacity, '0', number);
+        const icon = await action.locator('svg').boundingBox();
+        assert(icon && icon.width > 0 && icon.height > 0);
+        const x = icon.x + icon.width / 2;
+        const y = icon.y + icon.height / 2;
+        await page.mouse.move(x, y);
+        assert.deepEqual(await foreground(action), { alpha: 255, opacity: '1', focusVisible: false, number });
+        await capture(page, `GB2-910CAJ-${scheme}-${side.toLowerCase()}-hover-${width}`);
+        await page.mouse.click(x, y);
+        await clearDraft(side, width);
+
+        await page.mouse.move(2, 2);
+        await page.keyboard.press('Tab');
+        await action.focus();
+        assert.deepEqual(await foreground(action), { alpha: 255, opacity: '1', focusVisible: true, number });
+        await capture(page, `GB2-910CAJ-${scheme}-${side.toLowerCase()}-focus-${width}`);
+        await page.keyboard.press('Enter');
+        await clearDraft(side, width);
+      }
+    }
+  });
+});
+
 // HS2-TGAGQ4: a line comment moves to another line or side, validated by the host, and cancelling changes nothing.
 test(
   'HS2-TGAGQ4 GB2-63FWQ6 the gutter opens the intended row and a saved thread can move',
