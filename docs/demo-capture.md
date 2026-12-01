@@ -93,7 +93,8 @@ side selector (`GB2-DYX90W`).
 ## Requirements
 
 - **Seeded fixtures.** Two fixture repositories (a changed `Fieldnotes` and a clean `Quiet`) are rebuilt at fixed paths
-  (`/tmp/glassbox-demo` on macOS and Linux) with fixed contents and one author and commit time. The host runs with its
+  (`/tmp/glassbox-demo` on macOS and Linux) with fixed contents and one author and commit time. Concurrent capture
+  processes take turns using the fixtures through a process-owned loopback lock (GB2-7JSV48). The host runs with its
   own settings, analysis cache and feedback folders with optional renderers switched off. An analysis scene opts in
   with `analysis: 'fixture'`. The runner compiles the local test provider once for its repeated captures and approves
   only that provider for the scene. The fixture cites a commit from the seeded repository (`GB2-K6ZB5B`).

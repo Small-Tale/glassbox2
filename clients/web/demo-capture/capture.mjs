@@ -15,6 +15,7 @@ import {
 } from 'domotion-svg';
 import sharp from 'sharp';
 
+import { acquireFixtureLock } from './fixture-lock.mjs';
 import { buildAnalysisFixture, buildRendererFixture, fixtureTime, startHost } from './host.mjs';
 
 const frozenTime = Date.parse(fixtureTime);
@@ -563,9 +564,11 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal) {
 
 export async function runRepeatedScene(scene, count, signal) {
   signal?.throwIfAborted();
-  const analysisFixture = scene.analysis === 'fixture' ? await buildAnalysisFixture() : undefined;
+  const releaseFixtureLock = await acquireFixtureLock(signal);
+  let analysisFixture;
   let rendererFixture;
   try {
+    analysisFixture = scene.analysis === 'fixture' ? await buildAnalysisFixture() : undefined;
     rendererFixture = scene.renderer === 'fixture' ? await buildRendererFixture() : undefined;
     const runs = [];
     for (let run = 0; run < count; run += 1) {
@@ -577,7 +580,11 @@ export async function runRepeatedScene(scene, count, signal) {
     signal?.throwIfAborted();
     throw error;
   } finally {
-    await Promise.all([analysisFixture?.stop(), rendererFixture?.stop()]);
+    try {
+      await Promise.all([analysisFixture?.stop(), rendererFixture?.stop()]);
+    } finally {
+      await releaseFixtureLock();
+    }
   }
 }
 
