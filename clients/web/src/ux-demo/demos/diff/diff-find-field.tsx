@@ -1,4 +1,5 @@
 import { CatalogExampleStack } from '@kerfjs/ui/catalog';
+import { ListInsetControl } from '@kerfjs/ui/list-inset-control';
 import { Toolbar } from '@kerfjs/ui/toolbar';
 
 import { diffBlocks, noExpansion } from '../../../components/diff/context-expansion.js';
@@ -24,7 +25,7 @@ export function DiffFindFieldDemo() {
         overflow: <Toolbar label="Find in a Long Comparison" trailing={field()} />,
         viewport: { width: 'full' },
       })}
-      {resetDemo(id)}
+      <ListInsetControl sides="rl">{resetDemo(id)}</ListInsetControl>
     </CatalogExampleStack>
   );
 }

@@ -278,6 +278,31 @@ test('HS2-30ZEFE GB2-J6MY0M the spaced Diff Find Controls demo searches its diff
   });
 });
 
+test('GB2-0JPTQZ Diff Find Field resets on the search specimen border guides', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('diff-find-field');
+    const demo = page.locator('[data-demo="diff-find-field"]');
+    const specimen = demo.getByRole('region', { name: 'Populated', exact: true });
+    const search = specimen.getByRole('group', { name: 'Find in Diff', exact: true });
+    const field = specimen.getByRole('searchbox', { name: 'Find in Diff', exact: true });
+    const lastGroup = specimen.getByRole('group', { name: 'Find Matches', exact: true });
+    const reset = demo.getByRole('button', { name: 'Reset Example', exact: true });
+    await field.waitFor();
+    const [left, right, button] = await Promise.all([
+      search.boundingBox(),
+      lastGroup.boundingBox(),
+      reset.boundingBox(),
+    ]);
+    assert(left && right && button);
+    assert(Math.abs(left.x - button.x) <= 1);
+    assert(Math.abs(right.x + right.width - button.x - button.width) <= 1);
+    await field.fill('lookup');
+    assert.equal(await field.textContent(), 'lookup');
+    await reset.click();
+    assert.equal(await field.textContent(), '');
+  });
+});
+
 test('GB2-7592JE Analysis Controls spaces its groups and context in each example', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-controls');
