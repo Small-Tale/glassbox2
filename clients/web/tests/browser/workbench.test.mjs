@@ -2198,15 +2198,35 @@ test(
         const recent = dialog.getByRole('button', { name: 'Recent', exact: true });
         const recentTicket = page.getByRole('menuitem', { name: /Make review bundle writes atomic/ });
         const submit = dialog.getByRole('button', { name: 'Add to Ticket', exact: true });
-        for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        const layouts = [
+          [1440, 'modal'],
+          [940, 'modal'],
+          [390, 'fullscreen'],
+          [1440, 'modal'],
+        ];
+        async function resizePicker(width, presentation) {
           await page.setViewportSize({ width, height: 900 });
-          await field.waitFor();
-          const input = await field.boundingBox();
-          const trigger = await recent.boundingBox();
-          assert(input && trigger);
-          const gap = trigger.x - input.x - input.width;
-          assert(input.width > 200 && trigger.width > 65 && gap >= 0 && gap < 24);
-          assert(trigger.x + trigger.width <= width);
+          const presented = dialog.and(page.locator(`dialog[data-presentation="${presentation}"]`));
+          await presented.waitFor();
+          return presented;
+        }
+        for (const [index, [width, presentation]] of layouts.entries()) {
+          const presented = await resizePicker(width, presentation);
+          // GB2-XF7QG5: the resize and Kerf presentation update can straddle locator calls.
+          const geometry = await presented.evaluate((form) => ({
+            viewportWidth: window.innerWidth,
+            presentation: form.dataset.presentation,
+            input: form.querySelector('input[name="export-reference"]')?.getBoundingClientRect().toJSON(),
+            trigger: form.querySelector('[data-export-recent] button')?.getBoundingClientRect().toJSON(),
+          }));
+          const { input, trigger } = geometry;
+          assert(input && trigger, JSON.stringify(geometry));
+          const gap = trigger.left - input.right;
+          const measured = JSON.stringify({ width, ...geometry, gap });
+          assert.equal(geometry.viewportWidth, width, measured);
+          assert(input.width > 200 && trigger.width > 65 && gap >= 0 && gap < 24, measured);
+          assert(input.top < trigger.bottom && trigger.top < input.bottom, measured);
+          assert(input.left >= 0 && trigger.right <= width, measured);
           await recent.click();
           await recentTicket.waitFor();
           assert.equal(await page.getByRole('menuitem', { name: /Verify the release guide/ }).count(), 0);
@@ -2230,12 +2250,18 @@ test(
         const result = dialog.getByRole('button', { name: /Verify the release guide/ });
         await result.waitFor();
         assert(await submit.isDisabled());
-        for (const width of [1440, 940, 390, 1440]) {
-          await page.setViewportSize({ width, height: 900 });
-          await result.waitFor();
+        for (const [width, presentation] of layouts) {
+          const presented = await resizePicker(width, presentation);
+          const visibleResult = result.and(presented.getByRole('button'));
+          await visibleResult.waitFor();
           assert.equal(await field.inputValue(), 'release guide');
-          const row = await result.boundingBox();
-          assert(row && row.x >= 0 && row.x + row.width <= width);
+          const { row, viewportWidth } = await visibleResult.evaluate((item) => ({
+            row: item.getBoundingClientRect().toJSON(),
+            viewportWidth: window.innerWidth,
+          }));
+          const measured = JSON.stringify({ width, presentation, viewportWidth, row });
+          assert.equal(viewportWidth, width, measured);
+          assert(row.width > 0 && row.left >= 0 && row.right <= width, measured);
           await capture(page, `GB2-EZ11TB-search-${width}`);
           if (width === 390) {
             await page.emulateMedia({ colorScheme: 'dark' });
