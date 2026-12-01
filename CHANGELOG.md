@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Keep every selected-file action reachable at the minimum Changed Files rail width (`GB2-C36Q8A`).
 - Open the unstaged Git diff when running `glassbox-cli` without arguments inside a checkout. Open the Workbench when launched outside Git (`GB2-NVSFAP`, `GB2-90EZYR`).
 - Keep local rebuilds working when `sccache` cannot run the Rust compiler (`GB2-5T4RVM`).
 - Add UX Review’s Capture Region action to the local component catalog (`GB2-DVQ6Z1`).
