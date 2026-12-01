@@ -1501,7 +1501,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       const copy = button('Copy Path');
       const executable = await copy.getAttribute('data-copy-value');
       assert(executable);
-      const path = page.getByText(executable, { exact: true });
+      const settingsDialog = page.getByRole('dialog', { name: 'AI Settings', exact: true });
       // GB2-Q4G2JE: exercise the actual icon action with an isolated browser clipboard boundary.
       await page.evaluate(() => {
         Object.defineProperty(navigator.clipboard, 'writeText', {
@@ -1512,14 +1512,35 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
           },
         });
       });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
-        await path.waitFor();
-        const label = await path.boundingBox();
-        const icon = await copy.boundingBox();
-        assert(label && icon);
-        assert(icon.x >= label.x + label.width && icon.x + icon.width <= width);
-        assert(icon.y < label.y + label.height && icon.y + icon.height > label.y);
+        const presentation = width === 390 ? 'fullscreen' : 'modal';
+        const presentedDialog = settingsDialog.and(page.locator(`dialog[data-presentation="${presentation}"]`));
+        await presentedDialog.waitFor();
+        // GB2-5WYA4R: measure the path and its Copy Path action in the same layout.
+        const geometry = await presentedDialog
+          .getByRole('button', { name: 'Copy Path', exact: true })
+          .evaluate((button, executable) => {
+            const label = Array.from(button.parentElement?.children ?? []).find(
+              (child) => child !== button && child.textContent?.trim() === executable,
+            );
+            return {
+              viewport: window.innerWidth,
+              presentation: button.closest('dialog')?.getAttribute('data-presentation'),
+              label: label?.getBoundingClientRect().toJSON(),
+              icon: button.getBoundingClientRect().toJSON(),
+            };
+          }, executable);
+        const observed = JSON.stringify(geometry);
+        const { label, icon } = geometry;
+        assert.equal(geometry.viewport, width, observed);
+        assert.equal(geometry.presentation, presentation, observed);
+        assert(label?.width > 0 && label.height > 0 && icon.width > 0 && icon.height > 0, observed);
+        assert(label.right <= icon.left && icon.right <= width, observed);
+        assert(icon.top < label.bottom && icon.bottom > label.top, observed);
         await capture(page, `GB2-Q4G2JE-provider-path-${index}-${width}`);
         if (width === 390) {
           await page.emulateMedia({ colorScheme: 'dark' });
