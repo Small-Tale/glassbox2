@@ -650,7 +650,7 @@ test('GB2-KCS8HZ Share Status aligns statuses with their own specimen headings',
   });
 });
 
-test('GB2-FGQ8J3 the analysis settings status aligns through activation and reset', async () => {
+test('GB2-FGQ8J3 GB2-CGPX0D the AI Settings robot opens the specimen and preserves its status alignment', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-action');
     const demo = page.locator('[data-demo="analysis-settings-action"]');
@@ -658,7 +658,9 @@ test('GB2-FGQ8J3 the analysis settings status aligns through activation and rese
     const status = populated.getByRole('status');
     await status.getByText('Ready.', { exact: true }).waitFor();
     assert(Math.abs(await specimenTextOffset(status)) <= 1);
-    await populated.getByRole('button', { name: 'AI Settings', exact: true }).click();
+    const action = populated.getByRole('button', { name: 'AI Settings', exact: true });
+    await action.locator('svg[data-lucide="bot"][aria-hidden="true"]').waitFor();
+    await action.click();
     await status.getByText('Open action dispatched.', { exact: true }).waitFor();
     assert(Math.abs(await specimenTextOffset(status)) <= 1);
     await demo.getByRole('button', { name: 'Reset Example', exact: true }).click();

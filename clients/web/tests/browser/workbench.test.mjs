@@ -1517,6 +1517,33 @@ test(
   },
 );
 
+test('GB2-CGPX0D the AI Settings robot opens settings from the real review footer', async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await page.getByRole('treeitem', { name: /bundle\.ts/u }).click();
+    await page.getByRole('heading', { name: 'bundle.ts', exact: true }).waitFor();
+    await page.locator('.text-diff').getByText('export const revision = 2;', { exact: true }).waitFor();
+    const action = page.getByRole('button', { name: 'AI Settings', exact: true });
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      const icon = action.locator('svg[data-lucide="bot"][aria-hidden="true"]');
+      await icon.waitFor();
+      await action.click({ trial: true });
+      const box = await icon.boundingBox();
+      assert(box && box.x >= 0 && box.x + box.width <= width && box.width > 0);
+      await capture(page, `GB2-CGPX0D-settings-robot-${index}-${width}`);
+    }
+    await action.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'AI Settings', exact: true });
+    await dialog.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+  });
+});
+
 test('AI settings select an approved model and keep analysis opt-in', { timeout: 60_000 }, async () => {
   await withWorkbench(
     async (page, url, { repo }, settings) => {

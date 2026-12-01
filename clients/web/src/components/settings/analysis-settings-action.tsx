@@ -1,6 +1,6 @@
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
-import { BrainCircuit } from 'lucide';
+import { Bot } from 'lucide';
 
 export function AnalysisSettingsAction({ id }: { id: string }) {
   return (
@@ -9,7 +9,7 @@ export function AnalysisSettingsAction({ id }: { id: string }) {
         action={`${id}:open`}
         ariaLabel="AI Settings"
         title="AI Settings"
-        icon={<LucideIcon icon={BrainCircuit} name="brain-circuit" />}
+        icon={<LucideIcon icon={Bot} name="bot" />}
       />
     </ToolbarControlGroup>
   );
