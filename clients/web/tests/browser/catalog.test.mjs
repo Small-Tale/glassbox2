@@ -433,6 +433,40 @@ test('HS2-30ZEFE the Text Diff demo finds in lines it reveals', async () => {
   });
 });
 
+test('GB2-PQ5NN7 Source Context aligns identities, modes and wrapped lines with the catalog guide', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('source-context');
+    const demo = page.locator('[data-demo="source-context"]');
+    const specimens = [
+      ['Git Working Tree', 'feature/review-bundles', 'Working tree'],
+      ['Folder Comparison', 'release-candidate → next-release', 'Folder comparison'],
+      ['Long Review Source', 'feature/review-navigation-between-long-lived-release-branches', 'Commit range'],
+    ];
+    for (const width of [1440, 900, 400, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const [name, identity, comparison] of specimens) {
+        const specimen = demo.getByRole('region', { name, exact: true });
+        const branch = specimen.getByText(identity, { exact: true });
+        await branch.waitFor();
+        assert(Math.abs(await specimenTextOffset(branch)) <= 1, `${name} identity follows the guide`);
+        assert(
+          Math.abs(await specimenTextOffset(specimen.getByText(comparison, { exact: true }))) <= 1,
+          `${name} mode follows the guide`,
+        );
+        if (name === 'Long Review Source') {
+          const lines = await branch.evaluate((text) => {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            return [...range.getClientRects()].map(({ x }) => x);
+          });
+          assert(lines.length > 1 && lines.every((x) => Math.abs(x - lines[0]) <= 1), 'wrapped lines share the origin');
+        }
+      }
+      await demo.getByRole('alert').getByText('Repository Folder Not Found', { exact: true }).waitFor();
+    }
+  });
+});
+
 // HS2-FTEQVQ: the navigator demo marks files for real against fixture marks.
 test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed files', async () => {
   await withCatalog(async (page, visit) => {
