@@ -8,6 +8,7 @@ import { ListHeader } from '@kerfjs/ui/list-header';
 import { ListInsetText } from '@kerfjs/ui/list-inset-text';
 import { ListItem } from '@kerfjs/ui/list-item';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
+import { Row } from '@kerfjs/ui/row';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
@@ -74,16 +75,7 @@ export function StorageDialog({
               Clear Saved Feedback
             </Button>
           </>
-        ) : (
-          <Button
-            action={`${id}:all`}
-            tone="danger"
-            emphasis="plain"
-            disabled={loading || usage === null || usage.bundles === 0}
-          >
-            Clear All
-          </Button>
-        )
+        ) : undefined
       }
     >
       <List gap>
@@ -118,10 +110,12 @@ export function StorageDialog({
               />
             ) : (
               <>
-                <Text
-                  weight="strong"
-                  controlMargins="rl"
-                >{`${formatBytes(usage.bytes)} · ${count(usage.bundles)}`}</Text>
+                <Row hAlign="full" vAlign="middle" textInsets="rl">
+                  <Text weight="strong" flush>{`${formatBytes(usage.bytes)} · ${count(usage.bundles)}`}</Text>
+                  <Button action={`${id}:all`} tone="danger" emphasis="plain" disabled={loading || usage.bundles === 0}>
+                    Clear All
+                  </Button>
+                </Row>
                 <Text tone="quiet" controlMargins="rl">
                   Bundles stay on disk until you clear them.
                 </Text>

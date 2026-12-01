@@ -1838,6 +1838,12 @@ test(
       const button = (name) => page.getByRole('button', { name, exact: true });
       const dialog = page.getByRole('dialog', { name: 'Feedback Storage' });
       await page.goto(url);
+      const clearAll = dialog.getByRole('button', { name: 'Clear All', exact: true });
+      await button('Feedback Storage').click();
+      await dialog.getByText('0 B · 0 bundles', { exact: true }).waitFor();
+      assert(await clearAll.isDisabled());
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      await dialog.waitFor({ state: 'hidden' });
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
@@ -1855,7 +1861,8 @@ test(
       await button('Feedback Storage').click();
       await dialog.getByText('Saved Feedback', { exact: true }).waitFor();
       await dialog.getByText('By Project', { exact: true }).waitFor();
-      assert.equal(await dialog.getByText(/^\d+(\.\d+)? \w+ · 1 bundle$/).count(), 2);
+      const totals = dialog.getByText(/^\d+(\.\d+)? \w+ · 1 bundle$/);
+      assert.equal(await totals.count(), 2);
       const refresh = dialog.locator('header').getByRole('button', { name: 'Refresh', exact: true });
       assert.equal(await refresh.locator('svg').count(), 1); // GB2-9F0ZA7
       const refreshed = page.waitForResponse((response) => response.url().endsWith('/api/v1/feedback/storage'));
@@ -1869,18 +1876,30 @@ test(
       for (const width of [1440, 940, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await dialog.getByText('Bundles stay on disk until you clear them.').waitFor();
-        await assertDialogInset(dialog, 'Saved Feedback');
+        assert.equal(await dialog.locator('footer').count(), 0);
+        const [summaryBox, clearAllBox] = await Promise.all([totals.first().boundingBox(), clearAll.boundingBox()]);
+        assert(summaryBox && clearAllBox);
+        assert(summaryBox.x + summaryBox.width < clearAllBox.x, 'Clear All follows the total');
+        assert(
+          Math.abs(summaryBox.y + summaryBox.height / 2 - clearAllBox.y - clearAllBox.height / 2) <= 1,
+          'GB2-807KF5: the total and its Clear All action share a row',
+        );
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-        await capture(page, `storage-${width}`);
+        await capture(page, `GB2-807KF5-clear-all-summary-${width}`);
       }
       await dialog.getByRole('button', { name: /^Clear Fieldnotes/ }).click();
       await dialog.getByText('Clear Saved Project Feedback?', { exact: true }).waitFor();
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await dialog.getByText('Saved Feedback', { exact: true }).waitFor();
-      await dialog.getByRole('button', { name: 'Clear All', exact: true }).click();
+      await clearAll.click();
       await dialog.getByText('Clear All Saved Feedback?', { exact: true }).waitFor();
       assert.equal(await refresh.count(), 0);
-      await capture(page, 'storage-confirm');
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await totals.first().waitFor();
+      await clearAll.click();
+      await dialog.getByText('Clear All Saved Feedback?', { exact: true }).waitFor();
+      await assertDialogInset(dialog, 'Clear All Saved Feedback?');
+      await capture(page, 'GB2-807KF5-clear-all-confirmation-1440');
       await dialog.getByRole('button', { name: 'Clear Saved Feedback', exact: true }).click();
       await dialog.getByText('Open Bundles Kept', { exact: true }).waitFor();
       const close = dialog.getByRole('button', { name: 'Close', exact: true });

@@ -129,9 +129,9 @@ included feedback. Change and Recent are borderless brand-colored actions.
 The delivery and cancel controls stay in the dialog footer. See HS2-6DE0XA.
 
 The Feedback Storage dialog distinguishes usage, the selected deletion
-scope, and cleanup results. It keeps destructive actions in the pinned
-footer after a separate confirmation. The header has a Refresh icon when viewing
-usage (`GB2-9F0ZA7`). The header Close and Escape dismiss the dialog
+scope, and cleanup results. Clear All sits beside the Saved Feedback totals
+(`GB2-807KF5`). The confirmation footer holds Cancel and the final cleanup action.
+The header has a Refresh icon when viewing usage (`GB2-9F0ZA7`). The header Close and Escape dismiss the dialog
 (`GB2-6J04FY`). See HS2-5TN81D.
 
 Risk Analysis and Code Guidance use separate normal-size Lucide groups.
