@@ -1355,7 +1355,39 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
-      await button('Code Guidance').click();
+      // GB2-TG55Q5: the provider job has its own readiness budget before the UI assertion.
+      const endpoint = '/api/v1/review/analysis';
+      const started = page
+        .waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === endpoint &&
+            response.request().method() === 'POST' &&
+            response.request().postDataJSON()?.mode === 'guidance',
+        )
+        .then(async (response) => {
+          assert(response.ok(), `Starting the guidance job returned HTTP ${response.status()}`);
+          const { id } = await response.json();
+          assert(Number.isSafeInteger(id), 'The guidance job returned an ID');
+          return id;
+        });
+      const terminal = page.waitForResponse(
+        async (response) => {
+          const path = new URL(response.url()).pathname;
+          if (response.request().method() !== 'GET' || !path.startsWith(`${endpoint}/`)) return false;
+          if (path !== `${endpoint}/${await started}`) return false;
+          return !response.ok() || (await response.json()).status !== 'running';
+        },
+        { timeout: 30_000 },
+      );
+      const [response] = await Promise.all([terminal, started, button('Code Guidance').click()]);
+      assert(response.ok(), `Reading the guidance job returned HTTP ${response.status()}`);
+      const job = await response.json();
+      assert.equal(job.status, 'complete', 'The guidance provider completed the job');
+      assert.deepEqual(job.result.files.find(({ path }) => path === 'bundle.ts')?.analysis, {
+        kind: 'guidance',
+        overview: 'Guidance emphasized testing.',
+        steps: [{ side: 'after', line: 1, text: 'Read the new value.' }],
+      });
       await page.getByText('Line 1 · Read the new value.', { exact: true }).waitFor();
     },
     { provider: true },
