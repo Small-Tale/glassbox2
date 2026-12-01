@@ -160,6 +160,7 @@ No file is hidden by an order: files the analysis did not reach stay listed afte
 with the reason, and an unavailable or failed analysis shows its message with every file under the unreached
 heading. Path returns to the folder tree. Selecting, filtering, reviewed marks and file actions work the same in
 every order. Risk and Narrative rows give the filename its own line, with the risk or step badge and detail beneath it.
+The selected file’s highlight shares the left and right edges of Selected File Actions in each order (`GB2-XQW0B6`).
 Hover over a filename to see its full path when the rail truncates it (`GB2-EAARSN`).
 
 ## Review progress

@@ -1114,6 +1114,7 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       const rows = fileTree.getByRole('treeitem');
       const fileRows = fileTree.locator('[role="treeitem"][data-item-id^="file:"]');
       const segments = page.getByRole('group', { name: 'Order Files', exact: true }).getByRole('button');
+      const fileActions = page.getByRole('group', { name: 'Selected File Actions', exact: true });
       const labels = () => rows.evaluateAll((items) => items.map((item) => item.textContent?.trim() ?? ''));
       const files = ['bundle.ts', 'flow.dot', 'long.txt', 'mark.svg'];
       const assertRoster = async () => {
@@ -1124,6 +1125,31 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
         await fileRows.filter({ hasText: name }).click();
         await page.getByRole('heading', { name, exact: true }).waitFor();
       };
+      // GB2-XQW0B6: measure the painted selected row and the actual action-group edges.
+      async function assertFileHighlight(name) {
+        const selection = fileTree.getByRole('treeitem', { selected: true }).filter({ hasText: name });
+        await selection.waitFor();
+        const toolbar = await fileActions.elementHandle();
+        try {
+          // The mobile rail can translate between locator calls. Read both edges in the same frame.
+          const { row, bar } = await selection.evaluate(
+            (item, actions) => ({
+              row: item.getBoundingClientRect().toJSON(),
+              bar: actions.getBoundingClientRect().toJSON(),
+            }),
+            toolbar,
+          );
+          assert(row.width > 0 && bar.width > 0);
+          assert(Math.abs(row.left - bar.left) <= 1);
+          assert(Math.abs(row.right - bar.right) <= 1);
+        } finally {
+          await toolbar.dispose();
+        }
+        const other = fileRows.filter({ hasNotText: name }).first();
+        const selectedTint = await selection.evaluate((item) => getComputedStyle(item).backgroundColor);
+        const idleTint = await other.evaluate((item) => getComputedStyle(item).backgroundColor);
+        assert.notEqual(selectedTint, idleTint);
+      }
       const assertBefore = async (group, file, followingGroup) => {
         const names = await labels();
         const start = names.findIndex((name) => name.startsWith(group));
@@ -1181,6 +1207,7 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       await capture(page, 'GB2-BVA182-risk-1440');
       await select('long.txt');
       await page.locator('.text-diff').getByText('new 0', { exact: true }).waitFor();
+      await assertFileHighlight('long.txt');
 
       await page.locator('[data-segment-value="narrative"]').click();
       await fileTree.getByText('Review in This Order', { exact: true }).waitFor();
@@ -1196,6 +1223,7 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       }
       await select('bundle.ts');
       await page.locator('.text-diff').getByText('export const revision = 2;', { exact: true }).waitFor();
+      await assertFileHighlight('bundle.ts');
 
       await page.locator('[data-segment-value="path"]').click();
       await page.getByText('A to Z by path.', { exact: true }).waitFor();
@@ -1208,6 +1236,20 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       );
       await select('mark.svg');
       await page.getByRole('img', { name: 'After image' }).waitFor();
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width === 390) await button('Show Files').click();
+        await assertFileHighlight('mark.svg');
+        await capture(page, `GB2-XQW0B6-selected-${index}-${width}`);
+      }
+      await button('Appearance').click();
+      const appearanceMenu = page.getByRole('menu');
+      await appearanceMenu.getByRole('menuitemcheckbox', { name: 'Dark', exact: true }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.kuiScheme === 'dark');
+      await page.keyboard.press('Escape');
+      await appearanceMenu.waitFor({ state: 'hidden' });
+      await assertFileHighlight('mark.svg');
+      await capture(page, 'GB2-XQW0B6-selected-dark-1440');
     },
     { provider: true },
   );

@@ -322,12 +322,10 @@ export function ReviewNavigator({
           )}
           {fileList === null ? (
             <EmptyState title={review.files.length === 0 ? 'No Changed Files' : 'No Matching Files'} />
-          ) : ordered === null ? (
-            fileList
           ) : null}
         </div>
       )}
-      {ordered === null ? null : fileList}
+      {fileList}
     </div>
   );
 }
