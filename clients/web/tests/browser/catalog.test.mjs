@@ -145,6 +145,19 @@ test('GB2-4883VJ a focused source form can submit, reset and submit again', asyn
   });
 });
 
+test('GB2-Q4G2JE the analysis specimen shows an icon next to the provider path', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('analysis-settings-dialog');
+    const example = page.getByRole('region', { name: 'Provider and Guidance Preferences', exact: true });
+    await example.getByText('Where this provider runs', { exact: true }).click();
+    const path = await example.getByText('/opt/glassbox/desktop-adapter', { exact: true }).boundingBox();
+    const icon = await example.getByRole('button', { name: 'Copy Path', exact: true }).boundingBox();
+    assert(path && icon);
+    assert(icon.x >= path.x + path.width);
+    assert(icon.y < path.y + path.height && icon.y + icon.height > path.y);
+  });
+});
+
 test('GB2-4883VJ the dedicated toolbar controls real layout state and keeps the composition link', async () => {
   await withCatalog(async (page, visit) => {
     await visit('text-diff-toolbar');

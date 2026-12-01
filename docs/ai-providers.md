@@ -37,6 +37,9 @@ the approved provider has no explicit selection. The installed CLI uses its
 own authentication and backend configuration. Starting an analysis submits
 the text diff to that CLI.
 
+Expand **Where this provider runs** in AI Settings to inspect the executable
+path. The **Copy Path** icon beside it copies the full path (`GB2-Q4G2JE`).
+
 An operator can also set `GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY` to a directory
 of Hot Sheet plugin folders containing `manifest.toml`. A compatible profile
 declares an installed program, the `claude-channel` transport, the structured

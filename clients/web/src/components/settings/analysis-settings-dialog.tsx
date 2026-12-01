@@ -11,11 +11,12 @@ import { ListHeader } from '@kerfjs/ui/list-header';
 import { ListInsetControl } from '@kerfjs/ui/list-inset-control';
 import { ListItem } from '@kerfjs/ui/list-item';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
+import { Row } from '@kerfjs/ui/row';
 import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
-import { RefreshCw } from 'lucide';
+import { Copy, RefreshCw } from 'lucide';
 
 import { type AnalysisSettingsState, guidanceTopics } from './analysis-settings-state.js';
 import { copyText } from './copy-text.js';
@@ -94,19 +95,21 @@ export function AnalysisSettingsDialog({
                   where the data is processed.
                 </Text>
                 <Disclosure title="Where this provider runs" size="compact" appearance="plain">
-                  <Text size="compact" font="monospace" wrap="anywhere" controlMargins="rl">
-                    {approved.executable}
-                  </Text>
-                  <Button
-                    action={`${id}:copy`}
-                    emphasis="plain"
-                    size="compact"
-                    rootAttributes={{ 'data-copy-value': approved.executable }}
-                  >
-                    Copy Path
-                  </Button>
+                  <Row vAlign="middle">
+                    <Text size="compact" font="monospace" wrap="anywhere" flush>
+                      {approved.executable}
+                    </Text>
+                    <Button
+                      action={`${id}:copy`}
+                      ariaLabel="Copy Path"
+                      icon={<LucideIcon icon={Copy} name="copy" />}
+                      emphasis="plain"
+                      size="compact"
+                      rootAttributes={{ 'data-copy-value': approved.executable }}
+                    />
+                  </Row>
                   {state.copied.value === '' ? null : (
-                    <Text role="status" tone="quiet" size="compact" controlMargins="rl">
+                    <Text role="status" tone="quiet" size="compact" flush>
                       {state.copied.value}
                     </Text>
                   )}

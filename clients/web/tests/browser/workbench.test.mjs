@@ -1323,7 +1323,38 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await page.getByText('Provider Data Destination', { exact: true }).waitFor();
       // GB2-SWK512: the executable path is one press away, with Copy Path, not the first thing read.
       await page.getByText('Where this provider runs', { exact: true }).click();
-      await page.getByRole('button', { name: 'Copy Path', exact: true }).waitFor();
+      const copy = button('Copy Path');
+      const executable = await copy.getAttribute('data-copy-value');
+      assert(executable);
+      const path = page.getByText(executable, { exact: true });
+      // GB2-Q4G2JE: exercise the actual icon action with an isolated browser clipboard boundary.
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, 'writeText', {
+          configurable: true,
+          value: (text) => {
+            sessionStorage.setItem('GB2-Q4G2JE', text);
+            return Promise.resolve();
+          },
+        });
+      });
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        await path.waitFor();
+        const label = await path.boundingBox();
+        const icon = await copy.boundingBox();
+        assert(label && icon);
+        assert(icon.x >= label.x + label.width && icon.x + icon.width <= width);
+        assert(icon.y < label.y + label.height && icon.y + icon.height > label.y);
+        await capture(page, `GB2-Q4G2JE-provider-path-${index}-${width}`);
+        if (width === 390) {
+          await page.emulateMedia({ colorScheme: 'dark' });
+          await capture(page, 'GB2-Q4G2JE-provider-path-dark-390');
+          await page.emulateMedia({ colorScheme: 'light' });
+        }
+      }
+      await copy.click();
+      await page.getByRole('status').filter({ hasText: 'Path copied.' }).waitFor();
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('GB2-Q4G2JE')), executable);
       await page.getByText('Where this provider runs', { exact: true }).click();
       assert(!requests.includes('/api/v1/settings/analysis/models'));
       await button('Load Models').click();
