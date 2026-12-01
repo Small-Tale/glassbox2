@@ -241,23 +241,21 @@ export function ReviewNavigator({
   return (
     <div class="review-navigator" id={id}>
       {review === null ? null : (
-        <div class="review-navigator__source">
-          <SourceContext
-            identity={review.branch ?? review.identity}
-            comparison={review.comparison}
-            action={
-              <Button
-                size="compact"
-                emphasis="plain"
-                action="review-source-toggle"
-                pressed={state.formOpen.value}
-                icon={<LucideIcon icon={ArrowLeftRight} name="arrow-left-right" />}
-              >
-                Change
-              </Button>
-            }
-          />
-        </div>
+        <SourceContext
+          identity={review.branch ?? review.identity}
+          comparison={review.comparison}
+          action={
+            <Button
+              size="compact"
+              emphasis="plain"
+              action="review-source-toggle"
+              pressed={state.formOpen.value}
+              icon={<LucideIcon icon={ArrowLeftRight} name="arrow-left-right" />}
+            >
+              Change
+            </Button>
+          }
+        />
       )}
       {state.formOpen.value ? <SourceForm id={`${id}-source`} state={state} /> : null}
       {review === null ? null : (

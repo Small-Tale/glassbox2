@@ -58,8 +58,9 @@ a sample source context.
 
 The left rail accepts a Git repository or a pair of files or folders
 (`HS2-KGVXT8`). The compact Change action sits beside the branch and retains the
-active files until the next source loads (`GB2-Z07HBE`). The navigator shows the source context,
-path hierarchy, file statuses, and a path filter. Keyboard navigation
+active files until the next source loads (`GB2-Z07HBE`). The branch and comparison description
+use a compact gap and share the Filter Changed Files text guide (`GB2-Y0TYF5`, `GB2-1ARCKX`).
+The navigator shows the path hierarchy, file statuses, and a path filter. Keyboard navigation
 follows Kerf Tree List. Selection drives the central filename heading.
 
 ## Text diff toolbar

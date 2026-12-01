@@ -773,13 +773,14 @@
         "Show the identity and comparison type of the active review."
       ],
       "avoidWhen": [
-        "Offer a source selection action."
+        "Collect comparison source options."
       ],
       "publicClasses": [
         "source-context"
       ],
       "publicTokens": [],
       "uses": [
+        "list",
         "row",
         "text"
       ],

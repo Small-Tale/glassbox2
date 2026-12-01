@@ -914,6 +914,86 @@ test('GB2-Z07HBE Change sits beside the branch and toggles source options', { ti
   });
 });
 
+test(
+  'GB2-Y0TYF5 GB2-1ARCKX the branch and description sit close together on the sidebar text guide',
+  { timeout: 60_000 },
+  async () => {
+    await withWorkbench(async (page, url, { repo }) => {
+      const rail = page.locator('[data-workbench-rail="left"]');
+      const context = rail.locator('.source-context');
+      const change = context.getByRole('button', { name: 'Change', exact: true });
+      const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', windowsHide: true }).trim();
+      const address = new URL(url);
+      address.search = new URLSearchParams({ open: 'unstaged', directory: repo }).toString();
+      await page.goto(address.href);
+
+      async function assertTextGuide(description, wraps = false) {
+        await context.getByText(description, { exact: true }).waitFor();
+        await change.hover();
+        const facts = await context.evaluate((element) => {
+          const [branch, description] = element.querySelectorAll('p');
+          const filter = element.closest('[data-workbench-rail="left"]').querySelector('input[name=review-filter]');
+          const range = document.createRange();
+          range.selectNodeContents(branch);
+          const branchText = range.getBoundingClientRect();
+          range.selectNodeContents(description);
+          const descriptionLines = [...range.getClientRects()];
+          const style = getComputedStyle(filter);
+          const filterStart =
+            filter.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+          return {
+            branchStart: branchText.left,
+            descriptionStarts: descriptionLines.map((line) => line.left),
+            gap: descriptionLines[0].top - branchText.bottom,
+            filterStart,
+          };
+        });
+        const measured = JSON.stringify(facts);
+        assert(facts.gap >= 0 && facts.gap <= 16, `a compact, readable gap: ${measured}`);
+        assert(Math.abs(facts.branchStart - facts.filterStart) <= 1, `branch text guide: ${measured}`);
+        assert(facts.descriptionStarts.length >= (wraps ? 2 : 1), `description line count: ${measured}`);
+        assert(
+          facts.descriptionStarts.every((start) => Math.abs(start - facts.filterStart) <= 1),
+          `all comparison description lines share the text guide: ${measured}`,
+        );
+      }
+
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width === 390) {
+          await rail.and(page.locator('[aria-hidden="true"]')).waitFor({ state: 'attached' });
+          await page.getByRole('button', { name: 'Show Files', exact: true }).first().click();
+        }
+        await assertTextGuide('Unstaged changes');
+        await page.mouse.move(width - 2, 10);
+        await capture(page, `GB2-Y0TYF5-GB2-1ARCKX-unstaged-${index}-${width}`);
+      }
+
+      const before = git('rev-parse', 'HEAD');
+      git('add', 'bundle.ts');
+      git(
+        '-c',
+        'commit.gpgsign=false',
+        '-c',
+        'user.name=Fixture',
+        '-c',
+        'user.email=fixture@example.invalid',
+        'commit',
+        '-qm',
+        'second',
+      );
+      const after = git('rev-parse', 'HEAD');
+      address.search = new URLSearchParams({ open: 'range', directory: repo, before, after }).toString();
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.goto(address.href);
+      await page.getByRole('separator', { name: /Changed Files/u }).press('Home');
+      await assertTextGuide(`${before} → ${after}`, true);
+      await page.mouse.move(1438, 10);
+      await capture(page, 'GB2-Y0TYF5-GB2-1ARCKX-wrapped-dark-1440');
+    });
+  },
+);
+
 // GB2-1VSZDE: a settled autosave shows Saved for a moment without moving anything.
 test('GB2-1VSZDE the Inspector confirms a settled autosave', { timeout: 60_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
