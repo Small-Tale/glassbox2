@@ -589,6 +589,45 @@ test('HS2-TGAGQ4 the Review Discussion demo moves a thread to another line and s
   });
 });
 
+test('GB2-C8Z67N Relocation Offer aligns status text and keeps the action group', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('relocation-offer');
+    const demo = page.locator('[data-demo="relocation-offer"]');
+    const specimen = (name) => demo.getByRole('region', { name, exact: true });
+    const states = [
+      'Looking',
+      'One Match',
+      'More Than One Match',
+      'No Match',
+      'Match in Hidden Lines',
+      'Text Not Recorded',
+    ];
+    for (const width of [1440, 900, 400, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const name of states) {
+        const status = specimen(name).getByRole('status');
+        await status.waitFor();
+        assert(Math.abs(await specimenTextOffset(status)) <= 1, `${name} starts at the section text guide`);
+      }
+      const oneMatch = specimen('One Match');
+      const [dismiss, move, suggest, noMatch] = await Promise.all([
+        oneMatch.getByRole('button', { name: 'Dismiss' }).boundingBox(),
+        oneMatch.getByRole('button', { name: 'Move Here' }).boundingBox(),
+        specimen('Not Asked').getByRole('button', { name: 'Suggest New Line' }).boundingBox(),
+        specimen('No Match').getByRole('button', { name: 'Dismiss' }).boundingBox(),
+      ]);
+      assert(dismiss && move && suggest && noMatch);
+      assert(dismiss.x + dismiss.width <= move.x && dismiss.y === move.y, 'Dismiss precedes Move Here in one row');
+      for (const action of [suggest, noMatch]) {
+        assert(
+          Math.abs(action.x + action.width - (move.x + move.width)) <= 1,
+          'the trailing action edge stays aligned',
+        );
+      }
+    }
+  });
+});
+
 // HS2-5P1B23: the navigator lists files in risk and narrative order and returns to the path tree.
 test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows file metadata', async () => {
   await withCatalog(async (page, visit) => {
