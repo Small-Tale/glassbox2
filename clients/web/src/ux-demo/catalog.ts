@@ -4,24 +4,45 @@ import { catalogResources } from '@kerfjs/ui/catalog-resources';
 import type { SafeHtml } from 'kerfjs';
 
 import metadata from '../../component-catalog.json';
+import { AnalysisContextDemo } from './demos/analysis/analysis-context.js';
 import { AnalysisControlsDemo } from './demos/analysis/analysis-controls.js';
+import { AnalysisToolbarDemo } from './demos/analysis/analysis-toolbar.js';
 import { ComparisonToolsMenuDemo } from './demos/diff/comparison-tools-menu.js';
 import { ContextExpanderDemo } from './demos/diff/context-expander.js';
+import { DiffCellDemo } from './demos/diff/diff-cell.js';
 import { DiffFindControlsDemo } from './demos/diff/diff-find-controls.js';
+import { DiffFindFieldDemo } from './demos/diff/diff-find-field.js';
 import { MediaDiffDemo } from './demos/diff/media-diff.js';
+import { MediaDiffToolbarDemo } from './demos/diff/media-diff-toolbar.js';
+import { MediaDiffViewDemo } from './demos/diff/media-diff-view.js';
 import { TextDiffDemo } from './demos/diff/text-diff.js';
+import { TextDiffToolbarDemo } from './demos/diff/text-diff-toolbar.js';
+import { TextDiffViewDemo } from './demos/diff/text-diff-view.js';
 import { DiscussionDemo } from './demos/discussion/discussion.js';
+import { DiscussionInspectorDemo } from './demos/discussion/discussion-inspector.js';
+import { LineCommentActionDemo } from './demos/discussion/line-comment-action.js';
+import { LineDiscussionDemo } from './demos/discussion/line-discussion.js';
 import { RelocationOfferDemo } from './demos/discussion/relocation-offer.js';
 import { SavedReviewDialogDemo } from './demos/discussion/saved-review-dialog.js';
+import { ThreadLabelsDemo } from './demos/discussion/thread-labels.js';
 import { ExportDialogDemo } from './demos/handoff/export-dialog.js';
+import { ShareFeedbackMenuDemo } from './demos/handoff/share-feedback-menu.js';
 import { ShareMenuDemo } from './demos/handoff/share-menu.js';
+import { ShareStatusDemo } from './demos/handoff/share-status.js';
 import { ReviewNavigatorDemo } from './demos/review/review-navigator.js';
 import { ReviewWorkbenchDemo } from './demos/review/review-workbench.js';
 import { SourceContextDemo } from './demos/review/source-context.js';
+import { SourceFormDemo } from './demos/review/source-form.js';
+import { SymbolOutlineActionDemo } from './demos/review/symbol-outline-action.js';
+import { SymbolOutlineBodyDemo } from './demos/review/symbol-outline-body.js';
 import { SymbolOutlineDialogDemo } from './demos/review/symbol-outline-dialog.js';
+import { AnalysisSettingsActionDemo } from './demos/settings/analysis-settings-action.js';
 import { AnalysisSettingsDialogDemo } from './demos/settings/analysis-settings-dialog.js';
 import { AppearanceMenuDemo } from './demos/settings/appearance-menu.js';
+import { RendererActionDemo } from './demos/settings/renderer-action.js';
 import { RendererDialogDemo } from './demos/settings/renderer-dialog.js';
+import { RendererStatusDemo } from './demos/settings/renderer-status.js';
+import { StorageActionDemo } from './demos/settings/storage-action.js';
 import { StorageDialogDemo } from './demos/settings/storage-dialog.js';
 
 export const componentDemos = {
@@ -44,6 +65,27 @@ export const componentDemos = {
   'storage-dialog': StorageDialogDemo,
   'review-navigator': ReviewNavigatorDemo,
   'review-workbench': ReviewWorkbenchDemo,
+  'analysis-settings-action': AnalysisSettingsActionDemo,
+  'renderer-action': RendererActionDemo,
+  'storage-action': StorageActionDemo,
+  'symbol-outline-action': SymbolOutlineActionDemo,
+  'line-comment-action': LineCommentActionDemo,
+  'thread-labels': ThreadLabelsDemo,
+  'line-discussion': LineDiscussionDemo,
+  'diff-cell': DiffCellDemo,
+  'text-diff-toolbar': TextDiffToolbarDemo,
+  'media-diff-toolbar': MediaDiffToolbarDemo,
+  'share-status': ShareStatusDemo,
+  'source-form': SourceFormDemo,
+  'renderer-status': RendererStatusDemo,
+  'symbol-outline-body': SymbolOutlineBodyDemo,
+  'analysis-context': AnalysisContextDemo,
+  'text-diff-view': TextDiffViewDemo,
+  'media-diff-view': MediaDiffViewDemo,
+  'analysis-toolbar': AnalysisToolbarDemo,
+  'discussion-inspector': DiscussionInspectorDemo,
+  'share-feedback-menu': ShareFeedbackMenuDemo,
+  'diff-find-field': DiffFindFieldDemo,
 } satisfies Record<string, () => SafeHtml>;
 
 export type DemoId = keyof typeof componentDemos;
@@ -63,6 +105,76 @@ const groups = [
 
 const repository = 'https://github.com/Small-Tale/glassbox2/blob/main/clients/web/';
 const sourceLink = (path: string) => ({ href: new URL(path, repository).href, detail: path });
+const compositions = [
+  {
+    id: 'analysis-controls',
+    name: 'Review Analysis',
+    kind: 'composition',
+    purpose: 'Show analysis toggles alongside the status and guidance they drive.',
+    uses: ['analysis-toolbar', 'analysis-context'],
+    source: 'src/components/analysis/analysis-controls.tsx',
+    demoSource: 'src/ux-demo/demos/analysis/analysis-controls.tsx',
+    documentation: 'docs/ui-conventions.md',
+  },
+  {
+    id: 'diff-find-controls',
+    name: 'Find in a Text Diff',
+    kind: 'composition',
+    purpose: 'Use Find controls with the lines and highlights they navigate.',
+    uses: ['diff-find-field', 'text-diff-view', 'text-diff-toolbar'],
+    source: 'src/components/diff/diff-find-controls.tsx',
+    demoSource: 'src/ux-demo/demos/diff/diff-find-controls.tsx',
+    documentation: 'docs/ui-conventions.md',
+  },
+  {
+    id: 'text-diff',
+    name: 'Text Review',
+    kind: 'composition',
+    purpose: 'Review a text diff with its toolbar, context expansion, and inline discussion.',
+    uses: [
+      'text-diff-view',
+      'text-diff-toolbar',
+      'diff-find-field',
+      'line-discussion',
+      'review-workbench',
+      'source-context',
+    ],
+    source: 'src/components/diff/text-diff.tsx',
+    demoSource: 'src/ux-demo/demos/diff/text-diff.tsx',
+    documentation: 'docs/ui-conventions.md',
+  },
+  {
+    id: 'media-diff',
+    name: 'Image Review',
+    kind: 'composition',
+    purpose: 'Review images with the media toolbar and comparison pane.',
+    uses: ['media-diff-view', 'media-diff-toolbar', 'review-workbench', 'source-context'],
+    source: 'src/components/diff/media-diff.tsx',
+    demoSource: 'src/ux-demo/demos/diff/media-diff.tsx',
+    documentation: 'docs/ui-conventions.md',
+  },
+  {
+    id: 'review-discussion',
+    name: 'Review Discussion',
+    kind: 'composition',
+    purpose: 'Follow a line discussion into the contextual inspector and back.',
+    uses: ['discussion-inspector', 'line-discussion', 'thread-labels'],
+    source: 'src/components/discussion/discussion-inspector.tsx',
+    demoSource: 'src/ux-demo/demos/discussion/discussion.tsx',
+    documentation: 'docs/ui-conventions.md',
+  },
+  {
+    id: 'share-menu',
+    name: 'Share Feedback',
+    kind: 'composition',
+    purpose: 'Show the share menu with the status of its copy action.',
+    uses: ['share-feedback-menu', 'share-status'],
+    source: 'src/components/handoff/share-menu.tsx',
+    demoSource: 'src/ux-demo/demos/handoff/share-menu.tsx',
+    documentation: 'docs/ui-conventions.md',
+  },
+];
+
 const localIds = new Set(metadata.entries.map(({ id }) => id));
 
 // HS2-S9EG8B: Glassbox publishes one catalog package and imports Kerf's own library catalog, so Kerf
@@ -72,7 +184,7 @@ export const glassboxCatalog: CatalogPackage = {
   label: 'Glassbox',
   imports: [kerfCatalogPackage],
   entries: groups.flatMap(({ category, folder }) =>
-    metadata.entries
+    [...metadata.entries, ...compositions]
       .filter(({ source }) => source.startsWith(`src/components/${folder}/`))
       .sort(
         (first, second) =>

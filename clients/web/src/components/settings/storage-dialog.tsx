@@ -11,26 +11,12 @@ import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
-import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
-import { HardDrive, Trash2 } from 'lucide';
+import { Trash2 } from 'lucide';
 
 import { copyText } from './copy-text.js';
 import { formatBytes, type StorageState } from './storage-state.js';
 
 const device = deviceClass();
-
-export function StorageAction({ id }: { id: string }) {
-  return (
-    <ToolbarControlGroup label="Feedback Storage" appearance="borderless" content="icon" single>
-      <ToolbarButton
-        action={`${id}:open`}
-        ariaLabel="Feedback Storage"
-        title="Feedback Storage"
-        icon={<LucideIcon icon={HardDrive} name="hard-drive" />}
-      />
-    </ToolbarControlGroup>
-  );
-}
 
 function count(number: number) {
   return `${number} ${number === 1 ? 'bundle' : 'bundles'}`;

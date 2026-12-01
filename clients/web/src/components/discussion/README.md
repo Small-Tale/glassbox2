@@ -1,7 +1,7 @@
 # Workbench discussion
 
 [`discussion-state.ts`](discussion-state.ts) routes thread selection, edits,
-and relocation. [`discussion.tsx`](discussion.tsx) renders the inspector
+and relocation. [`discussion-inspector.tsx`](discussion-inspector.tsx) renders the inspector
 and thread controls, and [`relocation-offer.tsx`](relocation-offer.tsx)
 presents a suggested line. [`saved-review-state.ts`](saved-review-state.ts)
 and [`saved-review-dialog.tsx`](saved-review-dialog.tsx) handle listing,

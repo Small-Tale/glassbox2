@@ -8,27 +8,21 @@
   },
   "entries": [
     {
-      "key": "glassbox2:analysis-controls",
+      "key": "glassbox2:analysis-context",
       "package": "glassbox2",
-      "id": "analysis-controls",
-      "name": "Review Analysis Controls",
-      "kind": "composition",
-      "purpose": "Toggle risk and guidance independently and describe analysis in the diff.",
+      "id": "analysis-context",
+      "name": "Analysis Context",
+      "kind": "component",
+      "purpose": "Show analysis status and guidance for the selected revision.",
       "publicExports": [
         {
           "name": "AnalysisContext"
-        },
-        {
-          "name": "AnalysisControls"
-        },
-        {
-          "name": "wireAnalysisControls"
         }
       ],
       "sourceLinks": [
-        "src/components/analysis/analysis-controls.tsx"
+        "src/components/analysis/analysis-context.tsx"
       ],
-      "source": "src/components/analysis/analysis-controls.tsx",
+      "source": "src/components/analysis/analysis-context.tsx",
       "parents": {
         "mode": "any",
         "entries": []
@@ -44,25 +38,14 @@
       },
       "state": [],
       "wiring": {
-        "required": true,
-        "helpers": [
-          "wireAnalysisControls"
-        ],
-        "sources": [
-          {
-            "export": "wireAnalysisControls",
-            "source": "src/components/analysis/analysis-controls.tsx",
-            "returnsDisposer": true
-          }
-        ],
-        "obligations": [
-          "Wire each analysis toggle and guidance step movement."
-        ]
+        "required": false,
+        "helpers": [],
+        "obligations": []
       },
       "responsive": {
         "owner": "component",
         "behaviors": [
-          "wrap-guidance-and-step-controls"
+          "wrap-long-source-names"
         ]
       },
       "layout": {
@@ -76,9 +59,7 @@
         }
       },
       "accessibility": {
-        "obligations": [
-          "Name both icon-only controls and announce analysis progress."
-        ]
+        "obligations": []
       },
       "boundaries": {
         "rootClass": "analysis-context",
@@ -89,8 +70,73 @@
       },
       "diagnostics": [],
       "provenance": {
-        "selection": "src/components/analysis/analysis-controls.tsx",
-        "composition": "src/components/analysis/analysis-controls.tsx"
+        "selection": "src/components/analysis/analysis-context.tsx",
+        "composition": "src/components/analysis/analysis-context.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:analysis-settings-action",
+      "package": "glassbox2",
+      "id": "analysis-settings-action",
+      "name": "AI Settings Action",
+      "kind": "component",
+      "purpose": "Open preferences for review analysis providers, models, and topics.",
+      "publicExports": [
+        {
+          "name": "AnalysisSettingsAction"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/settings/analysis-settings-action.tsx"
+      ],
+      "source": "src/components/settings/analysis-settings-action.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/analysis-settings-action.tsx",
+        "composition": "src/components/settings/analysis-settings-action.tsx"
       }
     },
     {
@@ -98,12 +144,9 @@
       "package": "glassbox2",
       "id": "analysis-settings-dialog",
       "name": "AI Settings",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Select a host-approved AI provider and model, and set Code Guidance topics.",
       "publicExports": [
-        {
-          "name": "AnalysisSettingsAction"
-        },
         {
           "name": "AnalysisSettingsDialog"
         },
@@ -179,6 +222,87 @@
       "provenance": {
         "selection": "src/components/settings/analysis-settings-dialog.tsx",
         "composition": "src/components/settings/analysis-settings-dialog.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:analysis-toolbar",
+      "package": "glassbox2",
+      "id": "analysis-toolbar",
+      "name": "Analysis Controls",
+      "kind": "component",
+      "purpose": "Toggle risk and code guidance from the comparison toolbar.",
+      "publicExports": [
+        {
+          "name": "AnalysisControls"
+        },
+        {
+          "name": "wireAnalysisControls"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/analysis/analysis-controls.tsx"
+      ],
+      "source": "src/components/analysis/analysis-controls.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wireAnalysisControls"
+        ],
+        "sources": [
+          {
+            "export": "wireAnalysisControls",
+            "source": "src/components/analysis/analysis-controls.tsx",
+            "returnsDisposer": true
+          }
+        ],
+        "obligations": [
+          "Wire each analysis toggle and guidance step movement."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-guidance-and-step-controls"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Name both icon-only controls and announce analysis progress."
+        ]
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/analysis/analysis-controls.tsx",
+        "composition": "src/components/analysis/analysis-controls.tsx"
       }
     },
     {
@@ -417,12 +541,79 @@
       }
     },
     {
-      "key": "glassbox2:diff-find-controls",
+      "key": "glassbox2:diff-cell",
       "package": "glassbox2",
-      "id": "diff-find-controls",
+      "id": "diff-cell",
+      "name": "Diff Cell",
+      "kind": "component",
+      "purpose": "Render one diff line and its numbers, syntax, and Find highlights.",
+      "publicExports": [
+        {
+          "name": "DiffCell"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/diff/diff-cell.tsx"
+      ],
+      "source": "src/components/diff/diff-cell.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": "diff-cell",
+        "publicClasses": [
+          "diff-cell"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/diff/diff-cell.tsx",
+        "composition": "src/components/diff/diff-cell.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:diff-find-field",
+      "package": "glassbox2",
+      "id": "diff-find-field",
       "name": "Diff Find Controls",
-      "kind": "composition",
-      "purpose": "Find text in the lines a diff shows, with a match count and previous and next.",
+      "kind": "component",
+      "purpose": "Search displayed diff lines and step through matches.",
       "publicExports": [
         {
           "name": "DiffFindControls"
@@ -498,11 +689,95 @@
       }
     },
     {
+      "key": "glassbox2:discussion-inspector",
+      "package": "glassbox2",
+      "id": "discussion-inspector",
+      "name": "Discussion Inspector",
+      "kind": "component",
+      "purpose": "Read and edit the focused line or image discussion.",
+      "publicExports": [
+        {
+          "name": "DiscussionInspector"
+        },
+        {
+          "name": "wireDiscussion"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/discussion/discussion-inspector.tsx"
+      ],
+      "source": "src/components/discussion/discussion-inspector.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wireDiscussion"
+        ],
+        "sources": [
+          {
+            "export": "wireDiscussion",
+            "source": "src/components/discussion/discussion-inspector.tsx",
+            "returnsDisposer": true
+          }
+        ],
+        "obligations": [
+          "Wire line selection, inspector edits and discussion actions."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-discussion-text",
+          "stack-inspector-actions"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Identify the active thread and label inspector actions."
+        ]
+      },
+      "boundaries": {
+        "rootClass": "discussion-inspector",
+        "publicClasses": [
+          "discussion-inspector"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/discussion/discussion-inspector.tsx",
+        "composition": "src/components/discussion/discussion-inspector.tsx"
+      }
+    },
+    {
       "key": "glassbox2:export-dialog",
       "package": "glassbox2",
       "id": "export-dialog",
       "name": "Hot Sheet Export",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Choose a Hot Sheet destination and deliver the full review or selected threads.",
       "publicExports": [
         {
@@ -583,18 +858,212 @@
       }
     },
     {
-      "key": "glassbox2:media-diff",
+      "key": "glassbox2:line-comment-action",
       "package": "glassbox2",
-      "id": "media-diff",
-      "name": "Media Comparison",
-      "kind": "composition",
-      "purpose": "Inspect changed image revisions and select side-specific feedback regions.",
+      "id": "line-comment-action",
+      "name": "Line Comment Action",
+      "kind": "component",
+      "purpose": "Start a new comment anchored to the specified line and side.",
+      "publicExports": [
+        {
+          "name": "LineCommentAction"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/discussion/line-comment-action.tsx"
+      ],
+      "source": "src/components/discussion/line-comment-action.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/discussion/line-comment-action.tsx",
+        "composition": "src/components/discussion/line-comment-action.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:line-discussion",
+      "package": "glassbox2",
+      "id": "line-discussion",
+      "name": "Line Discussion",
+      "kind": "component",
+      "purpose": "Display and select discussion threads attached to a line.",
+      "publicExports": [
+        {
+          "name": "LineDiscussion"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/discussion/line-discussion.tsx"
+      ],
+      "source": "src/components/discussion/line-discussion.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": "line-discussion",
+        "publicClasses": [
+          "line-discussion"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/discussion/line-discussion.tsx",
+        "composition": "src/components/discussion/line-discussion.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:media-diff-toolbar",
+      "package": "glassbox2",
+      "id": "media-diff-toolbar",
+      "name": "Media Diff Toolbar",
+      "kind": "component",
+      "purpose": "Choose an image comparison mode, zoom, or start a region comment.",
+      "publicExports": [
+        {
+          "name": "MediaDiffToolbar"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/diff/media-diff-toolbar.tsx"
+      ],
+      "source": "src/components/diff/media-diff-toolbar.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/diff/media-diff-toolbar.tsx",
+        "composition": "src/components/diff/media-diff-toolbar.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:media-diff-view",
+      "package": "glassbox2",
+      "id": "media-diff-view",
+      "name": "Media Diff",
+      "kind": "component",
+      "purpose": "Render the selected images with navigation and region overlays.",
       "publicExports": [
         {
           "name": "MediaDiff"
-        },
-        {
-          "name": "MediaDiffToolbar"
         },
         {
           "name": "createMediaDiffState"
@@ -740,16 +1209,78 @@
       }
     },
     {
+      "key": "glassbox2:renderer-action",
+      "package": "glassbox2",
+      "id": "renderer-action",
+      "name": "Renderer Action",
+      "kind": "component",
+      "purpose": "Open diagram renderer settings from the Workbench.",
+      "publicExports": [
+        {
+          "name": "RendererAction"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/settings/renderer-action.tsx"
+      ],
+      "source": "src/components/settings/renderer-action.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/renderer-action.tsx",
+        "composition": "src/components/settings/renderer-action.tsx"
+      }
+    },
+    {
       "key": "glassbox2:renderer-dialog",
       "package": "glassbox2",
       "id": "renderer-dialog",
       "name": "Diagram Renderers",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Show whether the diagram renderer and each format's tools are ready, and what to set when one is missing.",
       "publicExports": [
-        {
-          "name": "RendererAction"
-        },
         {
           "name": "RendererDialog"
         },
@@ -827,30 +1358,21 @@
       }
     },
     {
-      "key": "glassbox2:review-discussion",
+      "key": "glassbox2:renderer-status",
       "package": "glassbox2",
-      "id": "review-discussion",
-      "name": "Review Discussion",
-      "kind": "composition",
-      "purpose": "Show separate line discussions and the selected thread in the inspector.",
+      "id": "renderer-status",
+      "name": "Renderer Status",
+      "kind": "component",
+      "purpose": "Show the configured diagram adapter and the setup or path details it needs.",
       "publicExports": [
         {
-          "name": "DiscussionInspector"
-        },
-        {
-          "name": "LineCommentAction"
-        },
-        {
-          "name": "LineDiscussion"
-        },
-        {
-          "name": "wireDiscussion"
+          "name": "RendererStatus"
         }
       ],
       "sourceLinks": [
-        "src/components/discussion/discussion.tsx"
+        "src/components/settings/renderer-status.tsx"
       ],
-      "source": "src/components/discussion/discussion.tsx",
+      "source": "src/components/settings/renderer-status.tsx",
       "parents": {
         "mode": "any",
         "entries": []
@@ -866,26 +1388,14 @@
       },
       "state": [],
       "wiring": {
-        "required": true,
-        "helpers": [
-          "wireDiscussion"
-        ],
-        "sources": [
-          {
-            "export": "wireDiscussion",
-            "source": "src/components/discussion/discussion.tsx",
-            "returnsDisposer": true
-          }
-        ],
-        "obligations": [
-          "Wire line selection, inspector edits and discussion actions."
-        ]
+        "required": false,
+        "helpers": [],
+        "obligations": []
       },
       "responsive": {
         "owner": "component",
         "behaviors": [
-          "wrap-discussion-text",
-          "stack-inspector-actions"
+          "wrap-long-source-names"
         ]
       },
       "layout": {
@@ -899,22 +1409,17 @@
         }
       },
       "accessibility": {
-        "obligations": [
-          "Identify the active thread and label inspector actions."
-        ]
+        "obligations": []
       },
       "boundaries": {
-        "rootClass": "discussion-inspector",
-        "publicClasses": [
-          "discussion-inspector",
-          "discussion-inline"
-        ],
+        "rootClass": null,
+        "publicClasses": [],
         "publicTokens": []
       },
       "diagnostics": [],
       "provenance": {
-        "selection": "src/components/discussion/discussion.tsx",
-        "composition": "src/components/discussion/discussion.tsx"
+        "selection": "src/components/settings/renderer-status.tsx",
+        "composition": "src/components/settings/renderer-status.tsx"
       }
     },
     {
@@ -1093,14 +1598,11 @@
       "package": "glassbox2",
       "id": "saved-review-dialog",
       "name": "Saved Reviews",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Restore or delete a saved editable review and open discussions outside the changed-file list.",
       "publicExports": [
         {
           "name": "SavedReviewDialog"
-        },
-        {
-          "name": "createSavedReviewState"
         },
         {
           "name": "wireSavedReviewDialog"
@@ -1133,7 +1635,7 @@
           {
             "export": "wireSavedReviewDialog",
             "source": "src/components/discussion/saved-review-dialog.tsx",
-            "returnsDisposer": false
+            "returnsDisposer": true
           }
         ],
         "obligations": [
@@ -1175,18 +1677,15 @@
       }
     },
     {
-      "key": "glassbox2:share-menu",
+      "key": "glassbox2:share-feedback-menu",
       "package": "glassbox2",
-      "id": "share-menu",
-      "name": "Share Feedback",
+      "id": "share-feedback-menu",
+      "name": "Share Menu",
       "kind": "component",
-      "purpose": "Open the review handoff choices from an icon-only footer action.",
+      "purpose": "Offer feedback sharing actions for the current comparison.",
       "publicExports": [
         {
           "name": "ShareMenu"
-        },
-        {
-          "name": "ShareStatus"
         },
         {
           "name": "wireShareMenu"
@@ -1261,6 +1760,71 @@
       }
     },
     {
+      "key": "glassbox2:share-status",
+      "package": "glassbox2",
+      "id": "share-status",
+      "name": "Share Status",
+      "kind": "component",
+      "purpose": "Report the result of preparing and copying an AI instruction.",
+      "publicExports": [
+        {
+          "name": "ShareStatus"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/handoff/share-status.tsx"
+      ],
+      "source": "src/components/handoff/share-status.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/handoff/share-status.tsx",
+        "composition": "src/components/handoff/share-status.tsx"
+      }
+    },
+    {
       "key": "glassbox2:source-context",
       "package": "glassbox2",
       "id": "source-context",
@@ -1330,16 +1894,157 @@
       }
     },
     {
+      "key": "glassbox2:source-form",
+      "package": "glassbox2",
+      "id": "source-form",
+      "name": "Source Form",
+      "kind": "component",
+      "purpose": "Enter a Git or file comparison and submit it to the Workbench.",
+      "publicExports": [
+        {
+          "name": "SourceForm"
+        },
+        {
+          "name": "wireSourceForm"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/review/source-form.tsx"
+      ],
+      "source": "src/components/review/source-form.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wireSourceForm"
+        ],
+        "obligations": [],
+        "sources": [
+          {
+            "export": "wireSourceForm",
+            "source": "src/components/review/source-form.tsx",
+            "returnsDisposer": true
+          }
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": "source-form",
+        "publicClasses": [
+          "source-form"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/review/source-form.tsx",
+        "composition": "src/components/review/source-form.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:storage-action",
+      "package": "glassbox2",
+      "id": "storage-action",
+      "name": "Storage Action",
+      "kind": "component",
+      "purpose": "Open feedback storage settings from the Workbench.",
+      "publicExports": [
+        {
+          "name": "StorageAction"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/settings/storage-action.tsx"
+      ],
+      "source": "src/components/settings/storage-action.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/storage-action.tsx",
+        "composition": "src/components/settings/storage-action.tsx"
+      }
+    },
+    {
       "key": "glassbox2:storage-dialog",
       "package": "glassbox2",
       "id": "storage-dialog",
       "name": "Feedback Storage",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Inspect durable feedback and confirm project or global cleanup.",
       "publicExports": [
-        {
-          "name": "StorageAction"
-        },
         {
           "name": "StorageDialog"
         },
@@ -1418,16 +2123,143 @@
       }
     },
     {
+      "key": "glassbox2:symbol-outline-action",
+      "package": "glassbox2",
+      "id": "symbol-outline-action",
+      "name": "Symbol Outline Action",
+      "kind": "component",
+      "purpose": "Open the symbol outline for a supported file.",
+      "publicExports": [
+        {
+          "name": "SymbolOutlineAction"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/review/symbol-outline-action.tsx"
+      ],
+      "source": "src/components/review/symbol-outline-action.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/review/symbol-outline-action.tsx",
+        "composition": "src/components/review/symbol-outline-action.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:symbol-outline-body",
+      "package": "glassbox2",
+      "id": "symbol-outline-body",
+      "name": "Symbol Outline Body",
+      "kind": "component",
+      "purpose": "Show declaration rows or the current symbol outline status.",
+      "publicExports": [
+        {
+          "name": "SymbolOutlineBody"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/review/symbol-outline-body.tsx"
+      ],
+      "source": "src/components/review/symbol-outline-body.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/review/symbol-outline-body.tsx",
+        "composition": "src/components/review/symbol-outline-body.tsx"
+      }
+    },
+    {
       "key": "glassbox2:symbol-outline-dialog",
       "package": "glassbox2",
       "id": "symbol-outline-dialog",
       "name": "Symbol Outline",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "List the declarations of the displayed file on one side of a comparison and jump to one in the diff.",
       "publicExports": [
-        {
-          "name": "SymbolOutlineAction"
-        },
         {
           "name": "SymbolOutlineDialog"
         },
@@ -1505,24 +2337,99 @@
       }
     },
     {
-      "key": "glassbox2:text-diff",
+      "key": "glassbox2:text-diff-toolbar",
       "package": "glassbox2",
-      "id": "text-diff",
+      "id": "text-diff-toolbar",
+      "name": "Text Diff Toolbar",
+      "kind": "component",
+      "purpose": "Choose split or inline text comparison and toggle wrapping.",
+      "publicExports": [
+        {
+          "name": "TextDiffToolbar"
+        },
+        {
+          "name": "wireTextDiffToolbar"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/diff/text-diff-toolbar.tsx"
+      ],
+      "source": "src/components/diff/text-diff-toolbar.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wireTextDiffToolbar"
+        ],
+        "sources": [
+          {
+            "export": "wireTextDiffToolbar",
+            "source": "src/components/diff/text-diff-toolbar.tsx",
+            "returnsDisposer": true
+          }
+        ],
+        "obligations": [
+          "Wire the text diff toolbar layout and wrapping actions."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "collapse-secondary-tools"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Name each icon action and announce its pressed state."
+        ]
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/diff/text-diff-toolbar.tsx",
+        "composition": "src/components/diff/text-diff-toolbar.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:text-diff-view",
+      "package": "glassbox2",
+      "id": "text-diff-view",
       "name": "Text Diff",
-      "kind": "composition",
-      "purpose": "Review changed text in two independently wrappable layouts, revealing unchanged lines around hunks.",
+      "kind": "component",
+      "purpose": "Render split or inline text hunks and unchanged context.",
       "publicExports": [
         {
           "name": "TextDiff"
         },
         {
-          "name": "TextDiffToolbar"
-        },
-        {
           "name": "createTextDiffState"
-        },
-        {
-          "name": "wireTextDiffToolbar"
         },
         {
           "name": "wireContextExpander"
@@ -1549,15 +2456,9 @@
       "wiring": {
         "required": true,
         "helpers": [
-          "wireTextDiffToolbar",
           "wireContextExpander"
         ],
         "sources": [
-          {
-            "export": "wireTextDiffToolbar",
-            "source": "src/components/diff/text-diff.tsx",
-            "returnsDisposer": true
-          },
           {
             "export": "wireContextExpander",
             "source": "src/components/diff/text-diff.tsx",
@@ -1565,7 +2466,6 @@
           }
         ],
         "obligations": [
-          "Wire the text diff toolbar layout and wrapping actions.",
           "Wire the unchanged-line controls to the context expansion."
         ]
       },
@@ -1589,7 +2489,7 @@
       },
       "accessibility": {
         "obligations": [
-          "Name each icon action and announce its pressed state. Keep before and after line anchors available in both layouts."
+          "Keep before and after line anchors available in both layouts."
         ]
       },
       "boundaries": {
@@ -1603,6 +2503,71 @@
       "provenance": {
         "selection": "src/components/diff/text-diff.tsx",
         "composition": "src/components/diff/text-diff.tsx"
+      }
+    },
+    {
+      "key": "glassbox2:thread-labels",
+      "package": "glassbox2",
+      "id": "thread-labels",
+      "name": "Thread Labels",
+      "kind": "component",
+      "purpose": "Show review categories or the analysis risk and tags on a thread.",
+      "publicExports": [
+        {
+          "name": "ThreadLabels"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/discussion/thread-labels.tsx"
+      ],
+      "source": "src/components/discussion/thread-labels.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": []
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-long-source-names"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": []
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/discussion/thread-labels.tsx",
+        "composition": "src/components/discussion/thread-labels.tsx"
       }
     }
   ]

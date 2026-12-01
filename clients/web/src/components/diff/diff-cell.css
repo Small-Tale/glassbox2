@@ -1,0 +1,101 @@
+.diff-cell {
+  display: grid;
+  grid-template-columns: var(--glassbox-diff-gutter, 4ch) 2ch minmax(0, 1fr);
+  min-block-size: 1.75rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.diff-cell[data-side='both'] {
+  grid-template-columns: var(--glassbox-diff-gutter, 4ch) var(--glassbox-diff-gutter, 4ch) 2ch minmax(0, 1fr);
+}
+
+.diff-cell[data-side='after'] {
+  border-inline-start: 1px solid var(--kui-color-neutral-border-quiet);
+}
+
+.diff-cell[data-change='added'] {
+  background: var(--kui-color-success-fill-quiet);
+}
+
+.diff-cell[data-change='removed'] {
+  background: var(--kui-color-danger-fill-quiet);
+}
+
+.diff-cell[data-change='blank'] {
+  background: var(--kui-color-neutral-fill-quiet);
+}
+
+.diff-cell code {
+  font: inherit;
+  white-space: pre;
+}
+
+.diff-cell[data-wrap='true'] code {
+  overflow-wrap: anywhere;
+  /* WKWebView can retain single-line row heights for pre-wrap after resize. */
+  white-space: break-spaces;
+}
+
+.diff-cell__number,
+.diff-cell__marker {
+  color: var(--kui-color-neutral-on-quiet);
+}
+
+.diff-cell [data-token='comment'] {
+  color: var(--kui-color-neutral-on-quiet);
+  font-style: italic;
+}
+
+.diff-cell [data-token='keyword'] {
+  color: var(--kui-color-brand-on-fill);
+  font-weight: 600;
+}
+
+.diff-cell [data-token='string'] {
+  color: var(--kui-color-success-on-fill);
+}
+
+.diff-cell [data-token='number'] {
+  color: var(--kui-color-warning-on-fill);
+}
+
+[data-definition-modifier] .diff-cell [data-token='symbol'] {
+  cursor: pointer;
+}
+
+.diff-cell[data-definition-target] {
+  outline: 2px solid var(--kui-color-brand-border-loud);
+  outline-offset: -2px;
+}
+
+.diff-cell[data-snapshot] {
+  border-inline-start: 0;
+}
+
+.diff-cell__number {
+  position: relative;
+}
+
+.diff-cell__number > button {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  opacity: 0;
+}
+
+.diff-cell:hover .diff-cell__number > button,
+.diff-cell__number > button:focus-visible {
+  opacity: 1;
+}
+
+/* Find matches (HS2-30ZEFE): Kerf has no text-highlight primitive, so the native mark takes public tokens. */
+.diff-cell mark {
+  background: var(--kui-color-warning-fill-normal);
+  color: inherit;
+}
+
+.diff-cell mark[data-find='current'] {
+  background: var(--kui-color-warning-fill-loud);
+  color: var(--kui-color-warning-on-loud);
+  outline: 2px solid var(--kui-color-warning-border-loud);
+}

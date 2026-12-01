@@ -5,15 +5,15 @@
   "description": "Glassbox components for reviewing changes and sharing feedback.",
   "entries": [
     {
-      "id": "analysis-controls",
-      "name": "Review Analysis Controls",
-      "kind": "composition",
-      "purpose": "Toggle risk and guidance independently and describe analysis in the diff.",
+      "id": "analysis-context",
+      "name": "Analysis Context",
+      "kind": "component",
+      "purpose": "Show analysis status and guidance for the selected revision.",
       "useWhen": [
-        "Toggle analysis and show context over the current text diff."
+        "Show analysis status and guidance for the selected revision."
       ],
       "avoidWhen": [
-        "Replace the text comparison."
+        "Start or stop a job from the comparison toolbar."
       ],
       "publicClasses": [
         "analysis-context"
@@ -23,25 +23,50 @@
         "badge",
         "button",
         "lucide-icon",
-        "text",
-        "toolbar-control-group"
+        "text"
       ],
-      "source": "src/components/analysis/analysis-controls.tsx",
+      "source": "src/components/analysis/analysis-context.tsx",
       "styleSources": [
-        "src/components/analysis/analysis-controls.css"
+        "src/components/analysis/analysis-context.css"
       ],
-      "demoSource": "src/ux-demo/demos/analysis/analysis-controls.tsx",
+      "demoSource": "src/ux-demo/demos/analysis/analysis-context.tsx",
       "geometry": {
         "margin": "none",
         "border": "none",
         "padding": "none"
       },
-      "documentation": "docs/ui-conventions.md"
+      "documentation": "src/components/analysis/README.md"
+    },
+    {
+      "id": "analysis-settings-action",
+      "name": "AI Settings Action",
+      "kind": "component",
+      "purpose": "Open preferences for review analysis providers, models, and topics.",
+      "useWhen": [
+        "Open preferences for review analysis providers, models, and topics."
+      ],
+      "avoidWhen": [
+        "Render the preferences editor or an analysis state indicator."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "lucide-icon",
+        "toolbar-control-group"
+      ],
+      "source": "src/components/settings/analysis-settings-action.tsx",
+      "demoSource": "src/ux-demo/demos/settings/analysis-settings-action.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/settings/README.md"
     },
     {
       "id": "analysis-settings-dialog",
       "name": "AI Settings",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Select a host-approved AI provider and model, and set Code Guidance topics.",
       "useWhen": [
         "Choose a host-approved provider or change Code Guidance topics."
@@ -55,8 +80,8 @@
       "publicTokens": [],
       "uses": [
         "button",
-        "disclosure",
         "checkbox-group",
+        "disclosure",
         "empty-state",
         "list",
         "list-header",
@@ -66,8 +91,7 @@
         "select",
         "state-banner",
         "surface-scaffold",
-        "text",
-        "toolbar-control-group"
+        "text"
       ],
       "source": "src/components/settings/analysis-settings-dialog.tsx",
       "demoSource": "src/ux-demo/demos/settings/analysis-settings-dialog.tsx",
@@ -77,6 +101,32 @@
         "padding": "none"
       },
       "documentation": "docs/ui-conventions.md"
+    },
+    {
+      "id": "analysis-toolbar",
+      "name": "Analysis Controls",
+      "kind": "component",
+      "purpose": "Toggle risk and code guidance from the comparison toolbar.",
+      "useWhen": [
+        "Start or stop risk or guidance from the comparison toolbar."
+      ],
+      "avoidWhen": [
+        "Replace the text comparison."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "lucide-icon",
+        "toolbar-control-group"
+      ],
+      "source": "src/components/analysis/analysis-controls.tsx",
+      "demoSource": "src/ux-demo/demos/analysis/analysis-toolbar.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/analysis/README.md"
     },
     {
       "id": "appearance-menu",
@@ -94,10 +144,10 @@
       ],
       "publicTokens": [],
       "uses": [
-        "toolbar-control-group",
         "lucide-icon",
         "popup-menu",
-        "text"
+        "text",
+        "toolbar-control-group"
       ],
       "source": "src/components/settings/appearance-menu.tsx",
       "demoSource": "src/ux-demo/demos/settings/appearance-menu.tsx",
@@ -124,9 +174,9 @@
       ],
       "publicTokens": [],
       "uses": [
-        "toolbar-control-group",
         "lucide-icon",
-        "popup-menu"
+        "popup-menu",
+        "toolbar-control-group"
       ],
       "source": "src/components/diff/comparison-tools-menu.tsx",
       "demoSource": "src/ux-demo/demos/diff/comparison-tools-menu.tsx",
@@ -171,10 +221,38 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
-      "id": "diff-find-controls",
+      "id": "diff-cell",
+      "name": "Diff Cell",
+      "kind": "component",
+      "purpose": "Render one diff line and its numbers, syntax, and Find highlights.",
+      "useWhen": [
+        "Render one diff line and its numbers, syntax, and Find highlights."
+      ],
+      "avoidWhen": [
+        "Render a complete side-by-side or inline comparison."
+      ],
+      "publicClasses": [
+        "diff-cell"
+      ],
+      "publicTokens": [],
+      "uses": [],
+      "source": "src/components/diff/diff-cell.tsx",
+      "styleSources": [
+        "src/components/diff/diff-cell.css"
+      ],
+      "demoSource": "src/ux-demo/demos/diff/diff-cell.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/diff/README.md"
+    },
+    {
+      "id": "diff-find-field",
       "name": "Diff Find Controls",
-      "kind": "composition",
-      "purpose": "Find text in the lines a diff shows, with a match count and previous and next.",
+      "kind": "component",
+      "purpose": "Search displayed diff lines and step through matches.",
       "useWhen": [
         "Search the text a comparison shows."
       ],
@@ -192,18 +270,60 @@
       "styleSources": [
         "src/components/diff/text-diff.css"
       ],
-      "demoSource": "src/ux-demo/demos/diff/diff-find-controls.tsx",
+      "demoSource": "src/ux-demo/demos/diff/diff-find-field.tsx",
       "geometry": {
         "margin": "none",
         "border": "none",
         "padding": "none"
       },
-      "documentation": "docs/ui-conventions.md"
+      "documentation": "src/components/diff/README.md"
+    },
+    {
+      "id": "discussion-inspector",
+      "name": "Discussion Inspector",
+      "kind": "component",
+      "purpose": "Read and edit the focused line or image discussion.",
+      "useWhen": [
+        "Read or edit the thread selected in a comparison."
+      ],
+      "avoidWhen": [
+        "Render file navigation or raw diff content."
+      ],
+      "publicClasses": [
+        "discussion-inspector"
+      ],
+      "publicTokens": [],
+      "uses": [
+        "button",
+        "content-item",
+        "empty-state",
+        "file-picker",
+        "line-discussion",
+        "lucide-icon",
+        "relocation-offer",
+        "row",
+        "select",
+        "state-banner",
+        "text",
+        "text-field",
+        "thread-labels"
+      ],
+      "source": "src/components/discussion/discussion-inspector.tsx",
+      "styleSources": [
+        "src/components/discussion/discussion-inspector.css"
+      ],
+      "demoSource": "src/ux-demo/demos/discussion/discussion-inspector.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/discussion/README.md"
     },
     {
       "id": "export-dialog",
       "name": "Hot Sheet Export",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Choose a Hot Sheet destination and deliver the full review or selected threads.",
       "useWhen": [
         "Send all or selected review threads to a Hot Sheet ticket."
@@ -241,10 +361,95 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
-      "id": "media-diff",
-      "name": "Media Comparison",
-      "kind": "composition",
-      "purpose": "Inspect changed image revisions and select side-specific feedback regions.",
+      "id": "line-comment-action",
+      "name": "Line Comment Action",
+      "kind": "component",
+      "purpose": "Start a new comment anchored to the specified line and side.",
+      "useWhen": [
+        "Start a new comment anchored to the specified line and side."
+      ],
+      "avoidWhen": [
+        "Start a whole-image or region comment."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "button",
+        "lucide-icon"
+      ],
+      "source": "src/components/discussion/line-comment-action.tsx",
+      "demoSource": "src/ux-demo/demos/discussion/line-comment-action.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/discussion/README.md"
+    },
+    {
+      "id": "line-discussion",
+      "name": "Line Discussion",
+      "kind": "component",
+      "purpose": "Display and select discussion threads attached to a line.",
+      "useWhen": [
+        "Display and select discussion threads attached to a line."
+      ],
+      "avoidWhen": [
+        "Edit the selected thread or render a cross-file discussion list."
+      ],
+      "publicClasses": [
+        "line-discussion"
+      ],
+      "publicTokens": [],
+      "uses": [
+        "content-item",
+        "row",
+        "text",
+        "thread-labels"
+      ],
+      "source": "src/components/discussion/line-discussion.tsx",
+      "styleSources": [
+        "src/components/discussion/line-discussion.css"
+      ],
+      "demoSource": "src/ux-demo/demos/discussion/line-discussion.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/discussion/README.md"
+    },
+    {
+      "id": "media-diff-toolbar",
+      "name": "Media Diff Toolbar",
+      "kind": "component",
+      "purpose": "Choose an image comparison mode, zoom, or start a region comment.",
+      "useWhen": [
+        "Choose an image comparison mode, zoom, or start a region comment."
+      ],
+      "avoidWhen": [
+        "Render image content or change the layout of a text diff."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "lucide-icon",
+        "toolbar-control-group"
+      ],
+      "source": "src/components/diff/media-diff-toolbar.tsx",
+      "demoSource": "src/ux-demo/demos/diff/media-diff-toolbar.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/diff/README.md"
+    },
+    {
+      "id": "media-diff-view",
+      "name": "Media Diff",
+      "kind": "component",
+      "purpose": "Render the selected images with navigation and region overlays.",
       "useWhen": [
         "Review raster and SVG revisions."
       ],
@@ -261,20 +466,19 @@
         "row",
         "slider",
         "state-banner",
-        "text",
-        "toolbar-control-group"
+        "text"
       ],
       "source": "src/components/diff/media-diff.tsx",
       "styleSources": [
         "src/components/diff/media-diff.css"
       ],
-      "demoSource": "src/ux-demo/demos/diff/media-diff.tsx",
+      "demoSource": "src/ux-demo/demos/diff/media-diff-view.tsx",
       "geometry": {
         "margin": "none",
         "border": "none",
         "padding": "none"
       },
-      "documentation": "docs/ui-conventions.md"
+      "documentation": "src/components/diff/README.md"
     },
     {
       "id": "relocation-offer",
@@ -295,9 +499,6 @@
         "text"
       ],
       "source": "src/components/discussion/relocation-offer.tsx",
-      "styleSources": [
-        "src/components/discussion/discussion.css"
-      ],
       "demoSource": "src/ux-demo/demos/discussion/relocation-offer.tsx",
       "geometry": {
         "margin": "none",
@@ -307,9 +508,35 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
+      "id": "renderer-action",
+      "name": "Renderer Action",
+      "kind": "component",
+      "purpose": "Open diagram renderer settings from the Workbench.",
+      "useWhen": [
+        "Open diagram renderer settings from the Workbench."
+      ],
+      "avoidWhen": [
+        "Show renderer availability inline without opening settings."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "lucide-icon",
+        "toolbar-control-group"
+      ],
+      "source": "src/components/settings/renderer-action.tsx",
+      "demoSource": "src/ux-demo/demos/settings/renderer-action.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/settings/README.md"
+    },
+    {
       "id": "renderer-dialog",
       "name": "Diagram Renderers",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Show whether the diagram renderer and each format's tools are ready, and what to set when one is missing.",
       "useWhen": [
         "Check whether diagram previews can render and learn what a missing tool needs."
@@ -323,16 +550,14 @@
       "publicTokens": [],
       "uses": [
         "button",
-        "disclosure",
         "empty-state",
         "list",
         "list-header",
         "list-inset-text",
-        "lucide-icon",
+        "renderer-status",
         "state-banner",
         "surface-scaffold",
-        "text",
-        "toolbar-control-group"
+        "text"
       ],
       "source": "src/components/settings/renderer-dialog.tsx",
       "demoSource": "src/ux-demo/demos/settings/renderer-dialog.tsx",
@@ -344,46 +569,33 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
-      "id": "review-discussion",
-      "name": "Review Discussion",
-      "kind": "composition",
-      "purpose": "Show separate line discussions and the selected thread in the inspector.",
+      "id": "renderer-status",
+      "name": "Renderer Status",
+      "kind": "component",
+      "purpose": "Show the configured diagram adapter and the setup or path details it needs.",
       "useWhen": [
-        "Show separate comments and replies for a code line."
+        "Show the configured diagram adapter and the setup or path details it needs."
       ],
       "avoidWhen": [
-        "Render file navigation or raw diff content."
+        "Open settings or show per-format readiness as a whole."
       ],
-      "publicClasses": [
-        "discussion-inspector",
-        "discussion-inline"
-      ],
+      "publicClasses": [],
       "publicTokens": [],
       "uses": [
-        "badge",
         "button",
-        "empty-state",
-        "text-field",
-        "lucide-icon",
-        "select",
-        "file-picker",
-        "relocation-offer",
-        "content-item",
-        "row",
-        "text",
-        "state-banner"
+        "disclosure",
+        "list-inset-text",
+        "state-banner",
+        "text"
       ],
-      "source": "src/components/discussion/discussion.tsx",
-      "styleSources": [
-        "src/components/discussion/discussion.css"
-      ],
-      "demoSource": "src/ux-demo/demos/discussion/discussion.tsx",
+      "source": "src/components/settings/renderer-status.tsx",
+      "demoSource": "src/ux-demo/demos/settings/renderer-status.tsx",
       "geometry": {
         "margin": "none",
         "border": "none",
         "padding": "none"
       },
-      "documentation": "docs/ui-conventions.md"
+      "documentation": "src/components/settings/README.md"
     },
     {
       "id": "review-navigator",
@@ -404,17 +616,17 @@
         "badge",
         "button",
         "empty-state",
-        "select",
-        "text-field",
-        "tree-list",
-        "source-context",
         "lucide-icon",
-        "toolbar-control-group",
         "progress-bar",
         "row",
         "segmented-control",
+        "source-context",
+        "source-form",
         "state-banner",
-        "text"
+        "text",
+        "text-field",
+        "toolbar-control-group",
+        "tree-list"
       ],
       "source": "src/components/review/review-navigator.tsx",
       "styleSources": [
@@ -444,8 +656,8 @@
       ],
       "publicTokens": [],
       "uses": [
-        "workbench",
-        "toolbar-text"
+        "toolbar-text",
+        "workbench"
       ],
       "source": "src/components/review/review-workbench.tsx",
       "styleSources": [
@@ -462,7 +674,7 @@
     {
       "id": "saved-review-dialog",
       "name": "Saved Reviews",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Restore or delete a saved editable review and open discussions outside the changed-file list.",
       "useWhen": [
         "Reopen a saved review or find a discussion on an unchanged file."
@@ -496,10 +708,10 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
-      "id": "share-menu",
-      "name": "Share Feedback",
+      "id": "share-feedback-menu",
+      "name": "Share Menu",
       "kind": "component",
-      "purpose": "Open the review handoff choices from an icon-only footer action.",
+      "purpose": "Offer feedback sharing actions for the current comparison.",
       "useWhen": [
         "Offer handoff from an open review."
       ],
@@ -511,19 +723,43 @@
       ],
       "publicTokens": [],
       "uses": [
-        "toolbar-control-group",
         "lucide-icon",
         "popup-menu",
-        "text"
+        "toolbar-control-group"
       ],
       "source": "src/components/handoff/share-menu.tsx",
-      "demoSource": "src/ux-demo/demos/handoff/share-menu.tsx",
+      "demoSource": "src/ux-demo/demos/handoff/share-feedback-menu.tsx",
       "geometry": {
         "margin": "none",
         "border": "none",
         "padding": "none"
       },
-      "documentation": "docs/ui-conventions.md"
+      "documentation": "src/components/handoff/README.md"
+    },
+    {
+      "id": "share-status",
+      "name": "Share Status",
+      "kind": "component",
+      "purpose": "Report the result of preparing and copying an AI instruction.",
+      "useWhen": [
+        "Report the result of preparing and copying an AI instruction."
+      ],
+      "avoidWhen": [
+        "Open share actions or show persistent workflow errors."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "text"
+      ],
+      "source": "src/components/handoff/share-status.tsx",
+      "demoSource": "src/ux-demo/demos/handoff/share-status.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/handoff/README.md"
     },
     {
       "id": "source-context",
@@ -553,9 +789,68 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
+      "id": "source-form",
+      "name": "Source Form",
+      "kind": "component",
+      "purpose": "Enter a Git or file comparison and submit it to the Workbench.",
+      "useWhen": [
+        "Enter a Git or file comparison and submit it to the Workbench."
+      ],
+      "avoidWhen": [
+        "Browse changed files or show the active source identity."
+      ],
+      "publicClasses": [
+        "source-form"
+      ],
+      "publicTokens": [],
+      "uses": [
+        "button",
+        "select",
+        "state-banner",
+        "text-field"
+      ],
+      "source": "src/components/review/source-form.tsx",
+      "styleSources": [
+        "src/components/review/source-form.css"
+      ],
+      "demoSource": "src/ux-demo/demos/review/source-form.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/review/README.md"
+    },
+    {
+      "id": "storage-action",
+      "name": "Storage Action",
+      "kind": "component",
+      "purpose": "Open feedback storage settings from the Workbench.",
+      "useWhen": [
+        "Open feedback storage settings from the Workbench."
+      ],
+      "avoidWhen": [
+        "Delete or inspect feedback directly."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "lucide-icon",
+        "toolbar-control-group"
+      ],
+      "source": "src/components/settings/storage-action.tsx",
+      "demoSource": "src/ux-demo/demos/settings/storage-action.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/settings/README.md"
+    },
+    {
       "id": "storage-dialog",
       "name": "Feedback Storage",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "Inspect durable feedback and confirm project or global cleanup.",
       "useWhen": [
         "Inspect usage or clear saved feedback bundles."
@@ -578,8 +873,7 @@
         "lucide-icon",
         "state-banner",
         "surface-scaffold",
-        "text",
-        "toolbar-control-group"
+        "text"
       ],
       "source": "src/components/settings/storage-dialog.tsx",
       "demoSource": "src/ux-demo/demos/settings/storage-dialog.tsx",
@@ -591,9 +885,63 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
+      "id": "symbol-outline-action",
+      "name": "Symbol Outline Action",
+      "kind": "component",
+      "purpose": "Open the symbol outline for a supported file.",
+      "useWhen": [
+        "Open the symbol outline for a supported file."
+      ],
+      "avoidWhen": [
+        "Display the declaration tree or navigate a line directly."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "lucide-icon",
+        "toolbar-control-group"
+      ],
+      "source": "src/components/review/symbol-outline-action.tsx",
+      "demoSource": "src/ux-demo/demos/review/symbol-outline-action.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/review/README.md"
+    },
+    {
+      "id": "symbol-outline-body",
+      "name": "Symbol Outline Body",
+      "kind": "component",
+      "purpose": "Show declaration rows or the current symbol outline status.",
+      "useWhen": [
+        "Show declaration rows or the current symbol outline status."
+      ],
+      "avoidWhen": [
+        "Open or close the Outline dialog."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "badge",
+        "empty-state",
+        "state-banner",
+        "tree-list"
+      ],
+      "source": "src/components/review/symbol-outline-body.tsx",
+      "demoSource": "src/ux-demo/demos/review/symbol-outline-body.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/review/README.md"
+    },
+    {
       "id": "symbol-outline-dialog",
       "name": "Symbol Outline",
-      "kind": "composition",
+      "kind": "component",
       "purpose": "List the declarations of the displayed file on one side of a comparison and jump to one in the diff.",
       "useWhen": [
         "Jump to a declaration in the displayed file, on the Before or After side."
@@ -606,19 +954,14 @@
       ],
       "publicTokens": [],
       "uses": [
-        "badge",
         "button",
-        "empty-state",
         "list",
         "list-inset-control",
-        "lucide-icon",
         "segmented-control",
-        "state-banner",
         "surface-scaffold",
+        "symbol-outline-body",
         "text",
-        "text-field",
-        "toolbar-control-group",
-        "tree-list"
+        "text-field"
       ],
       "source": "src/components/review/symbol-outline-dialog.tsx",
       "demoSource": "src/ux-demo/demos/review/symbol-outline-dialog.tsx",
@@ -630,10 +973,36 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
-      "id": "text-diff",
+      "id": "text-diff-toolbar",
+      "name": "Text Diff Toolbar",
+      "kind": "component",
+      "purpose": "Choose split or inline text comparison and toggle wrapping.",
+      "useWhen": [
+        "Choose split or inline text comparison and toggle wrapping."
+      ],
+      "avoidWhen": [
+        "Render the text hunks or an image comparison."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "lucide-icon",
+        "toolbar-control-group"
+      ],
+      "source": "src/components/diff/text-diff-toolbar.tsx",
+      "demoSource": "src/ux-demo/demos/diff/text-diff-toolbar.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/diff/README.md"
+    },
+    {
+      "id": "text-diff-view",
       "name": "Text Diff",
-      "kind": "composition",
-      "purpose": "Review changed text in two independently wrappable layouts, revealing unchanged lines around hunks.",
+      "kind": "component",
+      "purpose": "Render split or inline text hunks and unchanged context.",
       "useWhen": [
         "Review text changes with original and updated line mappings."
       ],
@@ -646,20 +1015,44 @@
       "publicTokens": [],
       "uses": [
         "context-expander",
-        "toolbar-control-group",
-        "lucide-icon"
+        "diff-cell"
       ],
       "source": "src/components/diff/text-diff.tsx",
       "styleSources": [
         "src/components/diff/text-diff.css"
       ],
-      "demoSource": "src/ux-demo/demos/diff/text-diff.tsx",
+      "demoSource": "src/ux-demo/demos/diff/text-diff-view.tsx",
       "geometry": {
         "margin": "none",
         "border": "none",
         "padding": "none"
       },
-      "documentation": "docs/ui-conventions.md"
+      "documentation": "src/components/diff/README.md"
+    },
+    {
+      "id": "thread-labels",
+      "name": "Thread Labels",
+      "kind": "component",
+      "purpose": "Show review categories or the analysis risk and tags on a thread.",
+      "useWhen": [
+        "Show review categories or the analysis risk and tags on a thread."
+      ],
+      "avoidWhen": [
+        "Display the comment text or a reply action."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "badge"
+      ],
+      "source": "src/components/discussion/thread-labels.tsx",
+      "demoSource": "src/ux-demo/demos/discussion/thread-labels.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/discussion/README.md"
     }
   ]
 }

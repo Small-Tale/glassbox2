@@ -318,7 +318,7 @@ test('HS2-V6962Y keeps wrapped code within its diff row after a compact resize',
     await button('Open Comparison').click();
     await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
     await button('Inline').click();
-    const cell = page.locator('.text-diff__cell[data-after-line="1"]');
+    const cell = page.locator('.diff-cell[data-after-line="1"]');
     await cell.getByText('writeBundle', { exact: false }).first().waitFor();
     for (const width of [940, 390, 1440]) {
       await page.setViewportSize({ width, height: 880 });
@@ -353,7 +353,7 @@ test('HS2-V6962Y keeps wrapped code within its diff row after a compact resize',
     };
     await choose('Side by Side');
     await choose('Wrap');
-    const unwrapped = page.locator('.text-diff__cell[data-after-line="1"] code');
+    const unwrapped = page.locator('.diff-cell[data-after-line="1"] code');
     assert.equal(await unwrapped.evaluate((code) => getComputedStyle(code).whiteSpace), 'pre');
     const diff = page.getByRole('region', { name: 'Text Diff', exact: true });
     assert(await diff.evaluate((element) => element.scrollWidth > element.clientWidth));
@@ -400,7 +400,7 @@ test(
         page.evaluate(() => {
           const clipped = [];
           let wrappedCells = 0;
-          for (const cell of document.querySelectorAll('.text-diff__cell')) {
+          for (const cell of document.querySelectorAll('.diff-cell')) {
             const code = cell.querySelector('code');
             if (!code) continue;
             const range = document.createRange();
@@ -559,7 +559,7 @@ test('definition navigation restores diff and read-only destinations with histor
     await heading('shared.ts').waitFor();
     const readOnly = page.getByRole('region', { name: 'Read-Only Source', exact: true });
     await readOnly.waitFor();
-    assert.equal(await readOnly.locator('.text-diff__cell').count(), 1);
+    assert.equal(await readOnly.locator('.diff-cell').count(), 1);
     assert.equal(await target.getAttribute('data-before-line'), '1');
     for (const width of [1440, 940, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -1191,7 +1191,7 @@ test(
         await tab.locator('[data-definition-target]').filter({ hasText: 'destination = 1' }).waitFor();
         // The cited file is changed in its commit, so it settles from the read-only excerpt into its diff.
         await tab.getByText('After · Read Only').waitFor({ state: 'detached' });
-        await tab.locator('.text-diff__cell[data-after-line="1"]').first().waitFor();
+        await tab.locator('.diff-cell[data-after-line="1"]').first().waitFor();
         for (const width of [1440, 940, 390]) {
           await tab.setViewportSize({ width, height: 900 });
           assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth), width);
@@ -1851,7 +1851,7 @@ test(
       await writeFile(join(context, 'ctx.txt'), lines({ 30: 'changed 30', 90: 'changed 90' }));
 
       const button = (name) => page.getByRole('button', { name, exact: true });
-      const cell = (line) => page.locator(`.text-diff__cell[data-after-line="${line}"]`).first();
+      const cell = (line) => page.locator(`.diff-cell[data-after-line="${line}"]`).first();
       const controls = (gap) => page.locator(`.context-expander[data-gap="${gap}"]`);
       const reveal = async (gap, label, first, last) => {
         const response = page.waitForResponse((reply) => reply.url().endsWith('/api/v1/review/context'));
@@ -1865,7 +1865,7 @@ test(
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /ctx\.txt/ }).click();
       await button('Inline').click();
-      await page.locator('.text-diff__cell[data-after-line="30"]').waitFor();
+      await page.locator('.diff-cell[data-after-line="30"]').waitFor();
 
       // Head, middle and tail each start collapsed; the first line of the file is not shown.
       assert.equal(await page.locator('.context-expander').count(), 3);
@@ -1900,7 +1900,7 @@ test(
       assert.equal(
         await revealedThread
           .first()
-          .evaluate((element) => element.closest('.discussion-inline').previousElementSibling.dataset.afterLine),
+          .evaluate((element) => element.closest('.line-discussion').previousElementSibling.dataset.afterLine),
         '34',
       );
 
@@ -1922,8 +1922,8 @@ test(
 
       // Side by side shows the same revealed rows on both sides; narrow widths keep the page from scrolling sideways.
       await button('Side by Side').click();
-      assert.equal(await page.locator('.text-diff__cell[data-side="before"][data-before-line="60"]').count(), 1);
-      assert.equal(await page.locator('.text-diff__cell[data-side="after"][data-after-line="60"]').count(), 1);
+      assert.equal(await page.locator('.diff-cell[data-side="before"][data-before-line="60"]').count(), 1);
+      assert.equal(await page.locator('.diff-cell[data-side="after"][data-after-line="60"]').count(), 1);
       for (const width of [940, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await cell(60).waitFor();
@@ -1936,7 +1936,7 @@ test(
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(context);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /ctx\.txt/ }).click();
-      await page.locator('.text-diff__cell[data-after-line="30"]').first().waitFor();
+      await page.locator('.diff-cell[data-after-line="30"]').first().waitFor();
       await reveal(1, 'Show 20 Below', 34, 53);
       await capture(page, 'context-partial-1440');
       await writeFile(join(context, 'ctx.txt'), lines({ 5: 'edited 5', 30: 'changed 30', 90: 'changed 90' }));
@@ -1996,13 +1996,13 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
         ),
     });
     const currentLine = () =>
-      current.first().evaluate((mark) => mark.closest('.text-diff__cell').getAttribute('data-after-line'));
+      current.first().evaluate((mark) => mark.closest('.diff-cell').getAttribute('data-after-line'));
     await page.goto(url);
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(folder);
     await button('Open Comparison').click();
     await page.getByRole('treeitem', { name: /find\.txt/ }).click();
     await button('Inline').click();
-    await page.locator('.text-diff__cell[data-after-line="30"]').waitFor();
+    await page.locator('.diff-cell[data-after-line="30"]').waitFor();
 
     // Nothing is marked or counted before a search; the previous and next buttons stay but cannot act.
     assert.equal(await marks.count(), 0);
@@ -2286,7 +2286,7 @@ test(
       const rowOf = () =>
         thread
           .first()
-          .evaluate((element) => element.closest('.discussion-inline').previousElementSibling.dataset.afterLine);
+          .evaluate((element) => element.closest('.line-discussion').previousElementSibling.dataset.afterLine);
       const submit = () =>
         page.waitForResponse(
           (reply) => reply.url().endsWith('/discussion') && reply.request().postDataJSON().operation?.kind === 'move',
@@ -2295,7 +2295,7 @@ test(
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(folder);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /m\.txt/ }).click();
-      await page.locator('.text-diff__cell[data-after-line="3"]').first().waitFor();
+      await page.locator('.diff-cell[data-after-line="3"]').first().waitFor();
 
       // A comment on after line 3 with a reply, so the move has something to keep.
       await button('Add Comment to After Line 3').click();
@@ -2342,8 +2342,7 @@ test(
       await line.press('Enter');
       assert((await moving).ok());
       await page.waitForFunction(
-        () =>
-          document.querySelector('.text-diff .discussion-inline')?.previousElementSibling?.dataset.afterLine === '5',
+        () => document.querySelector('.text-diff .line-discussion')?.previousElementSibling?.dataset.afterLine === '5',
       );
       assert.equal(await rowOf(), '5');
       await page.getByText('1 reply', { exact: true }).waitFor();
@@ -2368,8 +2367,7 @@ test(
       await inspector.getByRole('button', { name: 'Move', exact: true }).click();
       assert((await sideMove).ok());
       await page.waitForFunction(
-        () =>
-          document.querySelector('.text-diff .discussion-inline')?.previousElementSibling?.dataset.afterLine === '3',
+        () => document.querySelector('.text-diff .line-discussion')?.previousElementSibling?.dataset.afterLine === '3',
       );
       assert.match(await inspector.innerText(), /Before line 3/u);
 
@@ -2428,7 +2426,7 @@ test(
       const rowOf = () =>
         thread
           .first()
-          .evaluate((element) => element.closest('.discussion-inline').previousElementSibling.dataset.afterLine);
+          .evaluate((element) => element.closest('.line-discussion').previousElementSibling.dataset.afterLine);
       const openStale = async () => {
         await page
           .getByRole('region', { name: 'Stale Discussions' })
@@ -2439,7 +2437,7 @@ test(
       };
       await page.goto(url);
       await open();
-      await page.locator('.text-diff__cell[data-after-line="3"]').first().waitFor();
+      await page.locator('.diff-cell[data-after-line="3"]').first().waitFor();
       await button('Add Comment to After Line 3').click();
       await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Rename this.');
       const created = page.waitForResponse(
@@ -2507,8 +2505,7 @@ test(
       await inspector.getByRole('button', { name: 'Move Here', exact: true }).click();
       assert((await moved).ok());
       await page.waitForFunction(
-        () =>
-          document.querySelector('.text-diff .discussion-inline')?.previousElementSibling?.dataset.afterLine === '5',
+        () => document.querySelector('.text-diff .line-discussion')?.previousElementSibling?.dataset.afterLine === '5',
       );
       assert.equal(await rowOf(), '5');
       assert.equal(

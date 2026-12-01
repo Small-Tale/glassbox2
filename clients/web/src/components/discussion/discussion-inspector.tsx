@@ -1,7 +1,6 @@
-import './discussion.css';
 import '@kerfjs/ui/select/register';
+import './discussion-inspector.css';
 
-import { Badge } from '@kerfjs/ui/badge';
 import { Button } from '@kerfjs/ui/button';
 import { ContentItem } from '@kerfjs/ui/content-item';
 import { EmptyState } from '@kerfjs/ui/empty-state';
@@ -14,7 +13,7 @@ import { Text } from '@kerfjs/ui/text';
 import { TextField } from '@kerfjs/ui/text-field';
 import { wireContentItems } from '@kerfjs/ui/wire-content-items';
 import { wireFilePickers } from '@kerfjs/ui/wire-file-pickers';
-import { ExternalLink, MessageSquarePlus } from 'lucide';
+import { ExternalLink } from 'lucide';
 
 import type { Definition } from '../review/definition-navigation.js';
 import type { CommitTarget } from '../review/review-link.js';
@@ -26,9 +25,10 @@ import {
   isDiagramAttachment,
   type Side,
   sourceLinkParts,
-  type Thread,
 } from './discussion-state.js';
+import { LineDiscussion } from './line-discussion.js';
 import { RelocationOffer } from './relocation-offer.js';
+import { ThreadLabels } from './thread-labels.js';
 
 function citedCommitTitle(commit: string | undefined) {
   return commit === undefined ? undefined : `Opens commit ${commit.slice(0, 10)} in a new review`;
@@ -38,97 +38,6 @@ const moveSides = [
   { value: 'before', label: 'Before' },
   { value: 'after', label: 'After' },
 ] as const;
-
-function ThreadLabels({ thread }: { thread: Thread }) {
-  const origin = thread.origin;
-  if (origin.kind === 'reviewer') {
-    return (
-      <Badge size="compact">
-        {categories.find(({ value }) => value === origin.category)?.label ?? origin.category}
-      </Badge>
-    );
-  }
-  return (
-    <>
-      {origin.risk === null ? null : (
-        <Badge size="compact" tone={origin.risk === 'high' ? 'danger' : 'warning'}>
-          {`${origin.risk[0]?.toUpperCase() ?? ''}${origin.risk.slice(1)} risk`}
-        </Badge>
-      )}
-      {origin.tags
-        .filter((tag) => origin.risk === null || tag !== 'Risk Analysis')
-        .map((tag) => (
-          <Badge size="compact">{tag}</Badge>
-        ))}
-    </>
-  );
-}
-
-export function LineCommentAction({ side, line }: { side: Anchor['side']; line: number }) {
-  const label = `Add Comment to ${side === 'before' ? 'Before' : 'After'} Line ${line}`;
-  return (
-    <Button
-      size="compact"
-      emphasis="plain"
-      action={`discussion-add:${side}:${line}`}
-      title={label}
-      ariaLabel={label}
-      icon={<LucideIcon icon={MessageSquarePlus} name="message-square-plus" />}
-    />
-  );
-}
-
-export function LineDiscussion({
-  threads,
-  active,
-  highlightRisk = false,
-}: {
-  threads: Thread[];
-  active: number | null;
-  highlightRisk?: boolean;
-}) {
-  if (threads.length === 0) return null;
-  return (
-    <div class="discussion-inline">
-      {threads.map((thread) => (
-        <ContentItem
-          interactive
-          selectionMode="toggle"
-          action={`discussion-show:${thread.id}`}
-          selected={active === thread.id}
-          frame="framed"
-          appearance={
-            highlightRisk && thread.origin.kind === 'ai' && thread.origin.risk !== null ? 'warning' : 'surface'
-          }
-        >
-          <Row wrap vAlign="middle">
-            <Text variant="span" weight="strong">
-              {thread.opening.author}
-            </Text>
-            <ThreadLabels thread={thread} />
-            {thread.replies.length === 0 ? null : (
-              <Text variant="span" tone="quiet">
-                {`${thread.replies.length} ${thread.replies.length === 1 ? 'reply' : 'replies'}`}
-              </Text>
-            )}
-          </Row>
-          <Text wrap="anywhere" flush>
-            {thread.origin.kind === 'ai'
-              ? sourceLinkParts(thread.opening.markdown, thread.origin.related_locations ?? [])
-                  .map((part) => (typeof part === 'string' ? part : part.label))
-                  .join('')
-              : thread.opening.markdown}
-          </Text>
-          {thread.replies[0] === undefined ? null : (
-            <Text wrap="anywhere" tone="quiet" flush>
-              {thread.replies[0].message.markdown}
-            </Text>
-          )}
-        </ContentItem>
-      ))}
-    </div>
-  );
-}
 
 export function DiscussionInspector({
   state,

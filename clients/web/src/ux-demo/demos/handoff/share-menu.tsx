@@ -1,7 +1,8 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 
 import { createHandoffState } from '../../../components/handoff/handoff-state.js';
-import { ShareMenu, ShareStatus, wireShareMenu } from '../../../components/handoff/share-menu.js';
+import { ShareMenu, wireShareMenu } from '../../../components/handoff/share-menu.js';
+import { ShareStatus } from '../../../components/handoff/share-status.js';
 import type { ReviewSource } from '../../../components/review/review-source.js';
 
 const id = 'demo-share';

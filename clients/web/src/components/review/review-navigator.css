@@ -4,7 +4,6 @@
   min-inline-size: 0;
 }
 
-.review-navigator__form,
 .review-navigator__source,
 .review-navigator__files {
   display: grid;

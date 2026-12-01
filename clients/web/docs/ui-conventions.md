@@ -11,8 +11,10 @@ Run client commands from `clients/web`. Keep related Glassbox components under `
 owned styles. Register each custom component in `kerf.components.json`, run
 `npm run catalog:generate`, and add a specimen under
 `src/ux-demo/demos/<group>/`. Wire the specimen in `src/ux-demo/catalog.ts`
-and use the same component in the application. Group specimens by function and
-use Kerf's `CatalogExample` for each meaningful variant or state.
+and use the same component in the application. Export each component from its own
+module. Give it one focused demo with a Kerf `CatalogExample` for each meaningful
+variant or state. Label examples that combine multiple subjects as compositions
+or recipes (GB2-4883VJ).
 
 Open `/ux-demo` directly for developer review in Vite or the built client. Run
 `npm run check` to verify catalog metadata, lint, types, Kerf UI Doctor, tests,
@@ -25,9 +27,9 @@ feedback uses `StateBanner` (`GB2-BJTE39`). The source context, analysis context
 `SourceContext` keeps a bare root element only because the catalog metadata requires a root class; it has no
 stylesheet. The analysis context strip keeps its own tinted background and wrapping layout (application-owned structure
 until a Kerf strip fits it). The discussion inspector converts too: inline threads are `ContentItem` toggles inside a `wireContentItems` root, replies
-are framed `ContentItem`s, action groups are `Row`s and statuses are `Text`. `discussion.css` keeps only the inline
-thread band (it places itself across the diff grid), the inspector's grid and the diagram artifact sizing, which are
-application-owned structure. The media diff's region instructions and statuses use `Text` and its slice position is a Kerf `Slider`. Every Share
+are framed `ContentItem`s, action groups are `Row`s and statuses are `Text`. `line-discussion.css` places the
+inline thread band across the diff grid. `discussion-inspector.css` owns the inspector's grid and diagram artifact sizing.
+The media diff's region instructions and statuses use `Text` and its slice position is a Kerf `Slider`. Every Share
 Feedback and Appearance menu entry has a Lucide icon, and their status copy is `Text`.
 
 Recorded exceptions (`GB2-BJTE39`): the text diff keeps native `div` and `span` cells because the line grid, line

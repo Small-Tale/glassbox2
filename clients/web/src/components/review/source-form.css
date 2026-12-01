@@ -1,0 +1,6 @@
+.source-form {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}

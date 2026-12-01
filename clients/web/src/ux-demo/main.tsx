@@ -1,6 +1,6 @@
+import '@kerfjs/ui/catalog.css';
 import '@kerfjs/ui/document.css';
 import '@kerfjs/ui/layout.css';
-import '@kerfjs/ui/catalog.css';
 import '@kerfjs/ui/popup-menu/register';
 import './style.css';
 
@@ -14,27 +14,46 @@ import { effect, mount, signal } from 'kerfjs';
 import {
   componentDemos,
   defaultEntry,
+  type DemoId,
   demoIdOf,
   graph,
   primarySections,
   resolveCatalogId,
   secondaryGroups,
 } from './catalog.js';
+import { wireAnalysisContextDemo } from './demos/analysis/analysis-context.js';
 import { wireAnalysisControlsDemo } from './demos/analysis/analysis-controls.js';
+import { wireAnalysisToolbarDemo } from './demos/analysis/analysis-toolbar.js';
 import { wireComparisonToolsMenuDemo } from './demos/diff/comparison-tools-menu.js';
 import { wireDiffFindControlsDemo } from './demos/diff/diff-find-controls.js';
+import { wireDiffFindFieldDemo } from './demos/diff/diff-find-field.js';
 import { wireMediaDiffDemo } from './demos/diff/media-diff.js';
+import { wireMediaDiffToolbarDemo } from './demos/diff/media-diff-toolbar.js';
+import { wireMediaDiffViewDemo } from './demos/diff/media-diff-view.js';
 import { wireTextDiffDemo } from './demos/diff/text-diff.js';
+import { wireTextDiffToolbarDemo } from './demos/diff/text-diff-toolbar.js';
+import { wireTextDiffViewDemo } from './demos/diff/text-diff-view.js';
 import { wireDiscussionDemo } from './demos/discussion/discussion.js';
+import { wireDiscussionInspectorDemo } from './demos/discussion/discussion-inspector.js';
+import { wireLineCommentActionDemo } from './demos/discussion/line-comment-action.js';
+import { wireLineDiscussionDemo } from './demos/discussion/line-discussion.js';
 import { wireSavedReviewDialogDemo } from './demos/discussion/saved-review-dialog.js';
 import { wireExportDialogDemo } from './demos/handoff/export-dialog.js';
+import { wireShareFeedbackMenuDemo } from './demos/handoff/share-feedback-menu.js';
 import { wireShareMenuDemo } from './demos/handoff/share-menu.js';
 import { wireReviewNavigatorDemo } from './demos/review/review-navigator.js';
 import { wireReviewWorkbenchDemo } from './demos/review/review-workbench.js';
+import { wireSourceFormDemo } from './demos/review/source-form.js';
+import { wireSymbolOutlineActionDemo } from './demos/review/symbol-outline-action.js';
+import { wireSymbolOutlineBodyDemo } from './demos/review/symbol-outline-body.js';
 import { wireSymbolOutlineDemo } from './demos/review/symbol-outline-dialog.js';
+import { wireAnalysisSettingsActionDemo } from './demos/settings/analysis-settings-action.js';
 import { wireAnalysisSettingsDialogDemo } from './demos/settings/analysis-settings-dialog.js';
 import { wireAppearanceMenuDemo } from './demos/settings/appearance-menu.js';
+import { wireRendererActionDemo } from './demos/settings/renderer-action.js';
 import { wireRendererDialogDemo } from './demos/settings/renderer-dialog.js';
+import { wireRendererStatusDemo } from './demos/settings/renderer-status.js';
+import { wireStorageActionDemo } from './demos/settings/storage-action.js';
 import { wireStorageDialogDemo } from './demos/settings/storage-dialog.js';
 
 const urlParam = 'component';
@@ -147,12 +166,10 @@ void wireReviewWorkbenchDemo(root);
 void wireReviewNavigatorDemo(root);
 
 void wireDiffFindControlsDemo(root);
-void wireTextDiffDemo(root);
 void wireMediaDiffDemo(root);
 
 void wireAnalysisControlsDemo(root);
 
-void wireDiscussionDemo(root);
 void wireSavedReviewDialogDemo(root);
 
 void wireShareMenuDemo(root);
@@ -167,3 +184,41 @@ void wireAnalysisSettingsDialogDemo(root);
 void wireRendererDialogDemo(root);
 void wireSymbolOutlineDemo(root);
 void wireStorageDialogDemo(root);
+
+const demoWiring: Partial<Record<DemoId, (element: HTMLElement) => () => void>> = {
+  'text-diff': wireTextDiffDemo,
+  'review-discussion': wireDiscussionDemo,
+  'analysis-settings-action': wireAnalysisSettingsActionDemo,
+  'renderer-action': wireRendererActionDemo,
+  'storage-action': wireStorageActionDemo,
+  'symbol-outline-action': wireSymbolOutlineActionDemo,
+  'line-comment-action': wireLineCommentActionDemo,
+  'line-discussion': wireLineDiscussionDemo,
+  'text-diff-toolbar': wireTextDiffToolbarDemo,
+  'text-diff-view': wireTextDiffViewDemo,
+  'media-diff-toolbar': wireMediaDiffToolbarDemo,
+  'source-form': wireSourceFormDemo,
+  'renderer-status': wireRendererStatusDemo,
+  'symbol-outline-body': wireSymbolOutlineBodyDemo,
+  'analysis-context': wireAnalysisContextDemo,
+  'media-diff-view': wireMediaDiffViewDemo,
+  'analysis-toolbar': wireAnalysisToolbarDemo,
+  'discussion-inspector': wireDiscussionInspectorDemo,
+  'share-feedback-menu': wireShareFeedbackMenuDemo,
+  'diff-find-field': wireDiffFindFieldDemo,
+};
+
+void effect(() => {
+  const demo = comparisonDemo ?? demoIdOf(active.value);
+  const wire = demo === undefined ? undefined : demoWiring[demo];
+  if (wire === undefined) return;
+  let dispose: (() => void) | undefined;
+  let cancelled = false;
+  queueMicrotask(() => {
+    if (!cancelled) dispose = wire(root);
+  });
+  return () => {
+    cancelled = true;
+    dispose?.();
+  };
+});

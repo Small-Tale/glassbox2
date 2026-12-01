@@ -1,0 +1,9 @@
+/* GB2-BJTE39: only application-owned structure remains; Kerf Text, Row and ContentItem own the spacing. */
+.line-discussion {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 1rem;
+  font-family: var(--kui-font-sans);
+  background: var(--kui-color-neutral-fill-quiet);
+}

@@ -6,49 +6,24 @@ import { Row } from '@kerfjs/ui/row';
 import { Slider } from '@kerfjs/ui/slider';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { Text } from '@kerfjs/ui/text';
-import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
 import { wireSliders } from '@kerfjs/ui/wire-sliders';
 import { signal } from 'kerfjs';
-import {
-  Blend,
-  Code,
-  Columns2,
-  Info,
-  Maximize2,
-  Minimize2,
-  PanelLeft,
-  PanelRight,
-  Rows2,
-  Scan,
-  Split,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide';
+import { Maximize2, Minimize2 } from 'lucide';
 
 import type { ImageRegion, Side } from '../discussion/discussion-state.js';
 import { scrollFraction, scrollTarget, zoomForWheel } from './media-gesture.js';
-import { type MediaMode, modeAvailable } from './media-mode.js';
+import { type MediaMode } from './media-mode.js';
 import { changeRegion, initialRegion, regionAnchor, type RegionBounds } from './media-region.js';
+import { mediaModes } from './media-tools.js';
 import type { MediaImage } from './selected-diff.js';
 import type { MediaSides } from './text-diff-model.js';
-
-const modes = [
-  { key: 'split', label: 'Side by Side', icon: Columns2, name: 'columns-2' },
-  { key: 'stack', label: 'Over and Under', icon: Rows2, name: 'rows-2' },
-  { key: 'before', label: 'Before Image', icon: PanelLeft, name: 'panel-left' },
-  { key: 'after', label: 'After Image', icon: PanelRight, name: 'panel-right' },
-  { key: 'difference', label: 'Difference', icon: Blend, name: 'blend' },
-  { key: 'slice', label: 'Slice', icon: Split, name: 'split' },
-  { key: 'metadata', label: 'Image Metadata', icon: Info, name: 'info' },
-  { key: 'source', label: 'SVG Source', icon: Code, name: 'code' },
-] as const;
 
 type Mode = MediaMode;
 
 export function mediaModeLabel(mode: MediaMode): string {
-  return modes.find(({ key }) => key === mode)?.label ?? mode;
+  return mediaModes.find(({ key }) => key === mode)?.label ?? mode;
 }
-type Images = MediaSides<MediaImage>;
+export type MediaDiffImages = MediaSides<MediaImage>;
 const sides = ['before', 'after'] as const;
 const labels = { before: 'Before', after: 'After' };
 
@@ -68,66 +43,10 @@ export function createMediaDiffState() {
   };
 }
 
-type State = ReturnType<typeof createMediaDiffState>;
+export type MediaDiffState = ReturnType<typeof createMediaDiffState>;
 
 function regionStyle({ left, top, width, height }: ImageRegion) {
   return `left:${left * 100}%;top:${top * 100}%;width:${width * 100}%;height:${height * 100}%`;
-}
-
-export function MediaDiffToolbar({
-  id,
-  images,
-  state,
-  allowRegions = true,
-}: {
-  id: string;
-  images: Images;
-  state: State;
-  allowRegions?: boolean;
-}) {
-  return (
-    <>
-      <ToolbarControlGroup label="Image Comparison" content="icon" overflow="wrap">
-        {modes
-          .filter(({ key }) => modeAvailable(key, images))
-          .map(({ key, label, icon, name }) => (
-            <ToolbarButton
-              action={`${id}:${key}`}
-              pressed={state.mode.value === key}
-              ariaLabel={label}
-              title={label}
-              icon={<LucideIcon icon={icon} name={name} />}
-            />
-          ))}
-      </ToolbarControlGroup>
-      {state.mode.value === 'metadata' || state.mode.value === 'source' ? null : (
-        <ToolbarControlGroup label="Image Tools" content="icon">
-          <ToolbarButton
-            action={`${id}:out`}
-            disabled={state.zoom.value <= 100}
-            ariaLabel="Zoom Out"
-            title="Zoom Out"
-            icon={<LucideIcon icon={ZoomOut} name="zoom-out" />}
-          />
-          <ToolbarButton
-            action={`${id}:in`}
-            disabled={state.zoom.value >= 400}
-            ariaLabel="Zoom In"
-            title="Zoom In"
-            icon={<LucideIcon icon={ZoomIn} name="zoom-in" />}
-          />
-          <ToolbarButton
-            action={`${id}:region`}
-            pressed={state.drawing.value}
-            ariaLabel="Add Region Comment"
-            title="Add Region Comment"
-            disabled={!allowRegions || state.mode.value === 'difference' || state.mode.value === 'slice'}
-            icon={<LucideIcon icon={Scan} name="scan" />}
-          />
-        </ToolbarControlGroup>
-      )}
-    </>
-  );
 }
 
 export function MediaDiff({
@@ -137,8 +56,8 @@ export function MediaDiff({
   regions = [],
 }: {
   id: string;
-  images: Images;
-  state: State;
+  images: MediaDiffImages;
+  state: MediaDiffState;
   regions?: { side: Side; id: number; target: ImageRegion }[];
 }) {
   const mode = state.mode.value;
@@ -180,7 +99,7 @@ export function MediaDiff({
               action={`${id}:slice`}
             />
           ) : null}
-          <div class="media-diff__viewport" tabindex="0" aria-label="Overlaid Images">
+          <div class="media-diff__viewport" tabindex="0" aria-label="Overlaid MediaDiffImages">
             <div
               class="media-diff__overlay"
               style={`width: ${state.zoom.value}%; --glassbox-slice: ${state.slice.value}%`}
@@ -279,7 +198,7 @@ export function MediaDiff({
 export function wireMediaDiff(
   root: HTMLElement,
   id: string,
-  state: State,
+  state: MediaDiffState,
   onRegion?: (side: Side, target: ImageRegion) => void,
 ) {
   const controller = new AbortController();
@@ -373,7 +292,7 @@ export function wireMediaDiff(
       const action = event.target.closest<HTMLElement>('button[data-action]')?.dataset.action;
       if (action === undefined || !action.startsWith(`${id}:`)) return;
       const key = action.slice(id.length + 1);
-      const mode = modes.find((entry) => entry.key === key);
+      const mode = mediaModes.find((entry) => entry.key === key);
       if (mode !== undefined) {
         state.mode.value = mode.key;
         state.preferred.value = mode.key;

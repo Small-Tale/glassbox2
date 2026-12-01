@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 
-import { comparisonWidths } from './catalog-scenes.mjs';
+import { comparisonWidths, focusedCatalogStates } from './catalog-scenes.mjs';
 import { comparisonScenes } from './comparison-scenes.mjs';
 import { componentStates, schemes } from './scene.mjs';
 
@@ -9,18 +9,26 @@ const profiles = Object.keys(comparisonWidths);
 const required = profiles.flatMap((profile) =>
   schemes.flatMap((scheme) => componentStates.map((state) => `${profile}/${scheme}/${state}`)),
 );
+const legacyCompositions = [
+  'analysis-controls',
+  'diff-find-controls',
+  'media-diff',
+  'review-discussion',
+  'share-menu',
+  'text-diff',
+];
 
 const diff = ['review-tour/diff', 'review-tour/comment', 'review-tour/dark'];
 const discussion = ['review-comment/comment', 'review-tour/comment', 'review-tour/dark', 'review-handoff/share'];
 const analysis = ['review-analysis/risk-note'];
 const components = {
-  'analysis-controls': analysis,
-  'media-diff': ['image-comparison/images'],
-  'review-discussion': [...discussion, ...analysis],
-  'share-menu': ['review-handoff/share'],
+  'analysis-toolbar': analysis,
+  'media-diff-view': ['image-comparison/images'],
+  'discussion-inspector': [...discussion, ...analysis],
+  'share-feedback-menu': ['review-handoff/share'],
   'source-context': ['review-tour/files', 'direct-comparison/direct-diff', 'review-tour/dark'],
   'symbol-outline-dialog': ['review-outline/symbols'],
-  'text-diff': [...diff, ...analysis, 'direct-comparison/direct-diff'],
+  'text-diff-view': [...diff, ...analysis, 'direct-comparison/direct-diff'],
 };
 
 const flows = {
@@ -93,14 +101,21 @@ function componentCoverage(id) {
   const catalog = catalogEvidence.get(id) ?? [];
   const captured = [...workbench, ...catalog.map(({ frame }) => frame)];
   const evidence = new Set([...workbench.map((frame) => frames.get(frame)), ...catalog.map(({ profile }) => profile)]);
-  return { id, captured, catalog, missing: required.filter((profile) => !evidence.has(profile)) };
+  const states = focusedCatalogStates[id];
+  const applicable =
+    states === undefined
+      ? required
+      : required.filter((profile) => ['populated', 'overflow', ...states].includes(profile.split('/')[2]));
+  return { id, captured, catalog, missing: applicable.filter((profile) => !evidence.has(profile)) };
 }
 
 const { values } = parseArgs({ options: { check: { type: 'boolean', default: false } } });
 const catalog = JSON.parse(await readFile(new URL('../component-catalog.json', import.meta.url), 'utf8'));
 const catalogIds = new Set(catalog.entries.map(({ id }) => id));
 for (const id of catalogEvidence.keys()) {
-  if (!catalogIds.has(id)) throw new Error(`Coverage references unknown catalog component: ${id}`);
+  if (!catalogIds.has(id) && !legacyCompositions.includes(id)) {
+    throw new Error(`Coverage references unknown catalog component: ${id}`);
+  }
 }
 const componentRows = catalog.entries.map(({ id }) => componentCoverage(id));
 const flowRows = Object.entries(flows).map(([id, captured]) => ({ id, captured }));

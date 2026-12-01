@@ -9,7 +9,6 @@ import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { ProgressBar } from '@kerfjs/ui/progress-bar';
 import { Row } from '@kerfjs/ui/row';
 import { SegmentedControl } from '@kerfjs/ui/segmented-control';
-import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { Text } from '@kerfjs/ui/text';
 import { TextField } from '@kerfjs/ui/text-field';
@@ -21,19 +20,9 @@ import { Check, CircleAlert, Copy, ExternalLink, FolderOpen, Link } from 'lucide
 import type { AnalysisState } from '../analysis/analysis-state.js';
 import { type FileOrder, orderFiles } from './file-order.js';
 import { type FileProgress, type ReviewProgress } from './review-progress.js';
-import {
-  type FileAction,
-  gitModes,
-  type ReviewFile,
-  type ReviewSource,
-  type ReviewSourceState,
-} from './review-source.js';
+import { type FileAction, type ReviewFile, type ReviewSourceState } from './review-source.js';
 import { SourceContext } from './source-context.js';
-
-const sourceOptions = [
-  { value: 'git', label: 'Git Repository' },
-  { value: 'paths', label: 'Files or Folders' },
-] as const;
+import { SourceForm, wireSourceForm } from './source-form.js';
 
 const statuses = {
   added: { letter: 'A', label: 'Added', tone: 'success' },
@@ -197,52 +186,6 @@ function orderedTree(
   return { nodes, expanded, status, result };
 }
 
-function SourceForm({ state }: { state: ReviewSourceState }) {
-  const field = (name: string, label: string) => (
-    <TextField
-      name={name}
-      label={label}
-      required
-      autocomplete="off"
-      spellcheck={false}
-      value={state.fields.value[name] ?? ''}
-    />
-  );
-  return (
-    <form class="review-navigator__form" data-review-source-form="">
-      <Select name="source-kind" label="Compare" choices={sourceOptions} value={state.sourceKind.value} />
-      {state.sourceKind.value === 'paths' ? (
-        <>
-          {field('before-path', 'Before Path')}
-          {field('after-path', 'After Path')}
-        </>
-      ) : (
-        <>
-          {field('repository', 'Repository Path')}
-          <Select name="git-mode" label="Git Changes" choices={gitModes} value={state.gitMode.value} />
-          {state.gitMode.value === 'range' ? (
-            <>
-              {field('from-revision', 'From Revision')}
-              {field('to-revision', 'To Revision')}
-            </>
-          ) : null}
-          {state.gitMode.value === 'commit' || state.gitMode.value === 'branch' ? field('revision', 'Revision') : null}
-        </>
-      )}
-      <Button
-        type="submit"
-        tone="brand"
-        emphasis="primary"
-        loading={state.pending.value}
-        disabled={state.pending.value}
-      >
-        Open Comparison
-      </Button>
-      {state.error.value === '' ? null : <StateBanner tone="danger" urgency="alert" title={state.error.value} />}
-    </form>
-  );
-}
-
 export function ReviewNavigator({
   id,
   state,
@@ -289,7 +232,7 @@ export function ReviewNavigator({
           </Button>
         </div>
       )}
-      {state.formOpen.value ? <SourceForm state={state} /> : null}
+      {state.formOpen.value ? <SourceForm id={`${id}-source`} state={state} /> : null}
       {review === null ? null : (
         <div class="review-navigator__files">
           {review.files.length > 0 ? (
@@ -408,6 +351,7 @@ export function wireReviewNavigator(
   } = {},
 ) {
   const stopTree = wireKeyboard ? wireTreeList(root) : undefined;
+  const stopForm = wireSourceForm(root, `${id}-source`, state);
   const controller = new AbortController();
   const { signal } = controller;
   const scope = (target: EventTarget | null): target is HTMLElement =>
@@ -419,47 +363,6 @@ export function wireReviewNavigator(
       const target = event.target;
       if (!scope(target) || !(target instanceof HTMLInputElement)) return;
       if (target.name === 'review-filter') state.filter.value = target.value;
-      else state.fields.value = { ...state.fields.value, [target.name]: target.value };
-    },
-    { signal },
-  );
-
-  root.addEventListener(
-    'change',
-    (event) => {
-      const target = event.target;
-      if (!scope(target) || target.tagName !== 'KUI-SELECT' || !('value' in target)) return;
-      const value = target.value;
-      if (target.getAttribute('name') === 'source-kind' && (value === 'git' || value === 'paths')) {
-        state.sourceKind.value = value;
-      }
-      const mode = gitModes.find((item) => item.value === value);
-      if (target.getAttribute('name') === 'git-mode' && mode !== undefined) state.gitMode.value = mode.value;
-    },
-    { signal },
-  );
-
-  root.addEventListener(
-    'submit',
-    (event) => {
-      const target = event.target;
-      if (!scope(target) || !(target instanceof HTMLFormElement)) return;
-      event.preventDefault();
-      const values = state.fields.value;
-      const source: ReviewSource =
-        state.sourceKind.value === 'paths'
-          ? { kind: 'paths', before: values['before-path'] ?? '', after: values['after-path'] ?? '' }
-          : {
-              kind: 'git',
-              directory: values.repository ?? '',
-              mode: {
-                kind: state.gitMode.value,
-                revision: values.revision,
-                before: values['from-revision'],
-                after: values['to-revision'],
-              },
-            };
-      void state.open(source);
     },
     { signal },
   );
@@ -502,5 +405,6 @@ export function wireReviewNavigator(
   return () => {
     controller.abort();
     stopTree?.();
+    stopForm();
   };
 }

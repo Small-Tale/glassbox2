@@ -3,14 +3,9 @@ import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 import { diffBlocks, noExpansion } from '../../../components/diff/context-expansion.js';
 import { createFindState, findMatches, findReadout, findResult } from '../../../components/diff/diff-find.js';
 import { DiffFindControls, wireDiffFind } from '../../../components/diff/diff-find-controls.js';
-import {
-  createTextDiffState,
-  TextDiff,
-  TextDiffToolbar,
-  wireContextExpander,
-  wireTextDiffToolbar,
-} from '../../../components/diff/text-diff.js';
+import { createTextDiffState, TextDiff, wireContextExpander } from '../../../components/diff/text-diff.js';
 import type { DiffLine, TextHunk } from '../../../components/diff/text-diff-model.js';
+import { TextDiffToolbar, wireTextDiffToolbar } from '../../../components/diff/text-diff-toolbar.js';
 import { comparisonContentExamples } from './comparison-content-examples.js';
 
 const id = 'catalog-diff-find';

@@ -15,26 +15,12 @@ import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
-import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
-import { BrainCircuit, RefreshCw } from 'lucide';
+import { RefreshCw } from 'lucide';
 
 import { type AnalysisSettingsState, guidanceTopics } from './analysis-settings-state.js';
 import { copyText } from './copy-text.js';
 
 const device = deviceClass();
-
-export function AnalysisSettingsAction({ id }: { id: string }) {
-  return (
-    <ToolbarControlGroup label="AI Settings" appearance="borderless" content="icon" single>
-      <ToolbarButton
-        action={`${id}:open`}
-        ariaLabel="AI Settings"
-        title="AI Settings"
-        icon={<LucideIcon icon={BrainCircuit} name="brain-circuit" />}
-      />
-    </ToolbarControlGroup>
-  );
-}
 
 export function AnalysisSettingsDialog({
   id,

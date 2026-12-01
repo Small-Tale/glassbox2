@@ -97,7 +97,7 @@ export function wireDefinitionNavigation(
     (event) => {
       if (!(event.ctrlKey || event.metaKey) || !(event.target instanceof Element)) return;
       const symbol = event.target.closest<HTMLElement>('[data-token="symbol"]')?.textContent;
-      const cell = event.target.closest<HTMLElement>('.text-diff__cell');
+      const cell = event.target.closest<HTMLElement>('.diff-cell');
       const selection = selected();
       if (symbol === undefined || cell === null || selection === undefined) return;
       const side = cell.dataset.afterLine === undefined ? 'before' : 'after';

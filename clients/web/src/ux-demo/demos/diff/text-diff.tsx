@@ -9,16 +9,12 @@ import {
 } from '../../../components/diff/context-expansion.js';
 import { createFindState, findMatches, findReadout, findResult } from '../../../components/diff/diff-find.js';
 import { DiffFindControls, wireDiffFind } from '../../../components/diff/diff-find-controls.js';
-import {
-  createTextDiffState,
-  TextDiff,
-  TextDiffToolbar,
-  wireContextExpander,
-  wireTextDiffToolbar,
-} from '../../../components/diff/text-diff.js';
+import { createTextDiffState, TextDiff, wireContextExpander } from '../../../components/diff/text-diff.js';
 import type { TextHunk } from '../../../components/diff/text-diff-model.js';
-import { LineDiscussion, wireDiscussion } from '../../../components/discussion/discussion.js';
+import { TextDiffToolbar, wireTextDiffToolbar } from '../../../components/diff/text-diff-toolbar.js';
+import { wireDiscussion } from '../../../components/discussion/discussion-inspector.js';
 import { createDiscussionState, type Thread } from '../../../components/discussion/discussion-state.js';
+import { LineDiscussion } from '../../../components/discussion/line-discussion.js';
 import { createReviewSourceState, type ReviewFiles } from '../../../components/review/review-source.js';
 import {
   createReviewWorkbenchState,
@@ -27,6 +23,7 @@ import {
 } from '../../../components/review/review-workbench.js';
 import { SourceContext } from '../../../components/review/source-context.js';
 import { comparisonContentExamples } from './comparison-content-examples.js';
+import { fixtureHunks as hunks } from './text-fixtures.js';
 
 const id = 'catalog-text-diff';
 const workbench = createReviewWorkbenchState();
@@ -36,60 +33,6 @@ unwrapped.wrap.value = false;
 const contextId = 'catalog-text-diff-context';
 const findId = 'catalog-text-diff-find';
 const find = createFindState();
-const hunks: TextHunk[] = [
-  {
-    before_start: 21,
-    before_count: 4,
-    after_start: 21,
-    after_count: 6,
-    lines: [
-      {
-        before_line: 21,
-        after_line: 21,
-        kind: 'context',
-        text: 'export async function writeBundle(review: Review) {',
-        ends_with_newline: true,
-      },
-      {
-        before_line: 22,
-        after_line: 22,
-        kind: 'context',
-        text: '  const path = bundlePath(review.id);',
-        ends_with_newline: true,
-      },
-      {
-        before_line: 23,
-        after_line: null,
-        kind: 'removed',
-        text: '  await writeFile(path, serialize(review));',
-        ends_with_newline: true,
-      },
-      {
-        before_line: null,
-        after_line: 23,
-        kind: 'added',
-        text: '  const temporary = path + ".tmp";',
-        ends_with_newline: true,
-      },
-      {
-        before_line: null,
-        after_line: 24,
-        kind: 'added',
-        text: '  await writeFile(temporary, serialize(review));',
-        ends_with_newline: true,
-      },
-      {
-        before_line: null,
-        after_line: 25,
-        kind: 'added',
-        text: '  await rename(temporary, path);',
-        ends_with_newline: true,
-      },
-      { before_line: 24, after_line: 26, kind: 'context', text: '}', ends_with_newline: true },
-    ],
-  },
-];
-
 const fileLines = 120;
 const reviewFiles: ReviewFiles = {
   identity: 'Fieldnotes',

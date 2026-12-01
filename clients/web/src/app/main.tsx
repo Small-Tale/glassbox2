@@ -22,7 +22,8 @@ import {
   WrapText,
 } from 'lucide';
 
-import { AnalysisContext, AnalysisControls, wireAnalysisControls } from '../components/analysis/analysis-controls.js';
+import { AnalysisContext } from '../components/analysis/analysis-context.js';
+import { AnalysisControls, wireAnalysisControls } from '../components/analysis/analysis-controls.js';
 import { createAnalysisState } from '../components/analysis/analysis-state.js';
 import { ComparisonToolsMenu, wireComparisonToolsMenu } from '../components/diff/comparison-tools-menu.js';
 import { createContextExpansion, diffBlocks, resetContextOnChange } from '../components/diff/context-expansion.js';
@@ -34,30 +35,16 @@ import {
   resetFindOnChange,
 } from '../components/diff/diff-find.js';
 import { DiffFindControls, wireDiffFind } from '../components/diff/diff-find-controls.js';
-import {
-  createMediaDiffState,
-  MediaDiff,
-  MediaDiffToolbar,
-  mediaModeLabel,
-  wireMediaDiff,
-} from '../components/diff/media-diff.js';
+import { createMediaDiffState, MediaDiff, mediaModeLabel, wireMediaDiff } from '../components/diff/media-diff.js';
+import { MediaDiffToolbar } from '../components/diff/media-diff-toolbar.js';
 import { modeForImages } from '../components/diff/media-mode.js';
 import { selectedDiff } from '../components/diff/selected-diff.js';
-import {
-  createTextDiffState,
-  effectiveLayout,
-  TextDiff,
-  TextDiffToolbar,
-  wireContextExpander,
-  wireTextDiffToolbar,
-} from '../components/diff/text-diff.js';
-import {
-  DiscussionInspector,
-  LineCommentAction,
-  LineDiscussion,
-  wireDiscussion,
-} from '../components/discussion/discussion.js';
+import { createTextDiffState, effectiveLayout, TextDiff, wireContextExpander } from '../components/diff/text-diff.js';
+import { TextDiffToolbar, wireTextDiffToolbar } from '../components/diff/text-diff-toolbar.js';
+import { DiscussionInspector, wireDiscussion } from '../components/discussion/discussion-inspector.js';
 import { createDiscussionState } from '../components/discussion/discussion-state.js';
+import { LineCommentAction } from '../components/discussion/line-comment-action.js';
+import { LineDiscussion } from '../components/discussion/line-discussion.js';
 import {
   createSavedReviewState,
   SavedReviewDialog,
@@ -66,7 +53,8 @@ import {
 import { ExportDialog, wireExportDialog } from '../components/handoff/export-dialog.js';
 import { createExportState } from '../components/handoff/export-state.js';
 import { createHandoffState } from '../components/handoff/handoff-state.js';
-import { ShareMenu, ShareStatus, wireShareMenu } from '../components/handoff/share-menu.js';
+import { ShareMenu, wireShareMenu } from '../components/handoff/share-menu.js';
+import { ShareStatus } from '../components/handoff/share-status.js';
 import {
   createDefinitionLookup,
   type Definition,
@@ -86,22 +74,18 @@ import {
   wireReviewWorkbench,
 } from '../components/review/review-workbench.js';
 import { createSymbolOutline } from '../components/review/symbol-outline.js';
-import {
-  SymbolOutlineAction,
-  SymbolOutlineDialog,
-  wireSymbolOutline,
-} from '../components/review/symbol-outline-dialog.js';
-import {
-  AnalysisSettingsAction,
-  AnalysisSettingsDialog,
-  wireAnalysisSettingsDialog,
-} from '../components/settings/analysis-settings-dialog.js';
+import { SymbolOutlineAction } from '../components/review/symbol-outline-action.js';
+import { SymbolOutlineDialog, wireSymbolOutline } from '../components/review/symbol-outline-dialog.js';
+import { AnalysisSettingsAction } from '../components/settings/analysis-settings-action.js';
+import { AnalysisSettingsDialog, wireAnalysisSettingsDialog } from '../components/settings/analysis-settings-dialog.js';
 import { createAnalysisSettingsState } from '../components/settings/analysis-settings-state.js';
 import { AppearanceMenu, wireAppearanceMenu } from '../components/settings/appearance-menu.js';
 import { createAppearanceState } from '../components/settings/appearance-state.js';
-import { RendererAction, RendererDialog, wireRendererDialog } from '../components/settings/renderer-dialog.js';
+import { RendererAction } from '../components/settings/renderer-action.js';
+import { RendererDialog, wireRendererDialog } from '../components/settings/renderer-dialog.js';
 import { createRendererState } from '../components/settings/renderer-state.js';
-import { StorageAction, StorageDialog, wireStorageDialog } from '../components/settings/storage-dialog.js';
+import { StorageAction } from '../components/settings/storage-action.js';
+import { StorageDialog, wireStorageDialog } from '../components/settings/storage-dialog.js';
 import { createStorageState } from '../components/settings/storage-state.js';
 
 const root = document.getElementById('app');

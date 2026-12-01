@@ -114,6 +114,39 @@ const examples = {
   'text-diff': { populated: 'Text Review', ...comparisonContext, overflow: 'Long Unwrapped Line' },
 };
 
+// Capture the real states supported by each focused component at every viewport and scheme.
+export const focusedCatalogStates = {
+  'analysis-settings-action': [],
+  'renderer-action': [],
+  'storage-action': [],
+  'symbol-outline-action': ['empty'],
+  'line-comment-action': [],
+  'thread-labels': [],
+  'line-discussion': [],
+  'diff-cell': ['empty'],
+  'text-diff-toolbar': [],
+  'media-diff-toolbar': [],
+  'share-status': ['empty', 'loading', 'error'],
+  'source-form': ['empty', 'loading', 'error'],
+  'renderer-status': ['empty', 'error'],
+  'symbol-outline-body': ['empty', 'loading', 'error'],
+  'analysis-context': ['loading', 'error'],
+  'text-diff-view': [],
+  'media-diff-view': [],
+  'analysis-toolbar': [],
+  'discussion-inspector': [],
+  'share-feedback-menu': ['empty'],
+  'diff-find-field': [],
+};
+
+for (const [id, states] of Object.entries(focusedCatalogStates)) {
+  examples[id] = {
+    populated: 'Populated',
+    ...Object.fromEntries(states.map((state) => [state, state[0].toUpperCase() + state.slice(1)])),
+    overflow: 'Overflow',
+  };
+}
+
 const menus = {
   'appearance-menu/populated': 'Appearance',
   'appearance-menu/empty': 'Appearance',

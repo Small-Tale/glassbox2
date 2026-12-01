@@ -8,11 +8,7 @@ import {
   type OutlineResult,
   type OutlineSide,
 } from '../../../components/review/symbol-outline.js';
-import {
-  SymbolOutlineAction,
-  SymbolOutlineDialog,
-  wireSymbolOutline,
-} from '../../../components/review/symbol-outline-dialog.js';
+import { SymbolOutlineDialog, wireSymbolOutline } from '../../../components/review/symbol-outline-dialog.js';
 
 const symbols = [
   { name: 'ReviewTarget', kind: 'interface', line: 3, depth: 0 },
@@ -118,10 +114,6 @@ const states = fixtures.map((fixture) => ({
 export function SymbolOutlineDialogDemo() {
   return (
     <CatalogExampleStack label="Symbol Outline" rootAttributes={{ 'data-demo': 'symbol-outline-dialog' }}>
-      <CatalogExample label="Toolbar Button" viewport={{ width: 'control' }}>
-        <SymbolOutlineAction id="demo-outline-action" enabled />
-        <SymbolOutlineAction id="demo-outline-action-off" enabled={false} />
-      </CatalogExample>
       {states.map(({ id, label, state, path, status }) => (
         <CatalogExample label={label} viewport={{ width: 'full' }}>
           <SymbolOutlineDialog id={id} state={state} path={path} status={status} embedded />

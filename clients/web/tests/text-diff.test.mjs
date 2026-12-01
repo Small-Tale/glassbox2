@@ -75,7 +75,7 @@ function turn() {
 }
 
 test('HS2-RVP90A keeps normal-size Lucide layout actions and Wrap in separate groups', async () => {
-  const source = await readFile(new URL('../src/components/diff/text-diff.tsx', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../src/components/diff/text-diff-toolbar.tsx', import.meta.url), 'utf8');
   const groups = [...source.matchAll(/<ToolbarControlGroup[^>]*>([\s\S]*?)<\/ToolbarControlGroup>/g)];
   assert.equal(groups.length, 2);
   assert.match(groups[0][1], /ariaLabel="Side by Side"/);

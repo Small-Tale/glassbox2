@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Add UX Review’s Capture Region action to the local component catalog (`GB2-DVQ6Z1`).
+- Give every Glassbox component a catalog entry and label multi-component review examples as compositions (`GB2-4883VJ`).
 
 - Add development and production rebuild commands that install `glassbox-cli`. Pass two Git revisions to open their comparison directly in the browser (`GB2-EVPW1F`).
 - Capture the complete Workbench flow inventory in the internal version comparison suite (`GB2-K4E9CS`).

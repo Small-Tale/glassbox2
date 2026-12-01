@@ -1,7 +1,6 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 
 import {
-  AnalysisSettingsAction,
   AnalysisSettingsDialog,
   wireAnalysisSettingsDialog,
 } from '../../../components/settings/analysis-settings-dialog.js';
@@ -59,9 +58,6 @@ const fixtures = [
 export function AnalysisSettingsDialogDemo() {
   return (
     <CatalogExampleStack label="AI Settings" rootAttributes={{ 'data-demo': 'analysis-settings-dialog' }}>
-      <CatalogExample label="Toolbar Action">
-        <AnalysisSettingsAction id={id} />
-      </CatalogExample>
       {fixtures.map((fixture) => (
         <CatalogExample label={fixture.label} viewport={{ width: 'full' }}>
           <AnalysisSettingsDialog id={fixture.id} state={fixture.state} embedded />

@@ -226,7 +226,7 @@ function Diff() {
       {rows.map(({ before, after }) => {
         const anchor = isBundle && after?.number === 23;
         const renderCell = (line: DiffLine | undefined) => (
-          <div class="diff-cell" data-change={line?.change}>
+          <div class="mock-diff-cell" data-change={line?.change}>
             <span class="line-number">{!split.value && line?.change === 'removed' ? '' : line?.number}</span>
             <span aria-hidden="true">{line?.change === 'added' ? '+' : line?.change === 'removed' ? '−' : ''}</span>
             <code>{line?.text ?? ' '}</code>

@@ -2,7 +2,6 @@ import '@kerfjs/ui/popup-menu/register';
 
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { PopupMenu } from '@kerfjs/ui/popup-menu';
-import { Text } from '@kerfjs/ui/text';
 import { ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
 import { Archive, Copy, Send, Share2 } from 'lucide';
 
@@ -52,15 +51,6 @@ export function ShareMenu({
         rootAttributes={{ 'data-share-menu': id }}
       />
     </ToolbarControlGroup>
-  );
-}
-
-export function ShareStatus({ state }: { state: HandoffState }) {
-  const message = state.status.value;
-  return message === '' ? null : (
-    <Text variant="span" role="status" wrap="anywhere">
-      {message}
-    </Text>
   );
 }
 

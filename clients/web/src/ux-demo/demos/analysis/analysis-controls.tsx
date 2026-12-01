@@ -1,10 +1,7 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 
-import {
-  AnalysisContext,
-  AnalysisControls,
-  wireAnalysisControls,
-} from '../../../components/analysis/analysis-controls.js';
+import { AnalysisContext } from '../../../components/analysis/analysis-context.js';
+import { AnalysisControls, wireAnalysisControls } from '../../../components/analysis/analysis-controls.js';
 import { createAnalysisState } from '../../../components/analysis/analysis-state.js';
 
 const id = 'demo-analysis-controls';

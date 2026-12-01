@@ -4,7 +4,7 @@ import { StateBanner } from '@kerfjs/ui/state-banner';
 import { Text } from '@kerfjs/ui/text';
 import { signal } from 'kerfjs';
 
-import { DiscussionInspector, LineDiscussion, wireDiscussion } from '../../../components/discussion/discussion.js';
+import { DiscussionInspector, wireDiscussion } from '../../../components/discussion/discussion-inspector.js';
 import {
   type Anchor,
   type AttachmentApi,
@@ -12,6 +12,7 @@ import {
   type SourceLinkApi,
   type Thread,
 } from '../../../components/discussion/discussion-state.js';
+import { LineDiscussion } from '../../../components/discussion/line-discussion.js';
 import { createReviewSourceState, type ReviewFiles } from '../../../components/review/review-source.js';
 
 const anchor: Anchor = {

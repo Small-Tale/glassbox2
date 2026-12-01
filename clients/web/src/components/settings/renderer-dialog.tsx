@@ -1,35 +1,19 @@
 import { Button } from '@kerfjs/ui/button';
 import { px } from '@kerfjs/ui/css-values';
 import { deviceClass } from '@kerfjs/ui/device-class';
-import { Disclosure } from '@kerfjs/ui/disclosure';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { List } from '@kerfjs/ui/list';
 import { ListHeader } from '@kerfjs/ui/list-header';
 import { ListInsetText } from '@kerfjs/ui/list-inset-text';
-import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
-import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
-import { PlugZap } from 'lucide';
 
 import { copyText } from './copy-text.js';
-import type { Format, Readiness, RendererState, Requirement, RequirementState } from './renderer-state.js';
+import type { Format, RendererState, Requirement, RequirementState } from './renderer-state.js';
+import { RendererStatus, renderRendererSetup } from './renderer-status.js';
 
 const device = deviceClass();
-
-export function RendererAction({ id }: { id: string }) {
-  return (
-    <ToolbarControlGroup label="Diagram Renderers" appearance="borderless" content="icon" single>
-      <ToolbarButton
-        action={`${id}:open`}
-        ariaLabel="Diagram Renderers"
-        title="Diagram Renderers"
-        icon={<LucideIcon icon={PlugZap} name="plug-zap" />}
-      />
-    </ToolbarControlGroup>
-  );
-}
 
 const states: Record<Format['state'], string> = {
   ready: 'Ready',
@@ -47,99 +31,6 @@ const plainProblems: Record<Exclude<RequirementState, 'ok'>, string> = {
 
 function need({ label, state }: Requirement) {
   return state === 'ok' ? `${label}: found` : `${label}: ${plainProblems[state]}.`;
-}
-
-/** Copies the path beside it; the dialog handler reads the value from the button. */
-function copyPath(id: string, path: string) {
-  return (
-    <Button action={`${id}:copy`} emphasis="plain" size="compact" rootAttributes={{ 'data-copy-value': path }}>
-      Copy Path
-    </Button>
-  );
-}
-
-/** What to set and where it points now, kept one press away from the plain sentence. */
-function setup(id: string, variable: string, path: string | undefined, restart: boolean) {
-  return (
-    <Disclosure title="How to set this up" size="compact" appearance="plain">
-      <Text size="compact" wrap="anywhere" controlMargins="rl">
-        {`Set ${variable} to the absolute path of the tool${restart ? ', then restart Glassbox' : ''}.`}
-      </Text>
-      {path === undefined ? null : (
-        <>
-          <Text size="compact" font="monospace" wrap="anywhere" controlMargins="rl">
-            {`Currently ${path}`}
-          </Text>
-          {copyPath(id, path)}
-        </>
-      )}
-    </Disclosure>
-  );
-}
-
-function Renderer({ id, renderer }: { id: string; renderer: Readiness['renderer'] }) {
-  switch (renderer.state) {
-    case 'not_configured':
-      return (
-        <>
-          <StateBanner
-            tone="info"
-            title="No Renderer Configured"
-            detail="Diagram files open as source until a trusted renderer is set up."
-          />
-          {setup(id, renderer.variable, undefined, true)}
-        </>
-      );
-    case 'missing':
-      return (
-        <>
-          <StateBanner
-            tone="warning"
-            title="Renderer Not Found"
-            detail="The configured renderer is not an absolute path to a file. Diagram files open as source."
-          />
-          {setup(id, renderer.variable, renderer.path, true)}
-        </>
-      );
-    case 'local':
-      return (
-        <ListInsetText>
-          <Text weight="strong" flush>
-            Local Diagram Adapter
-          </Text>
-          <Text tone="quiet" size="compact" flush>
-            Built in; no setup needed.
-          </Text>
-          {renderer.path === undefined ? null : (
-            <Disclosure title="Location" size="compact" appearance="plain">
-              <Text size="compact" font="monospace" wrap="anywhere" controlMargins="rl">
-                {renderer.path}
-              </Text>
-              {copyPath(id, renderer.path)}
-            </Disclosure>
-          )}
-        </ListInsetText>
-      );
-    case 'custom':
-      return (
-        <ListInsetText>
-          <Text weight="strong" flush>
-            Custom Renderer
-          </Text>
-          <Text tone="quiet" size="compact" flush>
-            Glassbox cannot tell which formats it supports; each render reports its own failure.
-          </Text>
-          {renderer.path === undefined ? null : (
-            <Disclosure title="Location" size="compact" appearance="plain">
-              <Text size="compact" font="monospace" wrap="anywhere" controlMargins="rl">
-                {renderer.path}
-              </Text>
-              {copyPath(id, renderer.path)}
-            </Disclosure>
-          )}
-        </ListInsetText>
-      );
-  }
 }
 
 export function RendererDialog({
@@ -187,7 +78,7 @@ export function RendererDialog({
         ) : (
           <>
             <ListHeader label="Renderer" />
-            <Renderer id={id} renderer={readiness.renderer} />
+            <RendererStatus id={id} renderer={readiness.renderer} />
             <ListHeader label="Diagram Formats" />
             {readiness.formats.map((format) => (
               <ListInsetText rootAttributes={{ 'data-renderer-format': format.id }}>
@@ -198,7 +89,9 @@ export function RendererDialog({
                     <Text tone="quiet" size="compact" wrap="anywhere" flush>
                       {need(requirement)}
                     </Text>
-                    {requirement.state === 'ok' ? null : setup(id, requirement.variable, requirement.path, false)}
+                    {requirement.state === 'ok'
+                      ? null
+                      : renderRendererSetup(id, requirement.variable, requirement.path, false)}
                   </>
                 ))}
                 {format.state === 'needs_setup' ? (

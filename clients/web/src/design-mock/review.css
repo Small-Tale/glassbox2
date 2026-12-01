@@ -55,14 +55,14 @@
   padding: var(--kui-space-xs) var(--kui-space-m);
   background: light-dark(#eaf2fb, #17283c);
 }
-.diff-cell,
+.mock-diff-cell,
 .diff-inline {
   display: grid;
   align-items: baseline;
   min-inline-size: 0;
   min-block-size: 1.75rem;
 }
-.diff-cell {
+.mock-diff-cell {
   grid-template-columns: 2.2rem 0.875rem minmax(0, 1fr);
   padding: var(--kui-space-2xs) var(--kui-space-2xs) var(--kui-space-2xs) 0;
 }
@@ -76,11 +76,11 @@
 .diff-inline > .line-number {
   margin-block-start: var(--kui-space-2xs);
 }
-.diff-cell code {
+.mock-diff-cell code {
   white-space: pre;
   overflow: auto;
 }
-.diff-surface[data-wrap='true'] .diff-cell code {
+.diff-surface[data-wrap='true'] .mock-diff-cell code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -217,7 +217,7 @@
   background: light-dark(#edf5ff, #263040);
 }
 @media (max-width: 520px) {
-  .diff-cell {
+  .mock-diff-cell {
     grid-template-columns: 1.55rem 0.625rem minmax(0, 1fr);
   }
   .diff-inline {

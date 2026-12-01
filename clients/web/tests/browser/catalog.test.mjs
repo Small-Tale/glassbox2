@@ -58,6 +58,55 @@ test('GB2-DVQ6Z1 Capture Region hands off the displayed catalog entry and page',
   });
 });
 
+test('GB2-4883VJ a focused source form can submit, reset and submit again', async () => {
+  await withCatalog(async (page, url) => {
+    await page.goto(`${url}?component=source-form`);
+    const demo = page.locator('[data-demo="source-form"]');
+    const example = demo.getByRole('region', { name: 'Empty', exact: true });
+    const repository = example.getByRole('textbox', { name: 'Repository Path' });
+    const open = example.getByRole('button', { name: 'Open Comparison' });
+    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+    if (output !== undefined) await mkdir(output, { recursive: true });
+    for (const [index, width] of [1440, 900, 400, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      await repository.waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      if (output !== undefined) {
+        await page.screenshot({
+          path: join(output, `GB2-4883VJ-source-form-${width}-${index}.png`),
+          animations: 'disabled',
+        });
+      }
+    }
+    for (const path of ['Fieldnotes', 'Another Review']) {
+      await repository.fill(path);
+      await open.click();
+      await demo.getByText('Opened Fieldnotes.', { exact: true }).waitFor();
+      await demo.getByRole('button', { name: 'Reset Example' }).click();
+      await demo.getByText('Opened Fieldnotes.', { exact: true }).waitFor({ state: 'detached' });
+      assert.equal(await repository.inputValue(), '');
+    }
+  });
+});
+
+test('GB2-4883VJ the dedicated toolbar controls real layout state and keeps the composition link', async () => {
+  await withCatalog(async (page, url) => {
+    await page.goto(`${url}?component=text-diff-toolbar`);
+    const demo = page.locator('[data-demo="text-diff-toolbar"]');
+    const inline = demo.getByRole('region', { name: 'Populated', exact: true }).getByRole('button', { name: 'Inline' });
+    await inline.click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[data-action="focused-text-toolbar:inline"]')?.getAttribute('aria-pressed') === 'true',
+    );
+    await demo.getByRole('button', { name: 'Reset Example' }).click();
+    assert.equal(await inline.getAttribute('aria-pressed'), 'false');
+    await page.goto(`${url}?component=text-diff`);
+    await page.locator('[data-demo="text-diff"]').getByRole('region', { name: 'Text Review', exact: true }).waitFor();
+    await page.getByText('Composition', { exact: true }).first().waitFor();
+  });
+});
+
 // HS2-S9EG8B: Kerf's composed catalog supplies the library groups and the relationships.
 test('HS2-S9EG8B the catalog composes Kerf libraries, links both ways and keeps older links', async () => {
   await withCatalog(async (page, url) => {
@@ -150,12 +199,12 @@ test('HS2-DZ8ZR6 the Text Diff demo reveals hidden lines and the discussion anch
     const threads = demo.locator('[data-action^="discussion-show"]');
     await middle.waitFor();
     assert.equal(await threads.count(), 0);
-    assert.equal(await demo.locator('.text-diff__cell[data-after-line="50"]').count(), 0);
+    assert.equal(await demo.locator('.diff-cell[data-after-line="50"]').count(), 0);
     await middle.getByRole('button', { name: 'Show 20 Below', exact: true }).click();
-    await demo.locator('.text-diff__cell[data-after-line="46"]').first().waitFor();
+    await demo.locator('.diff-cell[data-after-line="46"]').first().waitFor();
     assert.equal(await threads.count(), 0, 'the anchored line is still hidden');
     await middle.getByRole('button', { name: 'Show 20 Below', exact: true }).click();
-    await demo.locator('.text-diff__cell[data-after-line="50"]').first().waitFor();
+    await demo.locator('.diff-cell[data-after-line="50"]').first().waitFor();
     await threads.first().waitFor();
     assert.match(await threads.first().innerText(), /easy to miss/u);
     await middle.getByRole('button', { name: 'Show 5 Lines', exact: true }).click();
@@ -163,7 +212,7 @@ test('HS2-DZ8ZR6 the Text Diff demo reveals hidden lines and the discussion anch
     assert.equal(await demo.locator('.text-diff__range').count(), 1);
     for (const width of [900, 390, 1200]) {
       await page.setViewportSize({ width, height: 800 });
-      await demo.locator('.text-diff__cell[data-after-line="50"]').first().waitFor();
+      await demo.locator('.diff-cell[data-after-line="50"]').first().waitFor();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     }
   });
