@@ -278,6 +278,45 @@ test('HS2-30ZEFE GB2-J6MY0M the spaced Diff Find Controls demo searches its diff
   });
 });
 
+test('GB2-7592JE Analysis Controls spaces its groups and context in each example', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('analysis-controls');
+    const demo = page.locator('[data-demo="analysis-controls"]');
+    const examples = [
+      ['Independent Review Controls', /Start with the temporary filename/u],
+      ['No Analysis Requested', null],
+      ['Starting Analysis', /Starting analysis/u],
+      ['Analysis Provider Unavailable', /The provider is unavailable/u],
+      ['Long Guidance Step', /recover after an interrupted replacement/u],
+    ];
+    for (const [name, message] of examples) {
+      const example = demo.getByRole('region', { name, exact: true });
+      if (message !== null) await example.getByText(message).waitFor();
+      const spacing = await example.locator('[data-analysis-specimen-controls]').evaluate((row) => ({
+        controls:
+          row.lastElementChild.getBoundingClientRect().left - row.firstElementChild.getBoundingClientRect().right,
+        context: row.nextElementSibling?.getBoundingClientRect().top - row.getBoundingClientRect().bottom,
+      }));
+      assert(spacing.controls >= 8);
+      if (message !== null) assert(spacing.context >= 16);
+    }
+    const populated = demo.getByRole('region', { name: 'Independent Review Controls', exact: true });
+    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+    if (output !== undefined) {
+      await mkdir(output, { recursive: true });
+      for (const width of [1440, 900, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await populated.screenshot({ path: join(output, `GB2-7592JE-guidance-${width}.png`), animations: 'disabled' });
+      }
+      await demo
+        .getByRole('region', { name: 'Analysis Provider Unavailable', exact: true })
+        .screenshot({ path: join(output, 'GB2-7592JE-provider-unavailable.png'), animations: 'disabled' });
+    }
+    await populated.getByRole('button', { name: 'Next Guidance Step' }).click();
+    await populated.getByText(/Check that writes use different paths/u).waitFor();
+  });
+});
+
 test('GB2-X0PMHM the media demo reset stays below the zoomed panes and restores split view', async () => {
   await withCatalog(async (page, visit) => {
     await visit('media-diff-view');

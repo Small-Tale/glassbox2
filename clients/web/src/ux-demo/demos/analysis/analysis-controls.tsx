@@ -1,4 +1,6 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
+import { List } from '@kerfjs/ui/list';
+import { Row } from '@kerfjs/ui/row';
 
 import { AnalysisContext } from '../../../components/analysis/analysis-context.js';
 import { AnalysisControls, wireAnalysisControls } from '../../../components/analysis/analysis-controls.js';
@@ -91,8 +93,12 @@ export function AnalysisControlsDemo() {
     <CatalogExampleStack label="Review Analysis" rootAttributes={{ 'data-demo': 'analysis-controls' }}>
       {fixtures.map((fixture) => (
         <CatalogExample label={fixture.label} viewport={{ width: 'compact' }}>
-          <AnalysisControls id={fixture.id} state={fixture.state} />
-          <AnalysisContext id={fixture.id} state={fixture.state} selection={selection} />
+          <List gap="m">
+            <Row gap="xs" rootAttributes={{ 'data-analysis-specimen-controls': '' }}>
+              <AnalysisControls id={fixture.id} state={fixture.state} />
+            </Row>
+            <AnalysisContext id={fixture.id} state={fixture.state} selection={selection} />
+          </List>
         </CatalogExample>
       ))}
     </CatalogExampleStack>
