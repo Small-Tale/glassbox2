@@ -4,6 +4,8 @@ import type { ReviewSource } from '../review/review-source.js';
 
 export type ExportMode = 'new' | 'existing';
 export type RecentTicket = { slug: string; title: string; status: string };
+type TicketSearch =
+  { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'results'; tickets: RecentTicket[] };
 export type Destination = { name: string; path: string };
 type ThreadSelection = { id: number; revision: number };
 type ThreadPreview = ThreadSelection & { path: string; excerpt: string; replies: number; attachments: number };
@@ -33,11 +35,12 @@ type Send = {
   };
 };
 
-async function post<T>(endpoint: string, body: object): Promise<T> {
+async function post<T>(endpoint: string, body: object, abortSignal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/v1/review/export/${endpoint}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: abortSignal,
   });
   if (!response.ok) throw new Error(await response.text());
   return (await response.json()) as T;
@@ -49,6 +52,25 @@ function preview(source: ReviewSource, destination: string | null) {
 
 function send(delivery: Send) {
   return post<Receipt>('send', delivery);
+}
+
+function isTicket(value: unknown): value is RecentTicket {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'slug' in value &&
+    typeof value.slug === 'string' &&
+    'title' in value &&
+    typeof value.title === 'string' &&
+    'status' in value &&
+    typeof value.status === 'string'
+  );
+}
+
+async function findTickets(destination: string, query: string, abortSignal: AbortSignal): Promise<RecentTicket[]> {
+  const result = await post<unknown>('tickets', { destination, query }, abortSignal);
+  if (!Array.isArray(result) || !result.every(isTicket)) throw new Error('Invalid Hot Sheet ticket search response.');
+  return result;
 }
 
 export function ticketReference(value: string): string | undefined {
@@ -64,7 +86,7 @@ export function ticketReference(value: string): string | undefined {
   return found?.toUpperCase();
 }
 
-export function createExportState(load = preview, deliver = send) {
+export function createExportState(load = preview, deliver = send, search = findTickets) {
   const mode = signal<ExportMode>('new');
   const destination = signal<Destination | null>(null);
   const destinationDraft = signal('');
@@ -75,6 +97,7 @@ export function createExportState(load = preview, deliver = send) {
   const included = signal<ThreadSelection[] | null>(null);
   const title = signal('');
   const reference = signal('');
+  const ticketSearch = signal<TicketSearch>({ status: 'idle' });
   const summary = signal('');
   const loading = signal(false);
   const sending = signal(false);
@@ -89,8 +112,55 @@ export function createExportState(load = preview, deliver = send) {
   let source: ReviewSource | null = null;
   let generation = 0;
   let queued: Send | null = null;
+  let ticketRequest: AbortController | null = null;
+
+  function cancelTicketSearch() {
+    ticketRequest?.abort();
+    ticketRequest = null;
+    ticketSearch.value = { status: 'idle' };
+  }
+
+  function setReference(value: string) {
+    cancelTicketSearch();
+    reference.value = value;
+  }
+
+  async function searchReference() {
+    const path = destination.value?.path;
+    const input = reference.value.trim().replace(/\s+/gu, ' ');
+    const exact = ticketReference(input);
+    const query = exact ?? input;
+    if (
+      path === undefined ||
+      mode.value !== 'existing' ||
+      attempted.value ||
+      changingDestination.value ||
+      loading.value ||
+      query.length < 2 ||
+      query.length > 256 ||
+      /^[0-9a-hjkmnp-tv-z]{26}$/iu.test(query)
+    ) {
+      return;
+    }
+    cancelTicketSearch();
+    const request = new AbortController();
+    ticketRequest = request;
+    ticketSearch.value = { status: 'loading' };
+    try {
+      const tickets = await search(path, query, request.signal);
+      if (ticketRequest !== request) return;
+      ticketSearch.value = tickets.some(({ slug }) => slug === exact)
+        ? { status: 'idle' }
+        : { status: 'results', tickets };
+    } catch {
+      if (ticketRequest === request) ticketSearch.value = { status: 'error' };
+    } finally {
+      if (ticketRequest === request) ticketRequest = null;
+    }
+  }
 
   function close() {
+    cancelTicketSearch();
     generation++;
     source = null;
     loading.value = false;
@@ -98,6 +168,7 @@ export function createExportState(load = preview, deliver = send) {
 
   async function update(path: string | null) {
     if (source === null) return;
+    cancelTicketSearch();
     const request = ++generation;
     loading.value = true;
     projectMessage.value = '';
@@ -215,13 +286,14 @@ export function createExportState(load = preview, deliver = send) {
     if (destination.value === null) return 'Choose a Hot Sheet project first.';
     if (included.value?.length === 0) return 'Select at least one thread to send.';
     if (mode.value === 'existing' && ticketReference(reference.value) === undefined) {
-      return 'Enter a ticket ID or paste a reference.';
+      return 'Choose a ticket, enter its ID, or paste a reference.';
     }
     return null;
   }
 
   async function submit() {
     if (source === null || destination.value === null || !canSend()) return;
+    cancelTicketSearch();
     const selected = ticketReference(reference.value);
     const target =
       mode.value === 'existing' && selected !== undefined
@@ -262,6 +334,10 @@ export function createExportState(load = preview, deliver = send) {
     includedFeedback,
     title,
     reference,
+    ticketSearch,
+    searchReference,
+    setReference,
+    cancelTicketSearch,
     summary,
     loading,
     sending,

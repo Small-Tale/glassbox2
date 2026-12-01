@@ -591,6 +591,26 @@ fn export_sends_to_a_new_and_an_existing_ticket_without_replaying_delivery() {
         json!({"source":source,"destination":store,"recent":true}),
     );
     assert_eq!(preview["recent"][0]["slug"], ticket);
+    let search = |query: &str| {
+        route(
+            "/api/v1/review/export/tickets",
+            json!({"destination":store,"query":query}),
+        )
+    };
+    assert_eq!(search(ticket)[0]["slug"], ticket);
+    assert_eq!(
+        search(ticket.rsplit_once('-').unwrap().1)[0]["slug"],
+        ticket
+    );
+    assert_eq!(search("first delivery")[0]["slug"], ticket);
+    assert_eq!(search("no such fixture ticket"), json!([]));
+    assert!(
+        raw_route(
+            "/api/v1/review/export/tickets",
+            json!({"destination":store.join("missing.hs2"),"query":"fixture"}),
+        )
+        .starts_with("HTTP/1.1 400")
+    );
     let mut selective = json!({"id":"00000000-0000-0000-0000-000000000002","source":source,
         "destination":store,"request":{"target":{"kind":"existing","reference":ticket},"summary":"Second delivery"},
         "selection":[{"id":kept["id"],"revision":kept["revision"]}]});

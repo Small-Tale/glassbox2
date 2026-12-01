@@ -18,6 +18,57 @@ test('parses native ticket slugs and pasted references', () => {
   assert.equal(ticketReference('ask for a follow-up'), undefined);
 });
 
+test('GB2-EZ11TB limits results to the active project and input and keeps manual references', async () => {
+  const requests = [];
+  const ticket = { slug: 'HS2-ABCD1', title: 'A release checklist', status: 'started' };
+  const state = createExportState(
+    async (_source, path) => ({ ...preview, destination: { ...preview.destination, path: path ?? '/example.hs2' } }),
+    undefined,
+    (path, query, signal) => new Promise((resolve) => requests.push({ path, query, signal, resolve })),
+  );
+  await state.open(source, async () => true);
+  state.mode.value = 'existing';
+  state.setReference('newest');
+  const replaced = state.searchReference();
+  state.setReference('release');
+  const current = state.searchReference();
+  assert(requests[0].signal.aborted);
+  assert.deepEqual(
+    requests.map(({ path, query }) => [path, query]),
+    [
+      ['/example.hs2', 'newest'],
+      ['/example.hs2', 'release'],
+    ],
+  );
+  requests[1].resolve([ticket]);
+  await current;
+  requests[0].resolve([]);
+  await replaced;
+  assert.deepEqual(state.ticketSearch.value, { status: 'results', tickets: [ticket] });
+
+  state.setReference('https://local/tickets/HS2-ABCD1');
+  assert.equal(state.canSend(), true);
+  const exact = state.searchReference();
+  assert.equal(requests[2].query, ticket.slug);
+  requests[2].resolve([ticket]);
+  await exact;
+  assert.equal(state.ticketSearch.value.status, 'idle');
+
+  state.setReference('some title');
+  const oldDestination = state.searchReference();
+  state.destinationDraft.value = '/different.hs2';
+  await state.chooseDestination();
+  assert(requests[3].signal.aborted);
+  requests[3].resolve([ticket]);
+  await oldDestination;
+  assert.equal(state.reference.value, '');
+  assert.equal(state.ticketSearch.value.status, 'idle');
+  state.setReference('01M7RTKDD9QCPMETWWY82C6DWK');
+  await state.searchReference();
+  assert.equal(requests.length, 4);
+  assert.equal(state.canSend(), true);
+});
+
 test('New Ticket defaults and an attempted delivery retries the frozen destination and payload', async () => {
   const requests = [];
   const state = createExportState(
@@ -152,7 +203,7 @@ test('GB2-8JB784 the blocked reason follows what is missing and goes quiet when 
   state.changingDestination.value = false;
 
   state.mode.value = 'existing';
-  assert.equal(state.blockedReason(), 'Enter a ticket ID or paste a reference.');
+  assert.equal(state.blockedReason(), 'Choose a ticket, enter its ID, or paste a reference.');
   state.reference.value = 'HS2-ABCD1';
   assert.equal(state.blockedReason(), null);
 

@@ -254,6 +254,10 @@ fn router(
             post(move |Json(input)| export::preview(preview_delivery, input)),
         )
         .route(
+            "/api/v1/review/export/tickets",
+            post(|Json(input)| export::search_tickets(input)),
+        )
+        .route(
             "/api/v1/review/export/send",
             post(move |Json(input)| export::send(delivery, input)),
         )

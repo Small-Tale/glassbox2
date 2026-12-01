@@ -39,6 +39,12 @@ pub(crate) struct PreviewInput {
     recent: bool,
 }
 
+#[derive(Deserialize)]
+pub(crate) struct SearchInput {
+    destination: PathBuf,
+    query: String,
+}
+
 #[derive(Deserialize, Serialize)]
 pub(crate) struct SendInput {
     id: String,
@@ -193,6 +199,15 @@ async fn blocking<T: Serialize + Send + 'static>(
 
 pub(crate) async fn preview(delivery: Delivery, input: PreviewInput) -> Response {
     blocking(move || delivery.preview(input)).await
+}
+
+pub(crate) async fn search_tickets(input: SearchInput) -> Response {
+    blocking(move || {
+        HotSheetClient::for_selected_store(&input.destination)
+            .and_then(|client| client.search_tickets(&input.query))
+            .map_err(bad_request)
+    })
+    .await
 }
 
 pub(crate) async fn send(delivery: Delivery, input: SendInput) -> Response {

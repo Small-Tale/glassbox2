@@ -11,12 +11,13 @@ import { ListInsetText } from '@kerfjs/ui/list-inset-text';
 import { ListItem } from '@kerfjs/ui/list-item';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { PopupMenu } from '@kerfjs/ui/popup-menu';
+import { Row } from '@kerfjs/ui/row';
 import { SegmentedControl } from '@kerfjs/ui/segmented-control';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
 import { TextField } from '@kerfjs/ui/text-field';
-import { FolderOpen, ListChecks } from 'lucide';
+import { FolderOpen, History, ListChecks, RotateCw } from 'lucide';
 
 import type { ReviewSource } from '../review/review-source.js';
 import type { ExportMode, ExportState } from './export-state.js';
@@ -38,6 +39,7 @@ export function ExportDialog({ id, state, embedded = false }: { id: string; stat
   const included = state.included.value;
   const available = state.feedback.value;
   const receipt = state.receipt.value;
+  const search = state.ticketSearch.value;
   const files = feedback.paths.length === 1 ? feedback.paths[0] : `${feedback.paths.length} files`;
   const submitLabel = locked ? 'Retry' : existing ? 'Add to Ticket' : 'Create Ticket';
   return (
@@ -141,20 +143,23 @@ export function ExportDialog({ id, state, embedded = false }: { id: string; stat
           />
         </ListInsetControl>
         {existing ? (
-          <ListInsetControl>
-            <TextField
-              name="export-reference"
-              label="Ticket"
-              placeholder="Enter a ticket ID or paste a reference"
-              value={state.reference.value}
-              readOnly={locked}
-            />
+          <Row vAlign="bottom" hAlign="full" controlInsets="trbl">
+            <List flex>
+              <TextField
+                name="export-reference"
+                label="Ticket"
+                placeholder="Search, enter ID, or paste"
+                value={state.reference.value}
+                readOnly={locked}
+              />
+            </List>
             <PopupMenu
-              label="Recent"
-              emphasis="plain"
+              text="Recent"
+              icon={<LucideIcon icon={History} name="history" />}
+              emphasis="secondary"
               caret={false}
               placement="bottom-end"
-              disabled={locked || destination === null || state.loading.value}
+              disabled={locked || changing || destination === null || state.loading.value}
               items={[
                 { kind: 'heading', label: 'Recent Tickets' },
                 ...state.recent.value.map((ticket) => ({
@@ -166,7 +171,7 @@ export function ExportDialog({ id, state, embedded = false }: { id: string; stat
               ]}
               rootAttributes={{ 'data-export-recent': id }}
             />
-          </ListInsetControl>
+          </Row>
         ) : (
           <ListInsetControl>
             <TextField
@@ -177,6 +182,43 @@ export function ExportDialog({ id, state, embedded = false }: { id: string; stat
               readOnly={locked}
             />
           </ListInsetControl>
+        )}
+        {!existing || search.status === 'idle' ? null : search.status === 'loading' ? (
+          <Text role="status" tone="quiet" controlMargins="rl">
+            Searching Tickets…
+          </Text>
+        ) : search.status === 'error' ? (
+          <>
+            <Text role="status" tone="quiet" controlMargins="rl">
+              Could not search tickets in this project.
+            </Text>
+            <ListItem
+              action="export-search-retry"
+              icon={<LucideIcon icon={RotateCw} name="rotate-cw" />}
+              label="Try Again"
+            />
+          </>
+        ) : search.tickets.length === 0 ? (
+          <Text role="status" tone="quiet" controlMargins="rl">
+            No Matching Tickets
+          </Text>
+        ) : (
+          <>
+            <ListHeader label="Matching Tickets" />
+            <ListInsetControl sides="rl">
+              <List frame scrollable maxHeight={px(190)} landmark="group" ariaLabel="Matching Tickets">
+                {search.tickets.map((ticket) => (
+                  <ListItem
+                    action="export-ticket"
+                    itemId={ticket.slug}
+                    label={ticket.title}
+                    description={`${ticket.slug} · ${ticket.status.replaceAll('_', ' ')}`}
+                    multiline
+                  />
+                ))}
+              </List>
+            </ListInsetControl>
+          </>
         )}
 
         <ListHeader label="Review" />
@@ -249,6 +291,18 @@ export function wireExportDialog(root: HTMLElement, id: string, state: ExportSta
   const dialog = () => root.querySelector<HTMLDialogElement>(`dialog#${CSS.escape(id)}`);
   const belongs = (target: EventTarget | null): target is HTMLElement =>
     target instanceof HTMLElement && target.closest('dialog')?.id === id;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function stopSearching() {
+    clearTimeout(searchTimer);
+    state.cancelTicketSearch();
+  }
+
+  function chooseTicket(reference: string) {
+    clearTimeout(searchTimer);
+    state.setReference(reference);
+    dialog()?.querySelector<HTMLInputElement>('input[name="export-reference"]')?.focus();
+  }
 
   root.addEventListener(
     'change',
@@ -266,7 +320,11 @@ export function wireExportDialog(root: HTMLElement, id: string, state: ExportSta
       if (!belongs(field) || !(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
       if (field.name === 'export-destination') state.destinationDraft.value = field.value;
       if (field.name === 'export-title') state.title.value = field.value;
-      if (field.name === 'export-reference') state.reference.value = field.value;
+      if (field.name === 'export-reference') {
+        clearTimeout(searchTimer);
+        state.setReference(field.value);
+        searchTimer = setTimeout(() => void state.searchReference(), 300);
+      }
       if (field.name === 'export-summary') state.summary.value = field.value;
     },
     { signal },
@@ -278,7 +336,7 @@ export function wireExportDialog(root: HTMLElement, id: string, state: ExportSta
       if (!(menu instanceof HTMLElement) || menu.dataset.exportRecent !== id || !(event instanceof CustomEvent)) return;
       const detail: unknown = event.detail;
       if (typeof detail === 'object' && detail !== null && 'value' in detail && typeof detail.value === 'string') {
-        state.reference.value = detail.value;
+        chooseTicket(detail.value);
       }
     },
     { signal },
@@ -299,16 +357,21 @@ export function wireExportDialog(root: HTMLElement, id: string, state: ExportSta
         }
         case 'export-mode': {
           const value = button.dataset.segmentValue;
-          if (value === 'new' || value === 'existing') state.mode.value = value;
+          if (value === 'new' || value === 'existing') {
+            stopSearching();
+            state.mode.value = value;
+          }
           break;
         }
         case 'export-change':
+          stopSearching();
           state.changingDestination.value = !state.changingDestination.value;
           break;
         case 'export-project':
           void state.chooseDestination();
           break;
         case 'export-submit':
+          stopSearching();
           void state.submit();
           break;
         case 'export-revise':
@@ -316,6 +379,17 @@ export function wireExportDialog(root: HTMLElement, id: string, state: ExportSta
           break;
         case 'export-selection':
           state.toggleSelection();
+          break;
+        case 'export-ticket': {
+          const search = state.ticketSearch.value;
+          if (search.status !== 'results') break;
+          const ticket = search.tickets.find(({ slug }) => slug === button.dataset.itemId);
+          if (ticket !== undefined) chooseTicket(ticket.slug);
+          break;
+        }
+        case 'export-search-retry':
+          clearTimeout(searchTimer);
+          void state.searchReference();
           break;
       }
     },
@@ -331,7 +405,10 @@ export function wireExportDialog(root: HTMLElement, id: string, state: ExportSta
   root.addEventListener(
     'close',
     (event) => {
-      if (event.target === dialog()) state.close();
+      if (event.target === dialog()) {
+        clearTimeout(searchTimer);
+        state.close();
+      }
     },
     { signal, capture: true },
   );
@@ -344,6 +421,7 @@ export function wireExportDialog(root: HTMLElement, id: string, state: ExportSta
       openDialog(modal);
     },
     stop: () => {
+      stopSearching();
       controller.abort();
     },
   };

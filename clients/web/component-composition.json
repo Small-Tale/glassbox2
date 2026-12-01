@@ -818,7 +818,7 @@
           }
         ],
         "obligations": [
-          "Wire modal actions, project selection, and the two delivery targets."
+          "Wire modal actions, project selection, ticket search, and the two delivery targets."
         ]
       },
       "responsive": {

@@ -19,6 +19,8 @@ const preview: ExportPreview = {
   },
   message: null,
 };
+const tickets = [...preview.recent, { slug: 'FN-7RX6CA', title: 'Verify the release guide', status: 'not_started' }];
+
 const fixtures = [
   { id, label: 'Full Review Delivery', read: () => Promise.resolve(preview) },
   {
@@ -54,7 +56,14 @@ const fixtures = [
   },
 ].map((fixture) => ({
   ...fixture,
-  state: createExportState(fixture.read, () => Promise.resolve({ ticket: 'FN-4QX8M2', batch_id: 'example' })),
+  state: createExportState(
+    fixture.read,
+    () => Promise.resolve({ ticket: 'FN-4QX8M2', batch_id: 'example' }),
+    (_destination, query) =>
+      Promise.resolve(
+        tickets.filter(({ slug, title }) => `${slug} ${title}`.toLowerCase().includes(query.toLowerCase())),
+      ),
+  ),
 }));
 
 export function ExportDialogDemo() {

@@ -1953,6 +1953,101 @@ test('Send to Hot Sheet 2 opens as one dialog with its sections and closes', { t
   });
 });
 
+test(
+  'GB2-EZ11TB the export picker uses recent and searched tickets from the selected project',
+  { timeout: 60_000 },
+  async () => {
+    await withWorkbench(
+      async (page, url, { repo }) => {
+        const store = `${repo}.hs2`;
+        await mkdir(store);
+        await writeFile(join(store, 'hotsheet-store.json'), '{}');
+        await page.goto(url);
+        await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+        await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+        await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
+        await page.getByRole('button', { name: 'Share Feedback', exact: true }).click();
+        await page.getByRole('menuitem', { name: /Send to Hot Sheet 2/ }).click();
+        const dialog = page.getByRole('dialog', { name: 'Send to Hot Sheet 2' });
+        await dialog.getByText('Fieldnotes.hs2', { exact: true }).waitFor();
+        await dialog.getByRole('button', { name: 'Add to Existing Ticket', exact: true }).click();
+        const field = dialog.getByRole('textbox', { name: 'Ticket', exact: true });
+        const recent = dialog.getByRole('button', { name: 'Recent', exact: true });
+        const recentTicket = page.getByRole('menuitem', { name: /Make review bundle writes atomic/ });
+        const submit = dialog.getByRole('button', { name: 'Add to Ticket', exact: true });
+        for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+          await page.setViewportSize({ width, height: 900 });
+          await field.waitFor();
+          const input = await field.boundingBox();
+          const trigger = await recent.boundingBox();
+          assert(input && trigger);
+          const gap = trigger.x - input.x - input.width;
+          assert(input.width > 200 && trigger.width > 65 && gap >= 0 && gap < 24);
+          assert(trigger.x + trigger.width <= width);
+          await recent.click();
+          await recentTicket.waitFor();
+          assert.equal(await page.getByRole('menuitem', { name: /Verify the release guide/ }).count(), 0);
+          const item = await recentTicket.boundingBox();
+          assert(item && item.x >= 0 && item.x + item.width <= width);
+          await capture(page, `GB2-EZ11TB-recent-${index}-${width}`);
+          await page.keyboard.press('End');
+          const last = page.getByRole('menuitem', { name: /Review sample 0/ });
+          assert(await last.evaluate((entry) => document.activeElement === entry));
+          const end = await last.boundingBox();
+          assert(end && end.y >= 0 && end.y + end.height <= 900);
+          await page.keyboard.press('Escape');
+          await recentTicket.waitFor({ state: 'hidden' });
+        }
+        await recent.click();
+        await recentTicket.click();
+        assert.equal(await field.inputValue(), 'FN-4QX8M2');
+        assert(await submit.isEnabled());
+
+        await field.fill('release guide');
+        const result = dialog.getByRole('button', { name: /Verify the release guide/ });
+        await result.waitFor();
+        assert(await submit.isDisabled());
+        for (const width of [1440, 940, 390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await result.waitFor();
+          assert.equal(await field.inputValue(), 'release guide');
+          const row = await result.boundingBox();
+          assert(row && row.x >= 0 && row.x + row.width <= width);
+          await capture(page, `GB2-EZ11TB-search-${width}`);
+          if (width === 390) {
+            await page.emulateMedia({ colorScheme: 'dark' });
+            await result.waitFor();
+            await capture(page, 'GB2-EZ11TB-search-dark-390');
+            await page.emulateMedia({ colorScheme: 'light' });
+          }
+        }
+        await result.focus();
+        await page.keyboard.press('Enter');
+        assert.equal(await field.inputValue(), 'FN-7RX6CA');
+        assert(await field.evaluate((input) => input === document.activeElement));
+        assert(await submit.isEnabled());
+
+        await field.fill('there is no such title');
+        await dialog.getByText('No Matching Tickets', { exact: true }).waitFor();
+        await field.fill('https://example.invalid/tickets/FN-7RX6CA');
+        assert(await submit.isEnabled(), 'pasted direct references keep their existing behavior');
+        await dialog.getByRole('button', { name: 'New Ticket', exact: true }).click();
+        await field.waitFor({ state: 'hidden' });
+        await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await dialog.waitFor({ state: 'hidden' });
+      },
+      {
+        environment: ({ scratch }) => {
+          const fixture = join(root, 'crates', 'glassbox-server', 'tests', 'fixtures', 'hotsheet_tickets.rs');
+          const executable = join(scratch, `hotsheet-cli${process.platform === 'win32' ? '.exe' : ''}`);
+          execFileSync('rustc', ['--edition=2024', fixture, '-o', executable], { windowsHide: true });
+          return { HOTSHEET_CLI: executable, HOTSHEET_STORE: '' };
+        },
+      },
+    );
+  },
+);
+
 // HS2-DZ8ZR6: reveal unchanged lines around hunks and toward the file's ends, against a real host and repository.
 test(
   'HS2-DZ8ZR6 reveals unchanged context repeatedly in both layouts and refuses a changed source',

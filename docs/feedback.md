@@ -211,10 +211,13 @@ thread and validates its revisions before staging. The local review and
 copied AI instruction still include every thread.
 
 The dialog detects the destination from the current comparison
-when possible. Change accepts a project or store path. Recent lists
-newest-created tickets in the selected store. The existing ticket field
-also accepts a pasted Hot Sheet reference. The review remains available
-after delivery.
+when possible. Change accepts a project or store path. Recent lists the
+ten newest-created tickets in the selected store. The existing ticket
+field accepts an ID or a pasted Hot Sheet reference. To find a ticket,
+type a slug fragment or words from its title, details, or notes. Search
+checks only the chosen store and shows slug matches first, then text
+matches, up to ten choices. Choosing a match fills in the ticket ID
+(GB2-EZ11TB). The review remains available after delivery.
 
 Retrying the same prepared delivery reconciles the ticket, batch files,
 and note before writing. It preserves a partial batch and skips files and

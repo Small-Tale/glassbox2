@@ -13,6 +13,7 @@ use super::{ATTACHMENTS, FeedbackBundle};
 const MARKER: &str = "hotsheet-store.json";
 const ACTOR: &str = "glassbox";
 const BATCH_LABEL: &str = "Glassbox feedback";
+const TICKET_SUGGESTION_LIMIT: usize = 10;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -61,7 +62,7 @@ impl HotSheetClient {
                 "No Hot Sheet 2 store found for this project",
             )
         })?;
-        Self::for_store(discover_cli(), store)
+        Self::for_selected_store(&store)
     }
 
     pub fn for_destination(path: &Path) -> io::Result<Self> {
@@ -72,6 +73,10 @@ impl HotSheetClient {
                 "No Hot Sheet 2 store found at this destination",
             )
         })?;
+        Self::for_selected_store(&store)
+    }
+
+    pub fn for_selected_store(store: &Path) -> io::Result<Self> {
         Self::for_store(discover_cli(), store)
     }
 
@@ -81,7 +86,51 @@ impl HotSheetClient {
 
     pub fn recent_tickets(&self) -> io::Result<Vec<RecentTicket>> {
         let list = self.run("ls", ["--sort", "created"])?;
-        recent_rows(&list)
+        ticket_rows(&list, TICKET_SUGGESTION_LIMIT)
+    }
+
+    pub fn search_tickets(&self, query: &str) -> io::Result<Vec<RecentTicket>> {
+        let query = query.trim();
+        let length = query.chars().count();
+        if length < 2 {
+            return Ok(Vec::new());
+        }
+        if length > 256 || query.chars().any(char::is_control) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Ticket search needs a single line of up to 256 characters",
+            ));
+        }
+
+        let mut matches = Vec::new();
+        if query
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
+            let list = self.run("ls", ["--sort", "created"])?;
+            let query = query.to_ascii_uppercase();
+            for ticket in ticket_rows(&list, usize::MAX)? {
+                if ticket.slug.eq_ignore_ascii_case(&query) {
+                    return Ok(vec![ticket]);
+                }
+                if matches.len() < TICKET_SUGGESTION_LIMIT && slug_matches(&ticket.slug, &query) {
+                    matches.push(ticket);
+                }
+            }
+        }
+        if matches.len() < TICKET_SUGGESTION_LIMIT {
+            let filter = format!("--text={query}");
+            let list = self.run("ls", ["--sort", "created", &filter])?;
+            for ticket in ticket_rows(&list, TICKET_SUGGESTION_LIMIT)? {
+                if !matches.iter().any(|existing| existing.slug == ticket.slug) {
+                    matches.push(ticket);
+                    if matches.len() == TICKET_SUGGESTION_LIMIT {
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(matches)
     }
 
     pub fn for_store(cli: impl Into<PathBuf>, store: impl Into<PathBuf>) -> io::Result<Self> {
@@ -429,7 +478,7 @@ impl Ticket {
     }
 }
 
-fn recent_rows(output: &str) -> io::Result<Vec<RecentTicket>> {
+fn ticket_rows(output: &str, limit: usize) -> io::Result<Vec<RecentTicket>> {
     if output.trim() == "(no tickets)" {
         return Ok(Vec::new());
     }
@@ -448,15 +497,28 @@ fn recent_rows(output: &str) -> io::Result<Vec<RecentTicket>> {
             }),
             _ => {
                 return Err(io::Error::other(
-                    "Hot Sheet returned an invalid recent ticket list",
+                    "Hot Sheet returned an invalid ticket list",
                 ));
             }
         }
-        if tickets.len() == 10 {
+        if tickets.len() == limit {
             break;
         }
     }
     Ok(tickets)
+}
+
+fn slug_matches(slug: &str, uppercase_query: &str) -> bool {
+    let slug = slug.to_ascii_uppercase();
+    if slug.contains(uppercase_query) {
+        return true;
+    }
+    match (slug.split_once('-'), uppercase_query.split_once('-')) {
+        (Some((_, slug_suffix)), Some((_, query_suffix))) => {
+            query_suffix.len() >= 3 && slug_suffix.starts_with(query_suffix)
+        }
+        _ => false,
+    }
 }
 
 fn tagged_ticket(output: &str) -> io::Result<Option<&str>> {
@@ -498,7 +560,7 @@ mod tests {
     #[test]
     fn recent_tickets_are_newest_first_and_omit_tombstones() {
         let input = " ● HS2-000001   started      First ticket\n ● HS2-000002   deleted      Deleted\n*● HS2-000003   completed    Third ticket\n";
-        let tickets = super::recent_rows(input).unwrap();
+        let tickets = ticket_rows(input, TICKET_SUGGESTION_LIMIT).unwrap();
         assert_eq!(
             tickets
                 .iter()
@@ -506,8 +568,21 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["HS2-000003", "HS2-000001"]
         );
-        assert!(super::recent_rows("(no tickets)").unwrap().is_empty());
-        assert!(super::recent_rows("invalid output").is_err());
+        assert!(
+            ticket_rows("(no tickets)", TICKET_SUGGESTION_LIMIT)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(ticket_rows("invalid output", TICKET_SUGGESTION_LIMIT).is_err());
+    }
+
+    #[test]
+    fn ticket_search_matches_slug_fragments_and_paste_with_a_wrong_prefix() {
+        assert!(slug_matches("GB2-6YQ8MF", "6YQ8"));
+        assert!(slug_matches("GB2-6YQ8MF", "GB2-6YQ"));
+        assert!(slug_matches("GB2-6YQ8MF", "HS-6YQ"));
+        assert!(!slug_matches("GB2-6YQ8MF", "HS-6Y"));
+        assert!(!slug_matches("GB2-6YQ8MF", "OTHER"));
     }
 
     #[test]

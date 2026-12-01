@@ -81,6 +81,19 @@ test('GB2-DVQ6Z1 Capture Region hands off the displayed catalog entry and page',
   });
 });
 
+test('GB2-EZ11TB the export catalog specimen searches beyond the recent picker', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('export-dialog');
+    const example = page.getByRole('region', { name: 'Full Review Delivery', exact: true });
+    await example.getByRole('button', { name: 'Add to Existing Ticket', exact: true }).click();
+    const field = example.getByRole('textbox', { name: 'Ticket', exact: true });
+    await field.fill('release');
+    await example.getByRole('button', { name: /Verify the release guide/ }).click();
+    assert.equal(await field.inputValue(), 'FN-7RX6CA');
+    assert(await example.getByRole('button', { name: 'Add to Ticket', exact: true }).isEnabled());
+  });
+});
+
 test('GB2-4883VJ a focused source form can submit, reset and submit again', async () => {
   await withCatalog(async (page, visit) => {
     await visit('source-form');

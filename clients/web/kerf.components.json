@@ -879,7 +879,7 @@
               "returnsDisposer": true
             }
           ],
-          "obligations": ["Wire modal actions, project selection, and the two delivery targets."]
+          "obligations": ["Wire modal actions, project selection, ticket search, and the two delivery targets."]
         },
         "responsive": {
           "owner": "component",
@@ -924,6 +924,7 @@
           "list-item",
           "lucide-icon",
           "popup-menu",
+          "row",
           "segmented-control",
           "state-banner",
           "surface-scaffold",
