@@ -155,6 +155,9 @@
           "name": "ReviewNavigator"
         },
         {
+          "name": "renderReviewProgressFooter"
+        },
+        {
           "name": "wireReviewNavigator"
         }
       ],

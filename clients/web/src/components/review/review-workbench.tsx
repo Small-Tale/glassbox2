@@ -23,6 +23,7 @@ interface ReviewWorkbenchProps {
   comparisonTitle: string;
   inspectorTitle: string;
   navigator: SafeHtml;
+  navigatorFooter?: SafeHtml | null;
   comparison: SafeHtml;
   comparisonNavigation?: SafeHtml;
   comparisonToolbar?: SafeHtml;
@@ -40,6 +41,7 @@ export function ReviewWorkbench({
   comparisonTitle,
   inspectorTitle,
   navigator,
+  navigatorFooter,
   comparison,
   comparisonNavigation,
   comparisonToolbar,
@@ -90,6 +92,7 @@ export function ReviewWorkbench({
             toggle: { name: 'Files', action: `${id}:files` },
           },
           content: navigator,
+          footer: navigatorFooter,
         }}
         rightRail={{
           label: 'Inspector',

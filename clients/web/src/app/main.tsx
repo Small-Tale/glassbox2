@@ -71,7 +71,11 @@ import {
   parseUnstagedLink,
   reviewLinkUrl,
 } from '../components/review/review-link.js';
-import { ReviewNavigator, wireReviewNavigator } from '../components/review/review-navigator.js';
+import {
+  renderReviewProgressFooter,
+  ReviewNavigator,
+  wireReviewNavigator,
+} from '../components/review/review-navigator.js';
 import { createReviewProgress, watchReviewProgress } from '../components/review/review-progress.js';
 import { createReviewSourceState } from '../components/review/review-source.js';
 import {
@@ -420,6 +424,7 @@ mount(root, () => {
             ordering={{ order: fileOrder, analysis }}
           />
         }
+        navigatorFooter={renderReviewProgressFooter(progress, review?.files.length ?? 0)}
         comparison={comparison}
         comparisonToolbar={comparisonToolbar}
         comparisonToolbarEnd={comparisonToolbarEnd}

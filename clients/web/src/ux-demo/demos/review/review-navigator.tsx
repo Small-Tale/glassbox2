@@ -1,9 +1,14 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
+import { Pane } from '@kerfjs/ui/pane';
 import { signal } from 'kerfjs';
 
 import { createAnalysisState } from '../../../components/analysis/analysis-state.js';
 import type { FileOrder } from '../../../components/review/file-order.js';
-import { ReviewNavigator, wireReviewNavigator } from '../../../components/review/review-navigator.js';
+import {
+  renderReviewProgressFooter,
+  ReviewNavigator,
+  wireReviewNavigator,
+} from '../../../components/review/review-navigator.js';
 import { createReviewProgress, watchReviewProgress } from '../../../components/review/review-progress.js';
 import { createReviewSourceState, type ReviewFiles } from '../../../components/review/review-source.js';
 
@@ -78,11 +83,15 @@ export function ReviewNavigatorDemo() {
       <CatalogExample label="Git Changed Files" viewport={{ width: 'sidebar' }}>
         <ReviewNavigator id={id} state={state} />
       </CatalogExample>
-      <CatalogExample label="Review Progress" viewport={{ width: 'sidebar' }}>
-        <ReviewNavigator id={progressId} state={progressState} progress={progress} />
+      <CatalogExample label="Review Progress" viewport={{ width: 'sidebar', height: 'medium' }}>
+        <Pane fill footer={renderReviewProgressFooter(progress, progressState.review.value?.files.length ?? 0)}>
+          <ReviewNavigator id={progressId} state={progressState} progress={progress} />
+        </Pane>
       </CatalogExample>
       <CatalogExample label="Risk and Narrative Order" viewport={{ width: 'sidebar' }}>
-        <ReviewNavigator id={orderId} state={orderState} ordering={{ order, analysis }} progress={orderProgress} />
+        <Pane footer={renderReviewProgressFooter(orderProgress, orderState.review.value?.files.length ?? 0)}>
+          <ReviewNavigator id={orderId} state={orderState} ordering={{ order, analysis }} progress={orderProgress} />
+        </Pane>
       </CatalogExample>
       <CatalogExample label="Open a Comparison" viewport={{ width: 'sidebar' }}>
         <ReviewNavigator id={sourceId} state={sourceState} />

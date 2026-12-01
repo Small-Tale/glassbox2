@@ -186,6 +186,22 @@ function orderedTree(
   return { nodes, expanded, status, result };
 }
 
+export function renderReviewProgressFooter(progress: ReviewProgress, total: number) {
+  if (total === 0) return null;
+  const reviewed = progress.reviewedCount();
+  return (
+    <ProgressBar
+      size="compact"
+      tone="success"
+      label="Files Reviewed"
+      value={reviewed}
+      max={total}
+      valueText={`${reviewed} of ${total}`}
+      showValue
+    />
+  );
+}
+
 export function ReviewNavigator({
   id,
   state,
@@ -245,17 +261,6 @@ export function ReviewNavigator({
               value={filter}
             />
           ) : null}
-          {progress === undefined || review.files.length === 0 ? null : (
-            <ProgressBar
-              size="compact"
-              tone="success"
-              label="Files Reviewed"
-              value={progress.reviewedCount()}
-              max={review.files.length}
-              valueText={`${progress.reviewedCount()} of ${review.files.length}`}
-              showValue
-            />
-          )}
           {ordering === undefined || review.files.length === 0 ? null : (
             <SegmentedControl
               id={`${id}-order`}

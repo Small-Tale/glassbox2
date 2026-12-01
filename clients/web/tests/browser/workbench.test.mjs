@@ -2772,8 +2772,7 @@ test(
         await button('Open Comparison').click();
         await row(/a\.txt/).waitFor();
       };
-      const summary = async () =>
-        (await page.locator('.review-navigator').innerText()).match(/Files Reviewed\s+(\d+ of \d+)/u)?.[1];
+      const summary = () => bar.getAttribute('aria-valuetext');
       const pressed = async () => mark.getAttribute('aria-pressed');
       const saved = () => page.waitForResponse((reply) => reply.url().endsWith('/api/v1/review/progress/mark'));
       await page.goto(url);
@@ -2901,6 +2900,103 @@ test(
           .waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         await capture(page, `progress-${width}`);
+      }
+    });
+  },
+);
+
+test(
+  'GB2-B9XP5J keeps Files Reviewed at the rail footer while the changed-file list scrolls',
+  { timeout: 60_000 },
+  async () => {
+    await withWorkbench(async (page, url, { repo }) => {
+      const names = Array.from({ length: 28 }, (_, index) => `sample-${String(index + 1).padStart(2, '0')}.txt`);
+      const git = (...args) =>
+        execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], {
+          cwd: repo,
+          windowsHide: true,
+        });
+      await Promise.all(names.map((name) => writeFile(join(repo, name), 'before\n')));
+      git('add', '--', ...names);
+      git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'long file list');
+      await Promise.all(names.map((name) => writeFile(join(repo, name), 'after\n')));
+
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const rail = page.locator('[data-workbench-rail="left"]');
+      const navigator = rail.locator('.review-navigator');
+      const port = navigator.locator('..');
+      const bar = rail.getByRole('progressbar', { name: 'Files Reviewed' });
+      const tail = navigator.getByRole('treeitem', { name: /sample-28\.txt/u });
+      const total = names.length + 4;
+      await page.goto(url);
+      await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+      await button('Open Comparison').click();
+      await bar.and(page.locator(`[aria-valuetext="0 of ${total}"]`)).waitFor();
+      await navigator.getByRole('treeitem', { name: /bundle\.ts/u }).click();
+      const marked = page.waitForResponse((reply) => reply.url().endsWith('/api/v1/review/progress/mark'));
+      await button('Mark Reviewed').click();
+      assert((await marked).ok());
+      await bar.and(page.locator(`[aria-valuetext="1 of ${total}"]`)).waitFor();
+      await port.evaluate((element) => (element.scrollTop = 0));
+      await capture(page, 'GB2-B9XP5J-footer-overview-1440');
+
+      const measure = () =>
+        bar.evaluate((element) => {
+          const rail = element.closest('[data-workbench-rail="left"]');
+          const viewport = rail.querySelector('.review-navigator').parentElement;
+          return {
+            viewportWidth: window.innerWidth,
+            rail: rail.getBoundingClientRect().toJSON(),
+            scroll: viewport.getBoundingClientRect().toJSON(),
+            footer: element.closest('footer')?.getBoundingClientRect().toJSON(),
+            scrollTop: viewport.scrollTop,
+            scrollHeight: viewport.scrollHeight,
+            clientHeight: viewport.clientHeight,
+          };
+        });
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width === 390) {
+          await rail.and(page.locator('[aria-hidden="true"]')).waitFor({ state: 'attached' });
+          await button('Show Files').first().click();
+        }
+        await bar.waitFor();
+        await port.hover();
+        await port.evaluate((element) => (element.scrollTop = 0));
+        const before = await measure();
+        const geometry = JSON.stringify(before);
+        assert.equal(before.viewportWidth, width, geometry);
+        assert(before.footer?.height > 0 && before.scroll.bottom <= before.footer.top + 1, geometry);
+        assert(Math.abs(before.footer.bottom - before.rail.bottom) <= 1, geometry);
+        assert(before.scrollHeight > before.clientHeight && before.scrollTop === 0, geometry);
+        assert(before.scroll.left >= -1 && before.scroll.right <= width, geometry);
+
+        await page.mouse.wheel(0, before.scrollHeight);
+        await page
+          .waitForFunction(() => {
+            const scroller = document.querySelector('[data-workbench-rail="left"] .review-navigator')?.parentElement;
+            return scroller !== undefined && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+          })
+          .catch(async (cause) => {
+            throw new Error(`Changed Files did not scroll to the bottom: ${JSON.stringify(await measure())}`, {
+              cause,
+            });
+          });
+        const after = await measure();
+        const last = await tail.boundingBox();
+        const observed = JSON.stringify({ before, after, last });
+        assert(after.scrollTop > before.scrollTop, observed);
+        assert(Math.abs(after.footer.top - before.footer.top) <= 1, observed);
+        assert(last && last.y >= after.scroll.top && last.y + last.height <= after.footer.top + 1, observed);
+        assert.equal(await bar.getAttribute('aria-valuetext'), `1 of ${total}`);
+        await capture(page, `GB2-B9XP5J-footer-scrolled-${index}-${width}`);
+        if (width === 390) {
+          await page.emulateMedia({ colorScheme: 'dark' });
+          await page.waitForFunction(() => matchMedia('(prefers-color-scheme: dark)').matches);
+          await capture(page, 'GB2-B9XP5J-footer-scrolled-dark-390');
+          await page.emulateMedia({ colorScheme: 'light' });
+          await page.waitForFunction(() => matchMedia('(prefers-color-scheme: light)').matches);
+        }
       }
     });
   },

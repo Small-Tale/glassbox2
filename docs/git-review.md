@@ -168,7 +168,8 @@ Hover over a filename to see its full path when the rail truncates it (`GB2-EAAR
 
 Select a changed file and press Mark Reviewed (a check in the selected-file actions) to record that
 you have reviewed it (`HS2-FTEQVQ`). A reviewed file shows a check beside its status badge, and the
-navigator's Files Reviewed bar reads "1 of 12" for the open comparison. Pressing the button again
+navigator's fixed footer shows Files Reviewed with a count such as "1 of 12" while the list scrolls
+(`GB2-B9XP5J`). Pressing the button again
 clears the mark. Only per-file progress is tracked; there is no review-complete state.
 
 - A mark belongs to the comparison it was made in, identified the way saved reviews identify it, and

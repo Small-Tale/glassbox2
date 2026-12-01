@@ -590,11 +590,13 @@ test('GB2-PQ5NN7 Source Context aligns identities, modes and wrapped lines with 
 test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed files', async () => {
   await withCatalog(async (page, visit) => {
     await visit('review-navigator');
-    const example = page.locator('#demo-review-progress');
+    const example = page.getByRole('region', { name: 'Review Progress', exact: true });
+    const bar = example.getByRole('progressbar', { name: 'Files Reviewed' });
     const rows = (title) => example.locator(`[title="${title}"]`);
     await rows('Reviewed').first().waitFor();
     assert.equal(await rows('Changed Since Reviewed').count(), 1);
-    assert.match(await example.innerText(), /Files Reviewed\s+1 of 4/u);
+    assert.equal(await bar.getAttribute('aria-valuetext'), '1 of 4');
+    assert(await bar.evaluate((element) => element.closest('footer') !== null));
     const mark = example.getByRole('button', { name: 'Mark Reviewed', exact: true });
     await mark.waitFor();
     const fileActions = example.getByRole('group', { name: 'Selected File Actions', exact: true });
@@ -624,14 +626,10 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
     }
     assert.equal(await mark.getAttribute('aria-pressed'), 'false');
     await mark.click();
-    await page.waitForFunction(() =>
-      /Files Reviewed\s+2 of 4/u.test(document.getElementById('demo-review-progress')?.innerText ?? ''),
-    );
+    await bar.and(page.locator('[aria-valuetext="2 of 4"]')).waitFor();
     assert.equal(await mark.getAttribute('aria-pressed'), 'true');
     await mark.click();
-    await page.waitForFunction(() =>
-      /Files Reviewed\s+1 of 4/u.test(document.getElementById('demo-review-progress')?.innerText ?? ''),
-    );
+    await bar.and(page.locator('[aria-valuetext="1 of 4"]')).waitFor();
   });
 });
 
