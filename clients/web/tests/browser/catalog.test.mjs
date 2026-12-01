@@ -1,31 +1,25 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdir } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { join } from 'node:path';
 import test, { after, before } from 'node:test';
 
 import { resolveUxReviewProject } from '@kerfjs/ui/vite-ux-review';
 import { chromium } from 'playwright';
-import { createServer as createViteServer } from 'vite';
+import { preview } from 'vite';
 
 import { assertSourceFormAlignment } from './source-form-alignment.mjs';
 
-let vite;
 let server;
 let browser;
 let catalogUrl;
 
-// GB2-ZJ97YK: share the warmed module graph and Chromium process under full-suite load.
+// GB2-W1QQKE: serve the built catalog and its real UX Review endpoint without cold dev transforms.
+// GB2-ZJ97YK: share Chromium while keeping an isolated browser context per case.
 before(async () => {
-  vite = await createViteServer({
-    optimizeDeps: { noDiscovery: true, include: [] },
-    server: { middlewareMode: true, hmr: false },
-  });
-  server = createServer(vite.middlewares);
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  catalogUrl = `http://127.0.0.1:${server.address().port}/ux-demo/`;
+  server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } });
+  const origin = server.resolvedUrls?.local[0];
+  assert(origin, 'Vite preview must listen on a local address');
+  catalogUrl = new URL('/ux-demo/', origin);
   browser = await chromium.launch();
 });
 
@@ -33,10 +27,28 @@ after(async () => {
   try {
     await browser?.close();
   } finally {
-    server?.close();
-    await vite?.close();
+    await server?.close();
   }
 });
+
+async function visitCatalog(page, url) {
+  let response;
+  try {
+    response = await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+  } catch (error) {
+    const requests = await page.requests().catch(() => []);
+    const sameOrigin = requests.filter((request) => new URL(request.url()).origin === url.origin);
+    const evidence = sameOrigin.map((request) => {
+      const status = request.existingResponse()?.status() ?? request.failure()?.errorText ?? 'pending';
+      return `${request.resourceType()} ${new URL(request.url()).pathname} (${status})`;
+    });
+    throw new Error(
+      `Catalog navigation failed before DOMContentLoaded for ${url.pathname}${url.search}. ${evidence.join(', ') || 'No local requests observed'}.`,
+      { cause: error },
+    );
+  }
+  assert(response?.ok(), `Catalog document request failed for ${url.pathname}${url.search} (${response?.status()})`);
+}
 
 async function withCatalog(run) {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -46,8 +58,7 @@ async function withCatalog(run) {
       const url = new URL(catalogUrl);
       if (component !== undefined) url.searchParams.set('component', component);
       // Each test waits for the rendered state it needs.
-      const response = await page.goto(url.href, { waitUntil: 'domcontentloaded' });
-      assert(response?.ok(), `Catalog document request failed for ${url.pathname}`);
+      await visitCatalog(page, url);
     }
     await run(page, visit);
   } finally {
