@@ -148,6 +148,7 @@ display path only.
 
 The navigator's **Order Files** control switches the changed-file list between **Path** (the folder tree, the
 default), **Risk** and **Narrative** (`HS2-5P1B23`). The three segments share the order bar equally (`GB2-BVA182`).
+Each segment has a fixed order and a tooltip describing it (`GB2-D9QA41`).
 Risk lists files highest aggregate risk first under
 "Highest Risk First", each with a High, Medium or Low Risk badge and its rationale; ties fall back to path order.
 Narrative lists the files in the narrative analysis's order under "Review in This Order", numbered Step 1, Step 2

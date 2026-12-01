@@ -105,7 +105,7 @@ function fileTree(files: readonly ReviewFile[], filter: string, marks: ReadonlyM
   return { nodes: nodes(root, ''), expanded };
 }
 
-/** What each order does, shown under the control and as each choice's tooltip (GB2-173Q1Q). */
+/** Each fixed order keeps its tooltip after removal of the separate description (GB2-D9QA41). */
 const orderDescriptions = {
   path: 'A to Z by path.',
   risk: 'Highest risk first. Runs a risk analysis.',
@@ -257,20 +257,15 @@ export function ReviewNavigator({
             />
           )}
           {ordering === undefined || review.files.length === 0 ? null : (
-            <>
-              <SegmentedControl
-                id={`${id}-order`}
-                label="Order Files"
-                action="review-file-order"
-                choices={orderChoices}
-                value={order}
-                size="compact"
-                layout="equal"
-              />
-              <Text size="compact" tone="quiet" wrap="anywhere">
-                {orderDescriptions[order]}
-              </Text>
-            </>
+            <SegmentedControl
+              id={`${id}-order`}
+              label="Order Files"
+              action="review-file-order"
+              choices={orderChoices}
+              value={order}
+              size="compact"
+              layout="equal"
+            />
           )}
           {ordered === null || ordering === undefined ? null : ordered.status === null ||
             ordered.status.status === 'running' ? (

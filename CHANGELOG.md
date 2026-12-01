@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Remove the separate sort description below the Changed Files order control (`GB2-D9QA41`).
 - Put Previous and Next File Visit before the filename in the comparison toolbar (`GB2-PN1BAW`).
 - Dismiss Symbol Outline with its header Close button or Escape (`GB2-G9DS96`).
 - Copy the analysis provider path from the icon beside it in AI Settings (`GB2-Q4G2JE`).

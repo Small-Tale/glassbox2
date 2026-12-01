@@ -822,7 +822,7 @@ test('GB2-C8Z67N Relocation Offer aligns status text and keeps the action group'
 });
 
 // HS2-5P1B23: the navigator lists files in risk and narrative order and returns to the path tree.
-test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows file metadata', async () => {
+test('GB2-D9QA41 HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows file metadata', async () => {
   await withCatalog(async (page, visit) => {
     await visit('review-navigator');
     const example = page.locator('#demo-review-order');
@@ -835,13 +835,21 @@ test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows fil
       .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
     assert.equal(widths.length, 3);
     assert(widths.every((width) => width > 0) && Math.max(...widths) - Math.min(...widths) <= 1);
-    // GB2-173Q1Q: the selected order says what it does, and each choice carries the same words as its tooltip.
-    await example.getByText('Highest risk first. Runs a risk analysis.', { exact: true }).waitFor();
-    assert.equal(
-      await example.locator('[data-segment-value="risk"]').getAttribute('title'),
-      'Highest risk first. Runs a risk analysis.',
-    );
-    assert.equal(await example.locator('[data-segment-value="path"]').getAttribute('title'), 'A to Z by path.');
+    const choices = [
+      ['path', 'A to Z by path.'],
+      ['risk', 'Highest risk first. Runs a risk analysis.'],
+      ['narrative', 'In reading order. Runs an analysis.'],
+    ];
+    const checkFixedOrder = async (selected) => {
+      for (const [value, description] of choices) {
+        const segment = example.locator(`[data-segment-value="${value}"]`);
+        assert.equal(await segment.getAttribute('title'), description);
+        assert.equal(await segment.getAttribute('aria-pressed'), String(value === selected));
+        assert.equal(await segment.locator('svg').count(), 0);
+        assert.equal(await example.getByText(description, { exact: true }).count(), 0);
+      }
+    };
+    await checkFixedOrder('risk');
     let rows = await names();
     const at = (rows, text) => rows.findIndex((row) => row.includes(text));
     assert(at(rows, 'settings.ts') < at(rows, 'bundle.ts'), 'highest risk first');
@@ -860,12 +868,7 @@ test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows fil
 
     await example.locator('[data-segment-value="narrative"]').click();
     await example.getByRole('treeitem', { name: /Review in This Order/u }).waitFor();
-    await example.getByText('In reading order. Runs an analysis.', { exact: true }).waitFor();
-    assert.equal(
-      await example.getByText('Highest risk first. Runs a risk analysis.').count(),
-      0,
-      'one description at a time',
-    );
+    await checkFixedOrder('narrative');
     rows = await names();
     assert(at(rows, 'bundle.ts') < at(rows, 'settings.ts'), 'narrative order');
     assert(rows.some((row) => row.includes('Step 1')));
@@ -876,7 +879,7 @@ test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows fil
 
     await example.locator('[data-segment-value="path"]').click();
     await example.getByRole('treeitem', { name: /^src$/u }).waitFor();
-    await example.getByText('A to Z by path.', { exact: true }).waitFor();
+    await checkFixedOrder('path');
     rows = await names();
     assert(!rows.some((row) => row.includes('Highest Risk First')), 'the path tree is back');
   });

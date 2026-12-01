@@ -831,8 +831,7 @@ test('GB2-WYTJSX empty states say how to start', { timeout: 60_000 }, async () =
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
     await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
     await page.getByText('Choose a changed file in the list.', { exact: true }).waitFor();
-    // GB2-173Q1Q: the selected file order is described under its control.
-    await page.getByText('A to Z by path.', { exact: true }).waitFor();
+    await page.locator('[data-segment-value="path"][aria-pressed="true"]').waitFor();
     assert.equal(await page.getByText('Open a Git repository or compare two files to start.').count(), 0);
     for (const width of [1440, 940, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -1269,7 +1268,7 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       };
       // GB2-BVA182: measure the actual segment boxes and text at the narrowest rail.
       async function assertOrderSegments(selected) {
-        await segments.filter({ hasText: selected }).waitFor();
+        await segments.and(page.locator('[aria-pressed="true"]')).filter({ hasText: selected }).waitFor();
         const choices = await segments.evaluateAll((buttons) =>
           buttons.map((button) => {
             const box = button.getBoundingClientRect();
@@ -1280,6 +1279,7 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
               name: button.textContent,
               pressed: button.getAttribute('aria-pressed'),
               width: box.width,
+              icons: button.querySelectorAll('svg').length,
               labelFits: label.width > 0 && label.left >= box.left && label.right <= box.right,
             };
           }),
@@ -1294,12 +1294,22 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
         );
         assert(choices.every(({ width, labelFits }) => width > 0 && labelFits));
         assert(Math.max(...choices.map(({ width }) => width)) - Math.min(...choices.map(({ width }) => width)) <= 1);
+        // GB2-D9QA41: fixed orders need neither a direction icon nor a separate description.
+        assert(choices.every(({ icons }) => icons === 0));
+        assert.equal(
+          await page
+            .getByText(
+              /^(A to Z by path\.|Highest risk first\. Runs a risk analysis\.|In reading order\. Runs an analysis\.)$/u,
+            )
+            .count(),
+          0,
+        );
       }
 
       await page.goto(url);
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
-      await page.getByText('A to Z by path.', { exact: true }).waitFor();
+      await page.locator('[data-segment-value="path"][aria-pressed="true"]').waitFor();
       await assertRoster();
       const rail = page.getByRole('separator', { name: /Changed Files/u });
       await assertOrderSegments('Path');
@@ -1327,7 +1337,12 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       await assertOrderSegments('Narrative');
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
-        if (width === 390) await button('Show Files').click();
+        if (width === 390) {
+          await button('Show Files').click();
+          await segments.filter({ hasText: 'Path' }).click();
+          await assertOrderSegments('Path');
+          await segments.filter({ hasText: 'Narrative' }).click();
+        }
         await assertOrderSegments('Narrative');
         await capture(page, `GB2-BVA182-narrative-${index}-${width}`);
       }
@@ -1336,7 +1351,6 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       await assertFileHighlight('bundle.ts');
 
       await page.locator('[data-segment-value="path"]').click();
-      await page.getByText('A to Z by path.', { exact: true }).waitFor();
       await assertOrderSegments('Path');
       await assertRoster();
       const pathLabels = await fileRows.allTextContents();
