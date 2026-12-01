@@ -1113,6 +1113,7 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       const fileTree = page.getByRole('tree', { name: 'Changed Files', exact: true });
       const rows = fileTree.getByRole('treeitem');
       const fileRows = fileTree.locator('[role="treeitem"][data-item-id^="file:"]');
+      const segments = page.getByRole('group', { name: 'Order Files', exact: true }).getByRole('button');
       const labels = () => rows.evaluateAll((items) => items.map((item) => item.textContent?.trim() ?? ''));
       const files = ['bundle.ts', 'flow.dot', 'long.txt', 'mark.svg'];
       const assertRoster = async () => {
@@ -1130,18 +1131,54 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
         const end = names.findIndex((name) => name.startsWith(followingGroup));
         assert(start >= 0 && start < middle && middle < end, JSON.stringify(names));
       };
+      // GB2-BVA182: measure the actual segment boxes and text at the narrowest rail.
+      async function assertOrderSegments(selected) {
+        await segments.filter({ hasText: selected }).waitFor();
+        const choices = await segments.evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const box = button.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            const label = range.getBoundingClientRect();
+            return {
+              name: button.textContent,
+              pressed: button.getAttribute('aria-pressed'),
+              width: box.width,
+              labelFits: label.width > 0 && label.left >= box.left && label.right <= box.right,
+            };
+          }),
+        );
+        assert.deepEqual(
+          choices.map(({ name }) => name),
+          ['Path', 'Risk', 'Narrative'],
+        );
+        assert.deepEqual(
+          choices.filter(({ pressed }) => pressed === 'true').map(({ name }) => name),
+          [selected],
+        );
+        assert(choices.every(({ width, labelFits }) => width > 0 && labelFits));
+        assert(Math.max(...choices.map(({ width }) => width)) - Math.min(...choices.map(({ width }) => width)) <= 1);
+      }
 
       await page.goto(url);
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByText('A to Z by path.', { exact: true }).waitFor();
       await assertRoster();
+      const rail = page.getByRole('separator', { name: /Changed Files/u });
+      await assertOrderSegments('Path');
+      await rail.press('Home');
+      assert.equal(await rail.getAttribute('aria-valuenow'), '180');
+      await assertOrderSegments('Path');
+      await capture(page, 'GB2-BVA182-path-1440');
 
       await page.locator('[data-segment-value="risk"]').click();
       await fileTree.getByText('Highest Risk First', { exact: true }).waitFor();
       await fileTree.getByText('Not Analyzed', { exact: true }).waitFor();
       await assertRoster();
       await assertBefore('Highest Risk First', 'long.txt', 'Not Analyzed');
+      await assertOrderSegments('Risk');
+      await capture(page, 'GB2-BVA182-risk-1440');
       await select('long.txt');
       await page.locator('.text-diff').getByText('new 0', { exact: true }).waitFor();
 
@@ -1150,11 +1187,19 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       await fileTree.getByText('Not in the Narrative', { exact: true }).waitFor();
       await assertRoster();
       await assertBefore('Review in This Order', 'bundle.ts', 'Not in the Narrative');
+      await assertOrderSegments('Narrative');
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width === 390) await button('Show Files').click();
+        await assertOrderSegments('Narrative');
+        await capture(page, `GB2-BVA182-narrative-${index}-${width}`);
+      }
       await select('bundle.ts');
       await page.locator('.text-diff').getByText('export const revision = 2;', { exact: true }).waitFor();
 
       await page.locator('[data-segment-value="path"]').click();
       await page.getByText('A to Z by path.', { exact: true }).waitFor();
+      await assertOrderSegments('Path');
       await assertRoster();
       const pathLabels = await fileRows.allTextContents();
       assert.deepEqual(

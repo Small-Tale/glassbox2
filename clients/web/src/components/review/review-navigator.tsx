@@ -265,6 +265,7 @@ export function ReviewNavigator({
                 choices={orderChoices}
                 value={order}
                 size="compact"
+                layout="equal"
               />
               <Text size="compact" tone="quiet" wrap="anywhere">
                 {orderDescriptions[order]}

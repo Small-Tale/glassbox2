@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Copy the analysis provider path from the icon beside it in AI Settings (`GB2-Q4G2JE`).
+- Give Path, Risk and Narrative equal space in the file-order control (`GB2-BVA182`).
 - Find an existing Hot Sheet ticket from Recent, by ID, or by text when exporting review feedback (`GB2-EZ11TB`).
 - Dismiss Saved Reviews with its header Close button or Escape (`GB2-JBF9HY`).
 - Keep every selected-file action reachable at the minimum Changed Files rail width (`GB2-C36Q8A`).

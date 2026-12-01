@@ -715,6 +715,12 @@ test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows fil
     const names = () =>
       example.locator('[role="treeitem"]').evaluateAll((items) => items.map((item) => item.textContent?.trim() ?? ''));
     await example.getByRole('treeitem', { name: /Highest Risk First/u }).waitFor();
+    // GB2-BVA182: the composed navigator divides the order bar into three equal segments.
+    const widths = await example
+      .locator('button[data-segment-value]')
+      .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
+    assert.equal(widths.length, 3);
+    assert(widths.every((width) => width > 0) && Math.max(...widths) - Math.min(...widths) <= 1);
     // GB2-173Q1Q: the selected order says what it does, and each choice carries the same words as its tooltip.
     await example.getByText('Highest risk first. Runs a risk analysis.', { exact: true }).waitFor();
     assert.equal(
