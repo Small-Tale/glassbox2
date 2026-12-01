@@ -157,23 +157,62 @@ async function openComparison(page, repository) {
   // Once a review is open the source form is collapsed behind Change Source.
   if (!(await path.isVisible())) await page.getByRole('button', { name: 'Change Source', exact: true }).click();
   await path.fill(repository);
-  await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+  await submitComparison(page);
 }
 
-// GB2-FREP7J: keep the active file and toolbar from the actual failed action for the next diagnosis.
-async function retainOutlineTimeout(page) {
+async function submitComparison(page) {
+  const submit = page.getByRole('button', { name: 'Open Comparison', exact: true });
+  try {
+    await submit.click();
+  } catch (error) {
+    if (error instanceof errors.TimeoutError)
+      await retainReadinessTimeout(page, 'source-submit', submit).catch(() => {});
+    throw error;
+  }
+}
+
+// GB2-FREP7J and GB2-WN06DB: retain the rendered workbench when a capture action times out.
+async function retainReadinessTimeout(page, stage, submit) {
   const output = process.env.GLASSBOX_BROWSER_CAPTURES;
   if (output === undefined) return;
   const root = join(output, 'demo-readiness-failures');
   await mkdir(root, { recursive: true });
-  const directory = await mkdtemp(join(root, 'outline-toolbar-'));
-  await Promise.allSettled([
+  const directory = await mkdtemp(join(root, `${stage}-`));
+  const evidence = [
     page.screenshot({ path: join(directory, 'workbench.png'), timeout: 3000, animations: 'disabled', caret: 'hide' }),
     page
       .locator('body')
       .ariaSnapshot({ timeout: 3000 })
       .then((snapshot) => writeFile(join(directory, 'workbench.txt'), snapshot)),
-  ]);
+  ];
+  if (submit !== undefined) {
+    evidence.push(
+      submit
+        .evaluate(
+          (button) => {
+            const rect = button.getBoundingClientRect();
+            const { visibility, display, pointerEvents } = getComputedStyle(button);
+            const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            return {
+              bounds: rect.toJSON(),
+              visibility,
+              display,
+              pointerEvents,
+              disabled: button.matches(':disabled'),
+              ariaDisabled: button.getAttribute('aria-disabled'),
+              centerHitsSubmit: hit?.closest('button') === button,
+              centerHitTag: hit?.tagName ?? null,
+              focusedField: document.activeElement?.getAttribute('name') ?? null,
+              viewport: [innerWidth, innerHeight],
+            };
+          },
+          undefined,
+          { timeout: 3000 },
+        )
+        .then((state) => writeFile(join(directory, 'submit-state.json'), JSON.stringify(state, null, 2))),
+    );
+  }
+  await Promise.allSettled(evidence);
 }
 
 async function selectAnalysisOrder(page, order) {
@@ -228,7 +267,7 @@ const stepRunners = {
     const { before, after, beforeFolder, afterFolder } = context.paths;
     await page.getByRole('textbox', { name: 'Before Path', exact: true }).fill(step.folders ? beforeFolder : before);
     await page.getByRole('textbox', { name: 'After Path', exact: true }).fill(step.folders ? afterFolder : after);
-    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await submitComparison(page);
     await readyStates.review(page);
   },
   async 'open-git-mode'(page, step, context) {
@@ -243,7 +282,7 @@ const stepRunners = {
     } else if (step.mode === 'Commit' || step.mode === 'Branch Comparison') {
       await page.getByRole('textbox', { name: 'Revision', exact: true }).fill('HEAD');
     }
-    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await submitComparison(page);
   },
   async 'use-control'(page, step) {
     const control = flowControl(page, step);
@@ -346,7 +385,7 @@ const stepRunners = {
     try {
       await page.getByRole('button', { name: 'Symbol Outline', exact: true }).click();
     } catch (error) {
-      if (error instanceof errors.TimeoutError) await retainOutlineTimeout(page).catch(() => {});
+      if (error instanceof errors.TimeoutError) await retainReadinessTimeout(page, 'outline-toolbar').catch(() => {});
       throw error;
     }
   },

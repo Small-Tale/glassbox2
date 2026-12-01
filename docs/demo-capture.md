@@ -29,6 +29,12 @@ Each run starts its own host and uses Playwright's pinned Chromium with ANGLE's 
 (`GB2-Q71QW4`). The command exits non-zero and names the differing artifacts when runs disagree, and otherwise
 writes the artifacts of the last run.
 
+Set `GLASSBOX_BROWSER_CAPTURES` to retain failure evidence from the synthetic
+Workbench. Source submit and Symbol Outline toolbar timeouts keep a screenshot
+and accessibility snapshot in `demo-readiness-failures`. A source submit
+timeout also records the button bounds, enabled state, and center hit target
+when the button can still be located (`GB2-WN06DB`).
+
 ## Regenerate the README showcase
 
 Run the following commands from the repository root. The showcase images in
