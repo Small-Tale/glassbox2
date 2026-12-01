@@ -829,7 +829,7 @@ test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows fil
   });
 });
 
-test('GB2-QXWCK5 GB2-S112TA the discussion inspector aligns the anchor and Move Comment', async () => {
+test('GB2-CQHHTY GB2-QXWCK5 GB2-S112TA the discussion inspector aligns the anchor and Move Comment', async () => {
   await withCatalog(async (page, visit) => {
     await visit('discussion-inspector');
     const example = page.locator('[data-demo="discussion-inspector"]').getByRole('region', {
@@ -842,17 +842,37 @@ test('GB2-QXWCK5 GB2-S112TA the discussion inspector aligns the anchor and Move 
     const replyAuthor = example.getByRole('textbox', { name: 'Reply Author', exact: true });
     const output = process.env.GLASSBOX_BROWSER_CAPTURES;
     if (output !== undefined) await mkdir(output, { recursive: true });
-    for (const width of [1440, 940, 390, 1440]) {
+    await anchor.waitFor();
+    await comment.waitFor();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
       await page.setViewportSize({ width, height: 900 });
-      await anchor.waitFor();
-      const textLeft = (locator) =>
-        locator.evaluate((element) => {
+      // The catalog can report the new viewport width while its work area still has the old rail layout.
+      await page.waitForFunction(
+        ({ width, compact }) => {
+          const rail = document.querySelector('[data-workbench-rail="left"]');
+          const stage = document.querySelector('[data-catalog-stage]');
+          if (!rail || !stage || window.innerWidth !== width) return false;
+          const inline = stage.getBoundingClientRect().left >= rail.getBoundingClientRect().width;
+          return inline === !compact;
+        },
+        { width, compact: width === 390 },
+      );
+      const text = await anchor.or(comment).evaluateAll((elements) => ({
+        viewport: window.innerWidth,
+        stageLeft: document.querySelector('[data-catalog-stage]').getBoundingClientRect().left,
+        ranges: elements.map((element) => {
           const range = document.createRange();
           range.selectNodeContents(element);
-          return range.getBoundingClientRect().left;
-        });
-      const [anchorLeft, commentLeft] = await Promise.all([textLeft(anchor), textLeft(comment)]);
-      assert(Math.abs(anchorLeft - commentLeft) <= 1);
+          return range.getBoundingClientRect().toJSON();
+        }),
+      }));
+      const context = JSON.stringify({ index, width, ...text });
+      assert.equal(text.viewport, width, context);
+      assert.equal(text.ranges.length, 2, context);
+      const [anchorRange, commentRange] = text.ranges;
+      assert(anchorRange.width > 0 && commentRange.width > 0, context);
+      assert(Math.abs(anchorRange.left - commentRange.left) <= 1, context);
       if (output !== undefined) {
         await example.screenshot({
           path: join(output, `GB2-QXWCK5-discussion-anchor-catalog-${width}.png`),
@@ -860,13 +880,18 @@ test('GB2-QXWCK5 GB2-S112TA the discussion inspector aligns the anchor and Move 
         });
       }
       await moveComment.hover();
-      assert(await moveComment.evaluate((element) => element.matches(':hover')));
-      const [moveBox, fieldBox] = await Promise.all([
-        moveComment.boundingBox(),
-        replyAuthor.locator('..').boundingBox(),
-      ]);
-      assert(moveBox && fieldBox);
-      assert(Math.abs(moveBox.x - fieldBox.x) <= 1);
+      const controls = await moveComment.or(replyAuthor.locator('..')).evaluateAll((elements) => ({
+        hovered: elements[0]?.matches(':hover'),
+        viewport: window.innerWidth,
+        boxes: elements.map((element) => element.getBoundingClientRect().toJSON()),
+      }));
+      const actionContext = JSON.stringify({ index, width, ...controls });
+      assert.equal(controls.viewport, width, actionContext);
+      assert.equal(controls.boxes.length, 2, actionContext);
+      assert(controls.hovered, actionContext);
+      const [moveBox, fieldBox] = controls.boxes;
+      assert(moveBox.width > 0 && fieldBox.width > 0, actionContext);
+      assert(Math.abs(moveBox.left - fieldBox.left) <= 1, actionContext);
       if (output !== undefined) {
         await example.screenshot({
           path: join(output, `GB2-S112TA-move-comment-hover-catalog-${width}.png`),
