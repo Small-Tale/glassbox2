@@ -9,7 +9,7 @@ import { ListInsetText } from '@kerfjs/ui/list-inset-text';
 import { ListItem } from '@kerfjs/ui/list-item';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { StateBanner } from '@kerfjs/ui/state-banner';
-import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
+import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
 import { Trash2 } from 'lucide';
 
@@ -73,9 +73,6 @@ export function StorageDialog({
               disabled={loading || usage === null || usage.bundles === 0}
             >
               Clear All
-            </Button>
-            <Button action={`${id}:close`} emphasis="secondary" disabled={deleting}>
-              Close
             </Button>
           </>
         )
@@ -232,10 +229,6 @@ export function wireStorageDialog(root: HTMLElement, id: string, state: StorageS
         state.confirm(null);
         void state.refresh();
         openDialog(modal);
-      }
-      if (action === `${id}:close`) {
-        const modal = dialog();
-        if (modal !== null && !state.deleting.value) closeDialog(modal);
       }
       if (action === `${id}:refresh`) void state.refresh();
       if (action === `${id}:all`) state.confirm({ kind: 'all' });

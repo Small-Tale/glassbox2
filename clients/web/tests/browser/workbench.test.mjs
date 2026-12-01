@@ -1877,7 +1877,13 @@ test(
       await capture(page, 'storage-confirm');
       await dialog.getByRole('button', { name: 'Clear Saved Feedback', exact: true }).click();
       await dialog.getByText('Open Bundles Kept', { exact: true }).waitFor();
-      await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+      const close = dialog.getByRole('button', { name: 'Close', exact: true });
+      assert.equal(await close.count(), 1); // GB2-6J04FY
+      await close.click();
+      await dialog.waitFor({ state: 'hidden' });
+      await button('Feedback Storage').click();
+      await dialog.waitFor();
+      await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
     });
   },
