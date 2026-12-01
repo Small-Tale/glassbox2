@@ -1,5 +1,4 @@
 import '@kerfjs/ui/list-item.css';
-import '@kerfjs/ui/select/register';
 import './review-navigator.css';
 
 import { Badge } from '@kerfjs/ui/badge';
@@ -22,7 +21,6 @@ import { type FileOrder, orderFiles } from './file-order.js';
 import { type FileProgress, type ReviewProgress } from './review-progress.js';
 import { type FileAction, type ReviewFile, type ReviewSourceState } from './review-source.js';
 import { SourceContext } from './source-context.js';
-import { SourceForm, wireSourceForm } from './source-form.js';
 
 const statuses = {
   added: { letter: 'A', label: 'Added', tone: 'success' },
@@ -204,11 +202,13 @@ export function renderReviewProgressFooter(progress: ReviewProgress, total: numb
 
 export function ReviewNavigator({
   id,
+  sourceDialogId,
   state,
   progress,
   ordering,
 }: {
   id: string;
+  sourceDialogId: string;
   state: ReviewSourceState;
   /** Per-file review marks and the control that sets them; absent where marking is not offered (HS2-FTEQVQ). */
   progress?: ReviewProgress;
@@ -248,8 +248,8 @@ export function ReviewNavigator({
             <Button
               size="compact"
               emphasis="plain"
-              action="review-source-toggle"
-              pressed={state.formOpen.value}
+              action={`${sourceDialogId}:open`}
+              ariaHasPopup="dialog"
               icon={<LucideIcon icon={ArrowLeftRight} name="arrow-left-right" />}
             >
               Change
@@ -257,7 +257,6 @@ export function ReviewNavigator({
           }
         />
       )}
-      {state.formOpen.value ? <SourceForm id={`${id}-source`} state={state} /> : null}
       {review === null ? null : (
         <div class="review-navigator__files">
           {review.files.length > 0 ? (
@@ -365,7 +364,6 @@ export function wireReviewNavigator(
   } = {},
 ) {
   const stopTree = wireKeyboard ? wireTreeList(root) : undefined;
-  const stopForm = wireSourceForm(root, `${id}-source`, state);
   const controller = new AbortController();
   const { signal } = controller;
   const scope = (target: EventTarget | null): target is HTMLElement =>
@@ -388,7 +386,6 @@ export function wireReviewNavigator(
       const control = event.target.closest<HTMLElement>('[data-action]');
       if (!scope(control)) return;
       const action = control.dataset.action;
-      if (action === 'review-source-toggle') state.formOpen.value = !state.formOpen.value;
       if (action === 'review-progress-toggle') onToggleReviewed?.();
       if (action === 'review-file-order') {
         const value = control.dataset.segmentValue;
@@ -419,6 +416,5 @@ export function wireReviewNavigator(
   return () => {
     controller.abort();
     stopTree?.();
-    stopForm();
   };
 }

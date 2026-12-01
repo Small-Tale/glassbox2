@@ -43,6 +43,7 @@ import { wireShareFeedbackMenuDemo } from './demos/handoff/share-feedback-menu.j
 import { wireShareMenuDemo } from './demos/handoff/share-menu.js';
 import { wireReviewNavigatorDemo } from './demos/review/review-navigator.js';
 import { wireReviewWorkbenchDemo } from './demos/review/review-workbench.js';
+import { wireSourceDialogDemo } from './demos/review/source-dialog.js';
 import { wireSourceFormDemo } from './demos/review/source-form.js';
 import { wireSymbolOutlineActionDemo } from './demos/review/symbol-outline-action.js';
 import { wireSymbolOutlineBodyDemo } from './demos/review/symbol-outline-body.js';
@@ -200,6 +201,7 @@ const demoWiring: Partial<Record<DemoId, (element: HTMLElement) => () => void>> 
   'text-diff-view': wireTextDiffViewDemo,
   'media-diff-toolbar': wireMediaDiffToolbarDemo,
   'source-form': wireSourceFormDemo,
+  'source-dialog': wireSourceDialogDemo,
   'renderer-status': wireRendererStatusDemo,
   'symbol-outline-body': wireSymbolOutlineBodyDemo,
   'analysis-context': wireAnalysisContextDemo,

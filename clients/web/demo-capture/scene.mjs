@@ -153,6 +153,18 @@ function validateCatalogFrame(path, frame) {
   if (frame.menu !== undefined && (typeof frame.menu !== 'string' || frame.menu.trim() === '')) {
     fail(path, 'catalog frame menu needs a trigger label');
   }
+  if (frame.dialog !== undefined) {
+    const { dialog } = frame;
+    if (
+      frame.menu !== undefined ||
+      ![dialog?.name, dialog?.trigger].every((label) => typeof label === 'string' && label.trim() !== '')
+    ) {
+      fail(path, 'catalog frame dialog needs its name and trigger label and cannot share a frame with a menu');
+    }
+    if (dialog.submit !== undefined && (typeof dialog.submit !== 'string' || dialog.submit.trim() === '')) {
+      fail(path, 'catalog frame dialog submit needs a button label');
+    }
+  }
   if (frame.search !== undefined && (typeof frame.search !== 'string' || frame.search.trim() === '')) {
     fail(path, 'catalog frame search needs a query');
   }

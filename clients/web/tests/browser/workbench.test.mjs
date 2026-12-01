@@ -59,6 +59,12 @@ async function capture(page, name) {
   await page.screenshot({ path: join(captures, `${name}.png`), animations: 'disabled' });
 }
 
+async function cancelInitialSource(page) {
+  const dialog = page.getByRole('dialog', { name: 'Comparison Source', exact: true });
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+}
+
 async function openSetting(page, category) {
   const view = page.locator('.settings-view');
   if (!(await view.isVisible())) {
@@ -348,12 +354,13 @@ test('built workbench reviews Git and direct files with persistent preferences',
   await withWorkbench(exerciseWorkbench);
 });
 
-test('GB2-KE7PAG GB2-3RFH8Q a rejected comparison survives Files dismissal and accepts a corrected path', async () => {
+test('GB2-KE7PAG GB2-3RFH8Q a rejected comparison survives dismissal and accepts a corrected path', async () => {
   await withWorkbench(async (page, url, { repo }) => {
     await page.goto(url);
-    const form = page.locator('form[data-review-source-form]');
+    const dialog = page.getByRole('dialog', { name: 'Comparison Source' });
+    const form = dialog.locator('form[data-review-source-form]');
     const repository = form.getByRole('textbox', { name: 'Repository Path', exact: true });
-    const submit = form.getByRole('button', { name: 'Open Comparison', exact: true });
+    const submit = dialog.getByRole('button', { name: 'Open Comparison', exact: true });
     const response = () => page.waitForResponse((result) => result.url().endsWith('/api/v1/review/files'));
     const rejected = response();
     await repository.fill(join(dirname(repo), 'missing-repository'));
@@ -363,26 +370,36 @@ test('GB2-KE7PAG GB2-3RFH8Q a rejected comparison survives Files dismissal and a
 
     for (const width of [1440, 940, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      if (width === 390) {
-        await repository.waitFor({ state: 'hidden' });
-        await page.getByRole('button', { name: 'Show Files', exact: true }).first().click();
-      }
       await submit.click({ trial: true });
-      await assertSourceFormAlignment(form);
+      await assertSourceFormAlignment(form, { includesSubmit: false });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       await capture(page, `GB2-KE7PAG-source-form-workbench-${width}`);
-      if (width === 390) {
-        await page.keyboard.press('Escape');
-        await repository.waitFor({ state: 'hidden' });
-      }
     }
 
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Choose Comparison', exact: true }).click();
+    await dialog.waitFor();
+    assert.equal(await repository.inputValue(), join(dirname(repo), 'missing-repository'));
+    await form.getByRole('alert').waitFor();
     const corrected = response();
     await repository.fill(repo);
     await repository.press('Enter');
     assert((await corrected).ok());
     await page.getByRole('treeitem', { name: /bundle\.ts/u }).waitFor();
-    await form.waitFor({ state: 'hidden' });
+    await dialog.waitFor({ state: 'hidden' });
+
+    const rail = page.locator('[data-workbench-rail="left"]');
+    const dismissed = rail.and(page.locator('[aria-hidden="true"]'));
+    const file = rail.getByRole('treeitem', { name: /bundle\.ts/u });
+    await page.setViewportSize({ width: 390, height: 900 });
+    await dismissed.waitFor({ state: 'attached' });
+    await page.getByRole('button', { name: 'Show Files', exact: true }).first().click();
+    await file.waitFor();
+    await page.keyboard.press('Escape');
+    await dismissed.waitFor({ state: 'attached' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await file.waitFor();
   });
 });
 
@@ -878,13 +895,14 @@ test('GB2-WYTJSX empty states say how to start', { timeout: 60_000 }, async () =
   });
 });
 
-test('GB2-Z07HBE Change sits beside the branch and toggles source options', { timeout: 60_000 }, async () => {
+test('GB2-Z07HBE Change sits beside the branch and opens source options', { timeout: 60_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
     const button = (name) => page.getByRole('button', { name, exact: true });
     const rail = page.locator('[data-workbench-rail="left"]');
     const context = rail.locator('.source-context');
     const change = context.getByRole('button', { name: 'Change', exact: true });
-    const path = rail.getByRole('textbox', { name: 'Repository Path', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Comparison Source' });
+    const path = dialog.getByRole('textbox', { name: 'Repository Path', exact: true });
     const title = page.getByRole('heading', { name: 'bundle.ts', exact: true });
     await page.goto(url);
     await path.fill(repo);
@@ -923,12 +941,11 @@ test('GB2-Z07HBE Change sits beside the branch and toggles source options', { ti
         await button('Show Files').first().click();
       }
       await assertBranchRow('review');
-      assert.equal(await change.getAttribute('aria-pressed'), 'false');
+      assert.equal(await change.getAttribute('aria-haspopup'), 'dialog');
       await change.click();
       await path.waitFor();
       assert.equal(await path.inputValue(), repo);
-      assert.equal(await change.getAttribute('aria-pressed'), 'true');
-      await change.click();
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await path.waitFor({ state: 'hidden' });
       await title.waitFor();
       await page.mouse.move(width - 2, 10);
@@ -939,13 +956,133 @@ test('GB2-Z07HBE Change sits beside the branch and toggles source options', { ti
     execFileSync('git', ['branch', '-m', longBranch], { cwd: repo, windowsHide: true });
     await change.click();
     await button('Open Comparison').click();
+    await page.locator('.source-dialog:modal').waitFor({ state: 'detached' });
     await page.getByRole('separator', { name: /Changed Files/u }).press('Home');
+    assert.equal(await page.getByRole('separator', { name: /Changed Files/u }).getAttribute('aria-valuenow'), '180');
     await assertBranchRow(longBranch);
     assert.equal(await context.locator('p').filter({ hasText: longBranch }).getAttribute('title'), longBranch);
     await page.mouse.move(1438, 10);
     await capture(page, 'GB2-Z07HBE-change-long-1440');
   });
 });
+
+test(
+  'GB2-J2XKG7 Change opens a modal over the selected diff and supports both source kinds',
+  {
+    timeout: 60_000,
+  },
+  async () => {
+    await withWorkbench(async (page, url, paths) => {
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const rail = page.locator('[data-workbench-rail="left"]');
+      const dialog = page.getByRole('dialog', { name: 'Comparison Source' });
+      const choose = button('Choose Comparison');
+      const change = rail.getByRole('button', { name: 'Change', exact: true });
+      const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+      const submit = dialog.getByRole('button', { name: 'Open Comparison', exact: true });
+      const repository = dialog.getByRole('textbox', { name: 'Repository Path', exact: true });
+      const beforePath = dialog.getByRole('textbox', { name: 'Before Path', exact: true });
+      const afterPath = dialog.getByRole('textbox', { name: 'After Path', exact: true });
+      const comparison = page.locator('.text-diff');
+      const comparedLines = () => comparison.locator('.diff-cell code').allTextContents();
+      const selectKind = async (name) => {
+        await dialog.getByRole('combobox', { name: 'Compare', exact: true }).click();
+        await page.getByRole('option', { name, exact: true }).click();
+      };
+      const settingsLocation = new URL(url);
+      settingsLocation.searchParams.set('settings', '');
+      const startup = page.waitForResponse((response) => response.url().endsWith('/api/v1/difftool'));
+      await page.goto(settingsLocation.href);
+      await (await startup).finished();
+      const settings = page.locator('.settings-view');
+      await settings.getByRole('heading', { name: 'Appearance', exact: true }).waitFor();
+      assert.equal(await page.locator('.source-dialog:modal').count(), 0);
+      await closeSettings(settings);
+      await choose.waitFor();
+
+      await page.goto(url);
+      await dialog.waitFor();
+      await cancel.click();
+      await dialog.waitFor({ state: 'hidden' });
+      await choose.click();
+      await repository.fill(paths.repo);
+      await repository.press('Enter');
+      await dialog.waitFor({ state: 'hidden' });
+      await rail.getByRole('treeitem', { name: /bundle\.ts/u }).click();
+      await comparison.waitFor();
+      const initial = await comparedLines();
+      assert.deepEqual(initial, ['export const revision = 1;', 'export const revision = 2;']);
+
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width === 390) {
+          await rail.and(page.locator('[aria-hidden="true"]')).waitFor({ state: 'attached' });
+          await button('Show Files').first().click();
+        }
+        await change.click();
+        await dialog.waitFor();
+        assert.equal(await rail.locator('form[data-review-source-form]').count(), 0);
+        assert(
+          await dialog.evaluate((element) => element.matches(':modal') && element.contains(document.activeElement)),
+        );
+        await page.keyboard.press('Control+f');
+        assert.equal(await page.locator('[data-action="glassbox-diff-find:next"]').count(), 0);
+        assert.equal(await repository.inputValue(), paths.repo);
+        assert.deepEqual(await comparedLines(), initial);
+        assert.equal(await comparison.isVisible(), true);
+        const bounds = await dialog.boundingBox();
+        assert(bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.y >= 0 && bounds.y + bounds.height <= 900);
+        await submit.click({ trial: true });
+        await page.mouse.move(width - 2, 10);
+        await capture(page, `GB2-J2XKG7-source-git-${index}-${width}`);
+        if (width === 390) {
+          await selectKind('Files or Folders');
+          await beforePath.fill(paths.before);
+          await afterPath.fill(paths.after);
+          await page.mouse.move(width - 2, 10);
+          await capture(page, 'GB2-J2XKG7-source-files-390');
+          await page.emulateMedia({ colorScheme: 'dark' });
+          await capture(page, 'GB2-J2XKG7-source-files-dark-390');
+          await page.emulateMedia({ colorScheme: 'light' });
+          await selectKind('Git Repository');
+          assert.equal(await repository.inputValue(), paths.repo);
+          await page.keyboard.press('Escape');
+        } else {
+          await cancel.click();
+        }
+        await dialog.waitFor({ state: 'hidden' });
+        assert.deepEqual(await comparedLines(), initial);
+        await change.evaluate((element) => {
+          if (element !== document.activeElement) throw new Error('The comparison source opener lost focus');
+        });
+      }
+
+      await change.click();
+      await selectKind('Files or Folders');
+      assert.equal(await beforePath.inputValue(), paths.before);
+      assert.equal(await afterPath.inputValue(), paths.after);
+      const arrived = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      await page.route('**/api/v1/review/files', async (route) => {
+        arrived.resolve();
+        await release.promise;
+        await route.continue();
+      });
+      try {
+        await submit.click();
+        await arrived.promise;
+        assert(await submit.isDisabled());
+        await page.keyboard.press('Escape');
+        assert(await dialog.evaluate((element) => element.matches(':modal')));
+        assert(await cancel.isDisabled());
+      } finally {
+        release.resolve();
+      }
+      await dialog.waitFor({ state: 'hidden' });
+      await page.getByText('Direct comparison', { exact: true }).waitFor();
+    });
+  },
+);
 
 test(
   'GB2-Y0TYF5 GB2-1ARCKX the branch and description sit close together on the sidebar text guide',
@@ -1486,6 +1623,7 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
       await page.goto(url);
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
+      await page.locator('.source-dialog:modal').waitFor({ state: 'detached' });
       await page.locator('[data-segment-value="path"][aria-pressed="true"]').waitFor();
       await assertRoster();
       const rail = page.getByRole('separator', { name: /Changed Files/u });
@@ -1692,6 +1830,7 @@ test(
 test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settings view', async () => {
   await withWorkbench(async (page, url, { repo }) => {
     await page.goto(url);
+    await cancelInitialSource(page);
     const review = page.locator('.review-workbench');
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
     await settings.waitFor();
@@ -1699,6 +1838,7 @@ test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settin
     for (const name of ['Appearance', 'AI Settings', 'Diagram Renderers', 'Feedback Storage']) {
       assert.equal(await review.getByRole('button', { name, exact: true }).count(), 0, name);
     }
+    await page.getByRole('button', { name: 'Choose Comparison', exact: true }).click();
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
     await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
     await page.getByRole('treeitem', { name: /long\.txt/u }).click();
@@ -1775,6 +1915,7 @@ test('GB2-JKAS6E an earlier AI save cannot close a new Settings visit', async ()
     });
     try {
       await page.goto(url);
+      await cancelInitialSource(page);
       const view = await openSetting(page, 'AI Settings');
       const save = view.getByRole('button', { name: 'Save', exact: true });
       const done = page.waitForResponse(
@@ -1809,6 +1950,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       const requests = [];
       page.on('request', (request) => requests.push(new URL(request.url()).pathname));
       await page.goto(url);
+      await cancelInitialSource(page);
       await openSetting(page, 'AI Settings');
       await combo('Provider').click();
       assert.equal(await option('Unapproved Fixture').count(), 0);
@@ -1929,6 +2071,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       assert(!requests.includes('/api/v1/review/analysis'));
 
       await page.reload();
+      await cancelInitialSource(page);
       await openSetting(page, 'AI Settings');
       await combo('Model').waitFor();
       assert(await testing.isChecked());
@@ -1941,6 +2084,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       assert(await testing.isChecked());
       await button('Cancel').click();
       await settingsDialog.waitFor({ state: 'hidden' });
+      await button('Choose Comparison').click();
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
@@ -2168,17 +2312,34 @@ test(
 test('built workbench opens a Git difftool snapshot with relative clipboard only', { timeout: 60_000 }, async () => {
   await withWorkbench(
     async (page, url) => {
-      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+      if (browserType === webkit) {
+        // WebKit does not grant clipboard permissions through Playwright. Keep its writes inside this page.
+        await page.addInitScript(() => {
+          Object.defineProperty(navigator.clipboard, 'writeText', {
+            value: (text) => {
+              sessionStorage.setItem('difftool-relative-path', text);
+              return Promise.resolve();
+            },
+          });
+        });
+      } else {
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+      }
       await page.goto(url);
       await page.getByRole('heading', { name: 'after.txt', exact: true }).waitFor();
       await page.locator('.text-diff').getByText('after', { exact: true }).waitFor();
+      assert.equal(await page.locator('.source-dialog:modal').count(), 0);
       const button = (name) => page.getByRole('button', { name, exact: true });
       for (const action of ['Copy Absolute Path', 'Reveal in File Manager', 'Open in Default Editor']) {
         assert(await button(action).isDisabled(), action);
       }
       await button('Copy Relative Path').click();
       await page.getByRole('status').filter({ hasText: 'Relative path copied.' }).waitFor();
-      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'after.txt');
+      const copied =
+        browserType === webkit
+          ? await page.evaluate(() => sessionStorage.getItem('difftool-relative-path'))
+          : await page.evaluate(() => navigator.clipboard.readText());
+      assert.equal(copied, 'after.txt');
       await capture(page, 'workbench-difftool');
     },
     { launchArgs: ({ before, after }) => ['--difftool', before, after] },
@@ -2453,11 +2614,13 @@ test(
       const dialog = page.locator('.settings-view');
       const confirmation = page.getByRole('alertdialog', { name: /^Clear (All Saved|Saved Project) Feedback\?$/u });
       await page.goto(url);
+      await cancelInitialSource(page);
       const clearAll = dialog.getByRole('button', { name: 'Clear All', exact: true });
       await openSetting(page, 'Feedback Storage');
       await dialog.getByText('0 B · 0 bundles', { exact: true }).waitFor();
       assert(await clearAll.isDisabled());
       await closeSettings(dialog);
+      await button('Choose Comparison').click();
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
@@ -3838,6 +4001,7 @@ test(
   async () => {
     const open = async (page, url) => {
       await page.goto(url);
+      await cancelInitialSource(page);
       return openSetting(page, 'Diagram Renderers');
     };
     const format = (dialog, id) => dialog.locator(`[data-renderer-format="${id}"]`);

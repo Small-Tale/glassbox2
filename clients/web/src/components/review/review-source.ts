@@ -67,7 +67,7 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
   const review = signal<ReviewFiles | null>(initial ?? null);
   const sourceKind = signal<SourceKind>('git');
   const gitMode = signal<GitMode>('working_tree');
-  const formOpen = signal(initial === undefined);
+  const formOpen = signal(false);
   const activeSource = signal<ReviewSource | null>(null);
   const pending = signal(false);
   const error = signal('');

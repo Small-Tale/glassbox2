@@ -1471,7 +1471,7 @@
           }
         ],
         "obligations": [
-          "Wire source entry, filtering, file selection, and keyboard navigation."
+          "Wire filtering, file selection, and keyboard navigation."
         ]
       },
       "responsive": {
@@ -1982,6 +1982,89 @@
       }
     },
     {
+      "key": "glassbox2:source-dialog",
+      "package": "glassbox2",
+      "id": "source-dialog",
+      "name": "Comparison Source",
+      "kind": "component",
+      "purpose": "Open comparison source settings in a modal over the current review.",
+      "publicExports": [
+        {
+          "name": "SourceDialog"
+        },
+        {
+          "name": "wireSourceDialog"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/review/source-dialog.tsx"
+      ],
+      "source": "src/components/review/source-dialog.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wireSourceDialog"
+        ],
+        "sources": [
+          {
+            "export": "wireSourceDialog",
+            "source": "src/components/review/source-dialog.tsx",
+            "returnsDisposer": true
+          }
+        ],
+        "obligations": [
+          "Wire the Change or Choose Comparison trigger, submission, and native dismissal."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "fit-compact-viewport"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Name the modal and return focus to its trigger on dismissal."
+        ]
+      },
+      "boundaries": {
+        "rootClass": "source-dialog",
+        "publicClasses": [
+          "source-dialog"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/review/source-dialog.tsx",
+        "composition": "src/components/review/source-dialog.tsx"
+      }
+    },
+    {
       "key": "glassbox2:source-form",
       "package": "glassbox2",
       "id": "source-form",
@@ -1991,6 +2074,9 @@
       "publicExports": [
         {
           "name": "SourceForm"
+        },
+        {
+          "name": "renderOpenComparison"
         },
         {
           "name": "wireSourceForm"

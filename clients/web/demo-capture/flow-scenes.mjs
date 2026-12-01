@@ -106,6 +106,7 @@ export const flowScenes = [
     'Choose an analysis model and read guidance',
     [
       evidence('model', matchText('fixture'), [
+        key('Escape'),
         button('Settings'),
         button('AI Settings'),
         control('combobox', 'Provider'),
@@ -135,6 +136,7 @@ export const flowScenes = [
   ]),
   flow('workbench-renderer-settings', 'Check diagram renderer setup', [
     evidence('status', matchText('No Renderer Configured'), [
+      key('Escape'),
       button('Settings'),
       button('Diagram Renderers'),
       button('Check Again'),

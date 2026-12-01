@@ -115,11 +115,16 @@ export function ReviewWorkbench({
   );
 }
 
-export function wireReviewWorkbench(root: HTMLElement, id: string, state: ReviewWorkbenchState) {
+export function wireReviewWorkbench(
+  root: HTMLElement,
+  id: string,
+  state: ReviewWorkbenchState,
+  keepFilesOpenOn?: (target: Node) => boolean,
+) {
   const stopWorkbench = wireWorkbench(root, {
     id,
     panels: {
-      leftRail: state.files,
+      leftRail: { ...state.files, keepOpenOn: keepFilesOpenOn },
       rightRail: { ...state.inspector, keepFocusedOpen: true },
     },
   });

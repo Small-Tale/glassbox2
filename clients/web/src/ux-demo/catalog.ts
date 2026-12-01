@@ -32,6 +32,7 @@ import { ShareStatusDemo } from './demos/handoff/share-status.js';
 import { ReviewNavigatorDemo } from './demos/review/review-navigator.js';
 import { ReviewWorkbenchDemo } from './demos/review/review-workbench.js';
 import { SourceContextDemo } from './demos/review/source-context.js';
+import { SourceDialogDemo } from './demos/review/source-dialog.js';
 import { SourceFormDemo } from './demos/review/source-form.js';
 import { SymbolOutlineActionDemo } from './demos/review/symbol-outline-action.js';
 import { SymbolOutlineBodyDemo } from './demos/review/symbol-outline-body.js';
@@ -79,6 +80,7 @@ export const componentDemos = {
   'media-diff-toolbar': MediaDiffToolbarDemo,
   'share-status': ShareStatusDemo,
   'source-form': SourceFormDemo,
+  'source-dialog': SourceDialogDemo,
   'renderer-status': RendererStatusDemo,
   'symbol-outline-body': SymbolOutlineBodyDemo,
   'analysis-context': AnalysisContextDemo,

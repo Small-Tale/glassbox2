@@ -14,7 +14,23 @@ const sourceOptions = [
   { value: 'paths', label: 'Files or Folders' },
 ] as const;
 
-export function SourceForm({ id, state }: { id: string; state: ReviewSourceState }) {
+export function renderOpenComparison(id: string, pending: boolean) {
+  return (
+    <Button form={id} type="submit" tone="brand" emphasis="primary" loading={pending} disabled={pending}>
+      Open Comparison
+    </Button>
+  );
+}
+
+export function SourceForm({
+  id,
+  state,
+  submitInFooter = false,
+}: {
+  id: string;
+  state: ReviewSourceState;
+  submitInFooter?: boolean;
+}) {
   const field = (name: string, label: string) => (
     <TextField
       name={name}
@@ -49,15 +65,7 @@ export function SourceForm({ id, state }: { id: string; state: ReviewSourceState
               : null}
           </>
         )}
-        <Button
-          type="submit"
-          tone="brand"
-          emphasis="primary"
-          loading={state.pending.value}
-          disabled={state.pending.value}
-        >
-          Open Comparison
-        </Button>
+        {submitInFooter ? null : renderOpenComparison(id, state.pending.value)}
       </List>
       {state.error.value === '' ? null : <StateBanner tone="danger" urgency="alert" title={state.error.value} />}
     </form>

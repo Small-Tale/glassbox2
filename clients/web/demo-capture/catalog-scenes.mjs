@@ -90,6 +90,13 @@ const examples = {
     error: 'Saved Reviews Read Error',
     overflow: 'Long Saved Review Name',
   },
+  'source-dialog': {
+    empty: 'Empty Comparison',
+    populated: 'Git Repository',
+    overflow: 'Long Source Paths',
+    error: 'Unavailable Repository',
+    loading: 'Opening a Repository',
+  },
   'share-menu': {
     populated: 'Review Open',
     empty: 'No Review Open',
@@ -166,7 +173,15 @@ export const catalogScenes = Object.entries(examples).flatMap(([catalog, specime
   const frames = Object.entries(specimens).map(([name, specimen]) => {
     const [example, evidence = 'component'] = typeof specimen === 'string' ? [specimen] : specimen;
     const fixture = `${catalog}/${name}`;
-    return { name, example, evidence, menu: menus[fixture], search: searches[fixture] };
+    const dialog =
+      catalog === 'source-dialog'
+        ? {
+            trigger: 'Choose Comparison',
+            name: 'Comparison Source',
+            submit: name === 'loading' || name === 'error' ? 'Open Comparison' : undefined,
+          }
+        : undefined;
+    return { name, example, evidence, menu: menus[fixture], search: searches[fixture], dialog };
   });
   return Object.entries(comparisonWidths).flatMap(([profile, width]) =>
     schemes.map((scheme) =>

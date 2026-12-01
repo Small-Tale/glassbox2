@@ -4,12 +4,13 @@ digraph workbench_state {
         fontcolor="#182b3e", fontname="Helvetica", fontsize=13, margin="0.15,0.09"];
   edge [color="#426788", fontcolor="#182b3e", fontname="Helvetica", fontsize=11, arrowsize=0.65];
 
-  entry [label="Source form and startup links", fillcolor="#ffffff"];
+  entry [label="Comparison Source dialog\nand startup links", fillcolor="#ffffff"];
   navigation [label="Changed Files and navigation\nFile picks, history, symbol jumps", fillcolor="#ffffff"];
   source [label="Review source and selection\nreview-source.ts", penwidth=1.5];
   diff [label="Selected content\nselected-diff.ts\nLoading → content or error"];
   discussion [label="Drafts, active thread, and edits\ndiscussion-state.ts\nEdit → save → refresh"];
   analysis [label="Jobs by analysis mode\nanalysis-state.ts\nIdle → running → result or error"];
+  settings [label="Settings navigation\nsettings-view-state.ts\nActive category and category rail"];
   pane [label="Comparison pane\nText, media, and status views", fillcolor="#ffffff"];
   inspector [label="Inspector and inline threads\nDraft, edit, or saved discussion", fillcolor="#ffffff"];
   indicators [label="Analysis controls and results\nGuidance and file order", fillcolor="#ffffff"];
@@ -28,6 +29,7 @@ digraph workbench_state {
   diff -> pane [label="Render by content kind"];
   discussion -> inspector [dir=both, label="Edit actions and state"];
   analysis -> indicators [dir=both, label="Start or stop, show result"];
+  pane -> settings [dir=both, label="Open Settings / return to review"];
 
   pane -> inspector -> indicators [style=invis];
 }

@@ -6,8 +6,11 @@ untracked files. An unborn repository uses the empty tree. Staged and unstaged
 review compare the index against HEAD and the worktree against the index,
 respectively. A path-limited working-tree review uses repo-relative Git pathspecs.
 
-If the repository folder is missing, the workbench keeps the entered path and
-asks the reviewer to check it and try again (`GB2-W65NZN`).
+The Workbench opens the Comparison Source dialog when starting without a comparison.
+Use **Change** beside the branch to open it later. The current comparison stays
+visible while editing its source and remains active after canceling (`GB2-J2XKG7`).
+If the repository folder is missing, the dialog keeps the entered path and asks
+the reviewer to check it and try again (`GB2-W65NZN`).
 
 A commit review compares a commit to its first parent, or to the empty tree
 for a root commit. A range compares the two resolved commits. A branch review

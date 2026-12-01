@@ -2,6 +2,7 @@ import '@kerfjs/ui/document.css';
 import '@kerfjs/ui/layout.css';
 import './style.css';
 
+import { Button } from '@kerfjs/ui/button';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
@@ -84,6 +85,7 @@ import {
   ReviewWorkbench,
   wireReviewWorkbench,
 } from '../components/review/review-workbench.js';
+import { SourceDialog, wireSourceDialog } from '../components/review/source-dialog.js';
 import { createSymbolOutline } from '../components/review/symbol-outline.js';
 import { SymbolOutlineAction } from '../components/review/symbol-outline-action.js';
 import { SymbolOutlineDialog, wireSymbolOutline } from '../components/review/symbol-outline-dialog.js';
@@ -95,6 +97,7 @@ if (!root) throw new Error('Missing #app root.');
 
 const workbench = createReviewWorkbenchState();
 const source = createReviewSourceState();
+const sourceDialogId = 'glassbox-comparison-source';
 const history = createReviewHistory();
 const definitions = createDefinitionLookup();
 const textDiff = createTextDiffState();
@@ -204,6 +207,13 @@ mount(root, () => {
             : source.fileActionStatus.value
       }
       icon={<LucideIcon icon={GitCompareArrows} name="git-compare-arrows" />}
+      action={
+        review === null ? (
+          <Button tone="brand" action={`${sourceDialogId}:open`} ariaHasPopup="dialog">
+            Choose Comparison
+          </Button>
+        ) : null
+      }
     />
   );
   let comparisonToolbar;
@@ -408,6 +418,7 @@ mount(root, () => {
         navigator={
           <ReviewNavigator
             id="glassbox-review-navigator"
+            sourceDialogId={sourceDialogId}
             state={source}
             progress={progress}
             ordering={{ order: fileOrder, analysis }}
@@ -471,13 +482,20 @@ mount(root, () => {
         }
       />
       {settings.render()}
+      <SourceDialog id={sourceDialogId} state={source} />
       <ExportDialog id={exportId} state={delivery} />
       <SymbolOutlineDialog id={outlineId} state={outline} path={file?.path ?? ''} status={file?.status ?? 'modified'} />
       <SavedReviewDialog id={savedReviewId} state={savedReviews} changedPaths={changedPaths()} />
     </>
   );
 });
-void wireReviewWorkbench(root, 'glassbox-workbench', workbench);
+void wireReviewWorkbench(
+  root,
+  'glassbox-workbench',
+  workbench,
+  (target) => target instanceof HTMLDialogElement && target.id === sourceDialogId,
+);
+void wireSourceDialog(root, sourceDialogId, source, () => !settings.active.value);
 void wireReviewNavigator(root, 'glassbox-review-navigator', source, {
   // A navigator that covers the work area closes once a file is chosen so its diff is visible (HS2-Q46BRQ).
   onFileSelect: () => {
@@ -676,4 +694,9 @@ const unstagedLink = parseUnstagedLink(window.location.search);
 if (reviewLink !== null) void openLinkedReview(reviewLink);
 else if (rangeLink !== null) void source.openRange(rangeLink);
 else if (unstagedLink !== null) void source.openUnstaged(unstagedLink);
-else void source.openDifftool();
+else
+  void source.openDifftool().then(() => {
+    if (source.review.peek() === null && !source.pending.peek() && !settings.active.peek()) {
+      source.formOpen.value = true;
+    }
+  });

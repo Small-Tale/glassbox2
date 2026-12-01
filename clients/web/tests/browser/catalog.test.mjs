@@ -614,13 +614,36 @@ test('GB2-Z07HBE the Review Navigator catalog Change action opens its source opt
     await visit('review-navigator');
     const example = page.locator('#demo-review-order');
     const change = example.getByRole('button', { name: 'Change', exact: true });
-    const compare = example.getByRole('combobox', { name: 'Compare', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Comparison Source' });
+    const compare = dialog.getByRole('combobox', { name: 'Compare', exact: true });
     await change.waitFor();
     await compare.waitFor({ state: 'hidden' });
     await change.click();
     await compare.waitFor();
-    await change.click();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await compare.waitFor({ state: 'hidden' });
+  });
+});
+
+test('GB2-J2XKG7 the Comparison Source catalog opens a real modal and resets the source draft', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('source-dialog');
+    const demo = page.locator('[data-demo="source-dialog"]');
+    const git = demo.getByRole('region', { name: 'Git Repository', exact: true });
+    const open = git.getByRole('button', { name: 'Choose Comparison', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Comparison Source' });
+    const repository = dialog.getByRole('textbox', { name: 'Repository Path', exact: true });
+    await open.click();
+    assert.equal(await repository.inputValue(), 'Fieldnotes');
+    await repository.fill('Another repository');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await demo.getByRole('button', { name: 'Reset Example', exact: true }).click();
+    await open.click();
+    assert.equal(await repository.inputValue(), 'Fieldnotes');
+    await dialog.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await git.getByRole('status').getByText('Opened Fieldnotes.').waitFor();
+    await dialog.waitFor({ state: 'hidden' });
   });
 });
 

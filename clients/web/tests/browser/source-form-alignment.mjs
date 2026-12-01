@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function assertSourceFormAlignment(form) {
+export async function assertSourceFormAlignment(form, { includesSubmit = true } = {}) {
   const alert = form.getByRole('alert');
   const repository = form.getByRole('textbox', { name: 'Repository Path' });
   await alert.waitFor();
@@ -10,8 +10,8 @@ export async function assertSourceFormAlignment(form) {
     form.getByRole('combobox', { name: 'Compare', exact: true }),
     repository.locator('..'),
     form.getByRole('combobox', { name: 'Git Changes', exact: true }),
-    form.getByRole('button', { name: 'Open Comparison', exact: true }),
   ];
+  if (includesSubmit) targets.push(form.getByRole('button', { name: 'Open Comparison', exact: true }));
   const handles = await Promise.all(targets.map((target) => target.elementHandle()));
   const { banner, controls, field, messageLeft } = await form
     .evaluate((_, [alert, repository, ...controls]) => {

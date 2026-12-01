@@ -624,7 +624,6 @@
         "row",
         "segmented-control",
         "source-context",
-        "source-form",
         "state-banner",
         "text",
         "text-field",
@@ -828,6 +827,36 @@
         "padding": "none"
       },
       "documentation": "docs/ui-conventions.md"
+    },
+    {
+      "id": "source-dialog",
+      "name": "Comparison Source",
+      "kind": "component",
+      "purpose": "Open comparison source settings in a modal over the current review.",
+      "useWhen": [
+        "Choose or change the comparison source."
+      ],
+      "avoidWhen": [
+        "Show the active source identity; use Review Source Context."
+      ],
+      "publicClasses": [
+        "source-dialog"
+      ],
+      "publicTokens": [],
+      "uses": [
+        "button",
+        "row",
+        "source-form",
+        "surface-scaffold"
+      ],
+      "source": "src/components/review/source-dialog.tsx",
+      "demoSource": "src/ux-demo/demos/review/source-dialog.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/review/README.md"
     },
     {
       "id": "source-form",

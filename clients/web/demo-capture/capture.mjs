@@ -139,6 +139,7 @@ const optInStates = {
   },
   async empty(page, context) {
     await openComparison(page, context.paths.clean);
+    await showComparisonFiles(page);
     await page.getByText('No Changed Files', { exact: true }).first().waitFor();
   },
   async error(page, context) {
@@ -148,16 +149,32 @@ const optInStates = {
   },
   async overflow(page, context) {
     await openComparison(page, context.paths.changed);
+    await showComparisonFiles(page);
     await page.getByRole('treeitem', { name: /review-45-compatibility-fixture\.ts/u }).waitFor();
   },
 };
 
+async function showComparisonFiles(page) {
+  await page.getByRole('dialog', { name: 'Comparison Source' }).waitFor({ state: 'hidden' });
+  const show = page.getByRole('button', { name: 'Show Files', exact: true }).first();
+  if (await show.isVisible()) await show.click();
+}
+
 async function openComparison(page, repository) {
+  await ensureComparisonSource(page);
   const path = page.getByRole('textbox', { name: 'Repository Path', exact: true });
-  // Once a review is open the Change action reveals source options.
-  if (!(await path.isVisible())) await page.getByRole('button', { name: 'Change', exact: true }).click();
   await path.fill(repository);
   await submitComparison(page);
+}
+
+async function ensureComparisonSource(page) {
+  const dialog = page.getByRole('dialog', { name: 'Comparison Source' });
+  if (!(await dialog.isVisible())) {
+    const choose = page.getByRole('button', { name: 'Choose Comparison', exact: true });
+    if (await choose.isVisible()) await choose.click();
+    else await page.getByRole('button', { name: 'Change', exact: true }).click();
+  }
+  await dialog.waitFor();
 }
 
 async function submitComparison(page) {
@@ -259,20 +276,23 @@ async function selectAnalysisOrder(page, order) {
 const stepRunners = {
   async 'open-comparison'(page, _step, context) {
     await openComparison(page, context.paths.changed);
+    await showComparisonFiles(page);
     await readyStates.review(page);
   },
   async 'open-direct-comparison'(page, step, context) {
+    await ensureComparisonSource(page);
     await page.getByRole('combobox', { name: 'Compare' }).click();
     await page.getByRole('option', { name: 'Files or Folders', exact: true }).click();
     const { before, after, beforeFolder, afterFolder } = context.paths;
     await page.getByRole('textbox', { name: 'Before Path', exact: true }).fill(step.folders ? beforeFolder : before);
     await page.getByRole('textbox', { name: 'After Path', exact: true }).fill(step.folders ? afterFolder : after);
     await submitComparison(page);
+    await showComparisonFiles(page);
     await readyStates.review(page);
   },
   async 'open-git-mode'(page, step, context) {
+    await ensureComparisonSource(page);
     const path = page.getByRole('textbox', { name: 'Repository Path', exact: true });
-    if (!(await path.isVisible())) await page.getByRole('button', { name: 'Change', exact: true }).click();
     await path.fill(context.paths.changed);
     await page.getByRole('combobox', { name: 'Git Changes', exact: true }).click();
     await page.getByRole('option', { name: step.mode, exact: true }).click();
@@ -283,6 +303,7 @@ const stepRunners = {
       await page.getByRole('textbox', { name: 'Revision', exact: true }).fill('HEAD');
     }
     await submitComparison(page);
+    await showComparisonFiles(page);
   },
   async 'use-control'(page, step) {
     const control = flowControl(page, step);
@@ -294,7 +315,6 @@ const stepRunners = {
     const settings = page.locator('.settings-view');
     await settings.getByRole('button', { name: 'Save', exact: true }).click();
     await settings.waitFor({ state: 'hidden' });
-    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).waitFor();
   },
   async 'pan-image'(page) {
     const after = page.locator('[data-media-region-side="after"]');
@@ -525,6 +545,18 @@ async function catalogExampleClip(page, scene, frame) {
     await specimen.waitFor();
     await page.mouse.move(0, scene.viewport.height - 1);
   }
+  if (frame.dialog !== undefined) {
+    await example.getByRole('button', { name: frame.dialog.trigger, exact: true }).click();
+    specimen = example.getByRole('dialog', { name: frame.dialog.name, exact: true });
+    await specimen.waitFor();
+    if (frame.dialog.submit !== undefined) {
+      const submit = specimen.getByRole('button', { name: frame.dialog.submit, exact: true });
+      await submit.click();
+      if (frame.name === 'error') await specimen.getByRole('alert').waitFor();
+      if (frame.name === 'loading') await submit.and(page.locator(':disabled')).waitFor();
+    }
+    await page.mouse.move(0, scene.viewport.height - 1);
+  }
   await afterPaint(page);
   const bounds = await specimen.boundingBox();
   // A scroll offset is device-pixel aligned while layout bounds may be fractional.
@@ -538,7 +570,7 @@ async function catalogExampleClip(page, scene, frame) {
   ) {
     throw new Error(`${scene.id}/${frame.name}: catalog example is clipped`);
   }
-  const outset = frame.menu === undefined ? 0 : 8;
+  const outset = frame.menu === undefined && frame.dialog === undefined ? 0 : 8;
   const x = Math.max(0, Math.floor(bounds.x) - outset);
   const y = Math.max(0, Math.floor(bounds.y) - outset);
   return {
@@ -603,10 +635,7 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal) {
     }
     await page.goto(url.href);
     await page.addStyleTag({ content: scene.kind === 'catalog' ? catalogQuiet : quiet });
-    if (scene.catalog === undefined && compact) {
-      const showFiles = page.getByRole('button', { name: 'Show Files', exact: true }).first();
-      await showFiles.click();
-    }
+    if (scene.difftool && compact) await showComparisonFiles(page);
     if (scene.catalog === undefined) {
       await readyStates[scene.difftool ? 'review' : 'source-entry'](page);
     }
@@ -630,6 +659,10 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal) {
         artifacts[`${artifact}.svg`] = Buffer.from(elementTreeToSvg(tree, clip.width, clip.height));
         clearEmbeddedFonts();
         if (frame.menu !== undefined) await page.keyboard.press('Escape');
+        if (frame.dialog !== undefined && frame.name !== 'loading') {
+          await page.keyboard.press('Escape');
+          await page.getByRole('dialog', { name: frame.dialog.name, exact: true }).waitFor({ state: 'hidden' });
+        }
       }
       return artifacts;
     }
@@ -659,6 +692,7 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal) {
       if (state.release) {
         state.release();
         state.release = undefined;
+        await showComparisonFiles(page);
         await readyStates.review(page);
       }
     }

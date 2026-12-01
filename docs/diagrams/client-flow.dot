@@ -33,15 +33,15 @@ digraph client_flow {
     label="Review source and navigation";
     labelloc=b;
     style="rounded,filled"; color="#a5bfd6"; fillcolor="#edf4fb";
-    form [label="Source form\nGit: working tree, staged, unstaged,\ncommit, commit range, branch comparison\nDirect: two files or two folders",
-          URL="../../clients/web/src/components/review/source-form.tsx"];
+    form [label="Comparison Source dialog\nGit: working tree, staged, unstaged,\ncommit, commit range, branch comparison\nDirect: two files or two folders",
+          URL="../../clients/web/src/components/review/source-dialog.tsx"];
     open [label="Open comparison\nPending → changed files or error\nLatest request wins",
           URL="../../clients/web/src/components/review/review-source.ts"];
-    failed [label="Open error\nKeep source form editable; correct and retry",
+    failed [label="Open error\nKeep source fields editable; correct and retry",
             URL="../../clients/web/src/components/review/review-source.ts"];
     review [label="Active source and changed-file list\nManual open waits for a file pick;\nsingle-file difftool launch selects it",
             fillcolor="#d5e5f7", URL="../../clients/web/src/components/review/review-source.ts"];
-    navigator [label="Changed Files rail\nOpen another source, filter or collapse folders,\norder by path, risk, or narrative\nRisk or Narrative ordering can start AI review",
+    navigator [label="Changed Files rail\nChange, filter or collapse folders,\norder by path, risk, or narrative\nRisk or Narrative ordering can start AI review",
                URL="../../clients/web/src/components/review/review-navigator.tsx"];
     selection [label="Active file\nSource + index + path", fillcolor="#d5e5f7",
                URL="../../clients/web/src/components/review/review-source.ts"];
@@ -55,6 +55,7 @@ digraph client_flow {
     open -> failed [label="error"];
     open -> review [label="success"];
     review -> navigator;
+    navigator -> form [label="Change keeps current review", constraint=false];
     navigator -> selection [label="pick file"];
     review -> selection [label="when auto-selected"];
     selection -> history [dir=both, label="record / restore"];
@@ -142,17 +143,19 @@ digraph client_flow {
   }
 
   subgraph cluster_footer {
-    label="Workbench footer and preferences";
+    label="Settings and sharing";
     style="rounded,filled"; color="#b2a6c9"; fillcolor="#f3eff8";
-    footer [label="Footer controls in the mounted Workbench",
+    footer [label="Share Feedback in the Workbench footer",
             URL="../../clients/web/src/app/main.tsx"];
+    settings_entry [label="Settings in the comparison toolbar",
+                    URL="../../clients/web/src/app/main.tsx"];
     appearance [label="Appearance\nLoad on startup; apply system / light / dark\nand persist through the host",
                 URL="../../clients/web/src/components/settings/appearance-state.ts"];
-    prefs [label="Analysis Settings\nLoad approved providers and models;\nsave selection and Code Guidance topics\nAnalysis starts only from an explicit review action",
+    prefs [label="AI Settings\nLoad approved providers and models;\nsave selection and Code Guidance topics\nAnalysis starts only from an explicit review action",
            URL="../../clients/web/src/components/settings/analysis-settings-state.ts"];
     renderers [label="Diagram Renderers\nRead readiness and missing-tool details",
                URL="../../clients/web/src/components/settings/renderer-state.ts"];
-    storage [label="Review Storage\nLoad usage; confirm project or global cleanup,\nthen show report and refresh",
+    storage [label="Feedback Storage\nLoad usage; confirm project or global cleanup,\nthen show report and refresh",
              URL="../../clients/web/src/components/settings/storage-state.ts"];
     share [label="Share for the active comparison",
            URL="../../clients/web/src/components/handoff/share-menu.tsx"];
@@ -164,8 +167,9 @@ digraph client_flow {
                 URL="../../clients/web/src/components/discussion/saved-review-dialog.tsx"];
     delivery [label="Submit feedback → receipt or error\nRetry same delivery or revise and reload preview",
               URL="../../clients/web/src/components/handoff/export-state.ts"];
-    settings [label="Settings actions", URL="../../clients/web/src/app/main.tsx"];
-    footer -> settings;
+    settings [label="Settings view\nChoose a category in the left rail\nBack restores the mounted review and focus",
+              URL="../../clients/web/src/components/settings/settings-view-state.ts"];
+    settings_entry -> settings;
     settings -> appearance;
     settings -> prefs;
     appearance -> renderers [style=invis];

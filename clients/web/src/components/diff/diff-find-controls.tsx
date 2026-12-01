@@ -131,7 +131,7 @@ export function wireDiffFind(root: HTMLElement, id: string, state: FindState, co
     (event) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
       const field = root.querySelector(fieldSelector);
-      if (field === null || field.closest('[hidden]') !== null) return;
+      if (field === null || field.closest('[hidden]') !== null || root.querySelector('dialog:modal') !== null) return;
       event.preventDefault();
       fields.open(fieldId);
     },

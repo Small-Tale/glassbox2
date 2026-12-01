@@ -56,9 +56,9 @@ a sample source context.
 
 ## Review source and changed files
 
-The left rail accepts a Git repository or a pair of files or folders
-(`HS2-KGVXT8`). The compact Change action sits beside the branch and retains the
-active files until the next source loads (`GB2-Z07HBE`). The branch and comparison description
+The Comparison Source dialog accepts a Git repository or a pair of files or folders
+(`HS2-KGVXT8`, `GB2-J2XKG7`). The compact Change action sits beside the branch and opens the dialog
+over the current comparison (`GB2-Z07HBE`). The branch and comparison description
 use a compact gap and share the Filter Changed Files text guide (`GB2-Y0TYF5`, `GB2-1ARCKX`).
 The navigator shows the path hierarchy, file statuses, and a path filter. Keyboard navigation
 follows Kerf Tree List. Selection drives the central filename heading.

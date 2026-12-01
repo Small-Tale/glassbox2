@@ -11,6 +11,7 @@ import {
 } from '../../../components/review/review-navigator.js';
 import { createReviewProgress, watchReviewProgress } from '../../../components/review/review-progress.js';
 import { createReviewSourceState, type ReviewFiles } from '../../../components/review/review-source.js';
+import { SourceDialog, wireSourceDialog } from '../../../components/review/source-dialog.js';
 
 const sample: ReviewFiles = {
   identity: 'Fieldnotes',
@@ -25,8 +26,6 @@ const sample: ReviewFiles = {
 };
 const id = 'demo-review-navigator';
 const state = createReviewSourceState(sample, () => Promise.resolve(sample));
-const sourceId = 'demo-review-source-form';
-const sourceState = createReviewSourceState(undefined, () => Promise.resolve(sample));
 const progressId = 'demo-review-progress';
 const progressState = createReviewSourceState(sample, () => Promise.resolve(sample));
 progressState.selected.value = 1;
@@ -81,23 +80,35 @@ export function ReviewNavigatorDemo() {
   return (
     <CatalogExampleStack label="Review Navigator" rootAttributes={{ 'data-demo': 'review-navigator' }}>
       <CatalogExample label="Git Changed Files" viewport={{ width: 'sidebar' }}>
-        <ReviewNavigator id={id} state={state} />
+        <ReviewNavigator id={id} sourceDialogId={`${id}-source`} state={state} />
+        <SourceDialog id={`${id}-source`} state={state} />
       </CatalogExample>
       <CatalogExample label="Review Progress" viewport={{ width: 'sidebar', height: 'medium' }}>
         <Pane fill footer={renderReviewProgressFooter(progress, progressState.review.value?.files.length ?? 0)}>
-          <ReviewNavigator id={progressId} state={progressState} progress={progress} />
+          <ReviewNavigator
+            id={progressId}
+            sourceDialogId={`${progressId}-source`}
+            state={progressState}
+            progress={progress}
+          />
         </Pane>
+        <SourceDialog id={`${progressId}-source`} state={progressState} />
       </CatalogExample>
       <CatalogExample label="Risk and Narrative Order" viewport={{ width: 'sidebar' }}>
         <Pane footer={renderReviewProgressFooter(orderProgress, orderState.review.value?.files.length ?? 0)}>
-          <ReviewNavigator id={orderId} state={orderState} ordering={{ order, analysis }} progress={orderProgress} />
+          <ReviewNavigator
+            id={orderId}
+            sourceDialogId={`${orderId}-source`}
+            state={orderState}
+            ordering={{ order, analysis }}
+            progress={orderProgress}
+          />
         </Pane>
-      </CatalogExample>
-      <CatalogExample label="Open a Comparison" viewport={{ width: 'sidebar' }}>
-        <ReviewNavigator id={sourceId} state={sourceState} />
+        <SourceDialog id={`${orderId}-source`} state={orderState} />
       </CatalogExample>
       <CatalogExample label="Unchanged Comparison" viewport={{ width: 'sidebar' }}>
-        <ReviewNavigator id={emptyId} state={emptyState} />
+        <ReviewNavigator id={emptyId} sourceDialogId={`${emptyId}-source`} state={emptyState} />
+        <SourceDialog id={`${emptyId}-source`} state={emptyState} />
       </CatalogExample>
     </CatalogExampleStack>
   );
@@ -105,7 +116,6 @@ export function ReviewNavigatorDemo() {
 
 export function wireReviewNavigatorDemo(root: HTMLElement) {
   const stopFiles = wireReviewNavigator(root, id, state);
-  const stopSource = wireReviewNavigator(root, sourceId, sourceState, { wireKeyboard: false });
   const stopEmpty = wireReviewNavigator(root, emptyId, emptyState, { wireKeyboard: false });
   const stopProgress = wireReviewNavigator(root, progressId, progressState, {
     wireKeyboard: false,
@@ -129,13 +139,20 @@ export function wireReviewNavigatorDemo(root: HTMLElement) {
   });
   const stopWatch = watchReviewProgress(progress);
   const stopOrderWatch = watchReviewProgress(orderProgress);
+  const sources = [
+    [id, state],
+    [progressId, progressState],
+    [orderId, orderState],
+    [emptyId, emptyState],
+  ] as const;
+  const stopDialogs = sources.map(([key, source]) => wireSourceDialog(root, `${key}-source`, source));
   return () => {
     stopOrderWatch();
     stopWatch();
     stopOrder();
     stopProgress();
     stopFiles();
-    stopSource();
     stopEmpty();
+    for (const stop of stopDialogs) stop();
   };
 }

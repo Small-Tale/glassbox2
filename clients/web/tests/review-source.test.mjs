@@ -91,12 +91,13 @@ test('a later source request wins and resets selection, filter and collapsed fol
   assert.equal(state.pending.value, false);
 });
 
-test('a failed source preserves the active review and allows another attempt', async () => {
+test('GB2-J2XKG7 a failed source opens entry, preserves the active review and allows another attempt', async () => {
   const next = { ...review, identity: 'replacement' };
   const state = createReviewSourceState(review, async (request) => {
     if (request === source) throw new Error('Missing directory');
     return next;
   });
+  assert.equal(state.formOpen.value, false);
   state.selected.value = 0;
   await state.open(source);
   assert.equal(state.review.value, review);
@@ -107,6 +108,7 @@ test('a failed source preserves the active review and allows another attempt', a
   assert.equal(state.review.value, next);
   assert.equal(state.error.value, '');
   assert.equal(state.selected.value, undefined);
+  assert.equal(state.formOpen.value, false);
 });
 
 test('file action status follows the latest action for the current selection', async () => {
