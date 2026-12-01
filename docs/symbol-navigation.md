@@ -36,7 +36,7 @@ Git comparison and jumps to one. It is available for the same languages as defin
 JavaScript and Python); for any other file, or a comparison that is not Git, the button is disabled and its hint
 names the supported languages.
 
-The dialog names the side it reads. A file that exists on both sides shows a **Before** and **After** choice
+The dialog names the side it reads. A file that exists on both sides shows equal-width **Before** and **After** choices
 (After by default) and the sentence "Choosing a symbol shows `<path>` on the After side."; an added file has only
 After and a deleted file only Before, said in the same place. Each side lists the lines of its own version, so a
 declaration that moved appears at its Before line and its After line, and a declaration that exists on one side

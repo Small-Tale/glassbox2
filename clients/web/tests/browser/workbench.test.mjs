@@ -3220,7 +3220,7 @@ test(
 
 // HS2-E3YMJ5: the symbol outline jumps to declarations on the chosen side of a split comparison.
 test(
-  'the symbol outline jumps to declarations on the chosen side and refuses unsupported files',
+  'GB2-46WFDK the symbol outline uses equal side choices and jumps to the chosen declaration',
   { timeout: 90_000 },
   async () => {
     await withWorkbench(async (page, url, { repo }) => {
@@ -3308,6 +3308,7 @@ test(
 
       // Layout: wide to narrow to wide with the dialog open.
       await openOutline();
+      const sides = dialog.getByRole('group', { name: 'Show Symbols From', exact: true });
       for (const [layout, width] of [
         ['wide', 1440],
         ['medium', 940],
@@ -3317,7 +3318,20 @@ test(
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         await symbol('gamma').waitFor();
-        await capture(page, `outline-${layout}`);
+        const [before, after] = await sides.getByRole('button').evaluateAll((controls) =>
+          controls.map((control) => {
+            const { width, y } = control.getBoundingClientRect();
+            return { width, y };
+          }),
+        );
+        assert(before && after && before.width > 0);
+        assert(Math.abs(before.width - after.width) <= 1, 'the two sides share the available width');
+        assert.equal(before.y, after.y);
+        assert.equal(
+          await sides.getByRole('button', { name: 'After', exact: true }).getAttribute('aria-pressed'),
+          'true',
+        );
+        await capture(page, `GB2-46WFDK-outline-${layout}`);
       }
       await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
       await dialog.waitFor({ state: 'hidden' });

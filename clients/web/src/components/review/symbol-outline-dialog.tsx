@@ -62,6 +62,7 @@ export function SymbolOutlineDialog({
               choices={sides.map((value) => ({ value, label: outlineSideLabels[value] }))}
               value={side}
               size="compact"
+              layout="equal"
             />
           </ListInsetControl>
         ) : null}
