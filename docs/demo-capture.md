@@ -141,3 +141,5 @@ browser job. Compare artifacts from the same machine because operating systems r
   A watchdog interruption closes the browser and waits for fixture cleanup before the next test starts. The four-frame
   review tour has its own deadline based on observed macOS CI timing (`GB2-ZKF2CD`).
   CI retains divergent PNG or SVG files in `demo-repeat-failures` inside its browser artifact (`GB2-Q71QW4`).
+  If the Symbol Outline toolbar action times out, it also retains a viewport PNG and accessibility snapshot
+  in `demo-readiness-failures` for diagnosis (`GB2-FREP7J`).

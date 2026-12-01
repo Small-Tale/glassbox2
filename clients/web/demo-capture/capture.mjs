@@ -4,7 +4,9 @@
 // id source in the page; animations, transitions and the caret switched off; and a named ready state before every
 // frame. Nothing here waits for a duration. The runner compares the bytes of repeated runs (`run.mjs`).
 
-import { chromium } from 'playwright';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium, errors } from 'playwright';
 import {
   captureElementTree,
   clearEmbeddedFonts,
@@ -158,6 +160,22 @@ async function openComparison(page, repository) {
   await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
 }
 
+// GB2-FREP7J: keep the active file and toolbar from the actual failed action for the next diagnosis.
+async function retainOutlineTimeout(page) {
+  const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+  if (output === undefined) return;
+  const root = join(output, 'demo-readiness-failures');
+  await mkdir(root, { recursive: true });
+  const directory = await mkdtemp(join(root, 'outline-toolbar-'));
+  await Promise.allSettled([
+    page.screenshot({ path: join(directory, 'workbench.png'), timeout: 3000, animations: 'disabled', caret: 'hide' }),
+    page
+      .locator('body')
+      .ariaSnapshot({ timeout: 3000 })
+      .then((snapshot) => writeFile(join(directory, 'workbench.txt'), snapshot)),
+  ]);
+}
+
 const stepRunners = {
   async 'open-comparison'(page, _step, context) {
     await openComparison(page, context.paths.changed);
@@ -285,7 +303,12 @@ const stepRunners = {
     await page.getByRole('button', { name: /AI note.*resolved notes/u }).click();
   },
   async 'open-outline'(page) {
-    await page.getByRole('button', { name: 'Symbol Outline', exact: true }).click();
+    try {
+      await page.getByRole('button', { name: 'Symbol Outline', exact: true }).click();
+    } catch (error) {
+      if (error instanceof errors.TimeoutError) await retainOutlineTimeout(page).catch(() => {});
+      throw error;
+    }
   },
   async 'open-share-menu'(page) {
     await page.getByRole('button', { name: 'Share Feedback', exact: true }).click();
