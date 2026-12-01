@@ -278,6 +278,41 @@ test('HS2-30ZEFE GB2-J6MY0M the spaced Diff Find Controls demo searches its diff
   });
 });
 
+test('GB2-X0PMHM the media demo reset stays below the zoomed panes and restores split view', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('media-diff-view');
+    const demo = page.locator('[data-demo="media-diff-view"]');
+    const zoomed = demo.getByRole('region', { name: 'Overflow', exact: true });
+    const reset = demo.getByRole('button', { name: 'Reset Example', exact: true });
+    const before = zoomed.getByRole('img', { name: 'Before image', exact: true });
+    const after = zoomed.getByRole('img', { name: 'After image', exact: true });
+    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+    if (output !== undefined) await mkdir(output, { recursive: true });
+    await before.evaluate((image) => image.decode());
+    await after.evaluate((image) => image.decode());
+    for (const width of [1440, 900, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const [canvas, button] = await Promise.all([
+        zoomed.locator('[data-media-diff]').boundingBox(),
+        reset.boundingBox(),
+      ]);
+      assert(canvas && button && button.y >= canvas.y + canvas.height, 'the reset clears the zoomed specimen');
+      if (output !== undefined) {
+        await reset.scrollIntoViewIfNeeded();
+        await page.evaluate(
+          () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+        );
+        await page.screenshot({ path: join(output, `GB2-X0PMHM-media-${width}.png`), animations: 'disabled' });
+      }
+    }
+    await zoomed.getByRole('button', { name: 'Focus Before Image' }).click();
+    await after.waitFor({ state: 'hidden' });
+    await reset.click();
+    await after.waitFor();
+    assert(await before.evaluate((image) => image.parentElement.style.width === '200%'));
+  });
+});
+
 test('HS2-30ZEFE the Text Diff demo finds in lines it reveals', async () => {
   await withCatalog(async (page, visit) => {
     await visit('text-diff');

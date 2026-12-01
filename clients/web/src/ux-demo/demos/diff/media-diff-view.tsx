@@ -15,7 +15,7 @@ export function MediaDiffViewDemo() {
       {focusedExamples({
         populated: <MediaDiff id={id} images={fixtureImages} state={state} />,
         overflow: <MediaDiff id={`${id}-zoomed`} images={fixtureImages} state={zoomed} />,
-        viewport: { width: 'full', height: 'short' },
+        viewport: { width: 'full' },
       })}
       {resetDemo(id)}
     </CatalogExampleStack>
