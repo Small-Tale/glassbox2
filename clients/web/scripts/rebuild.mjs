@@ -13,6 +13,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 import { resolveUxReviewProject, UX_REVIEW_PROJECT_PATH, uxReviewProjectResponse } from '@kerfjs/ui/vite-ux-review';
 
+import { rustBuildEnv } from './rust-build-env.mjs';
+
 const web = resolve(import.meta.dirname, '..');
 const root = resolve(web, '../..');
 const profile = process.argv[2];
@@ -25,12 +27,18 @@ function run(program, args, options = {}) {
   return result.stdout;
 }
 
+const cargoEnv = rustBuildEnv(root, process.env);
+if (cargoEnv !== process.env) console.warn('sccache could not run rustc. Rebuilding without the compiler cache.');
+
 const metadata = run('cargo', ['metadata', '--locked', '--no-deps', '--format-version=1'], {
+  env: cargoEnv,
   encoding: 'utf8',
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 const { target_directory: target } = JSON.parse(metadata);
-run('cargo', ['build', '--locked', '--profile', profile, '-p', 'glassbox-server', '-p', 'glassbox-cli', '--bins']);
+run('cargo', ['build', '--locked', '--profile', profile, '-p', 'glassbox-server', '-p', 'glassbox-cli', '--bins'], {
+  env: cargoEnv,
+});
 
 const local = join(target, 'glassbox-local', profile);
 mkdirSync(local, { recursive: true });
@@ -65,7 +73,7 @@ try {
       ...(profile === 'dev' ? ['--debug'] : []),
     ],
     {
-      env: { ...process.env, GLASSBOX_LOCAL_PROFILE: local },
+      env: { ...cargoEnv, GLASSBOX_LOCAL_PROFILE: local },
     },
   );
   const marker = join(generation, 'current');

@@ -9,6 +9,9 @@ root. The development command builds debug binaries and web source maps. The
 production command builds optimized binaries and web assets. The last command
 you run selects the build used by the installed CLI.
 
+If the configured `sccache` wrapper cannot run `rustc`, the rebuild runs Rust
+directly for both compilation and CLI installation (GB2-5T4RVM).
+
 Run `glassbox-cli <before> <after>` from any directory within the Git checkout
 you want to review. Both arguments can be full hashes, abbreviated hashes, or
 references such as `HEAD~1` and `HEAD`. The launcher opens the commit range in
