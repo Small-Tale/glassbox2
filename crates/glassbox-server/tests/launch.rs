@@ -190,14 +190,34 @@ fn concurrent_local_comparisons_reuse_one_host_until_the_current_build_changes()
     assert!(health(&address).starts_with("HTTP/1.1 200"));
     assert!(urls[0].starts_with(&format!("http://{address}/?open=range&directory=")));
     assert!(urls[0].ends_with(&format!("repo+%26+notes&before={before}&after={after}")));
+    let workbench = Command::new(&executable)
+        .arg("--open-local")
+        .current_dir(directory)
+        .env("PATH", directory)
+        .output()
+        .unwrap();
+    assert!(workbench.status.success());
+    let workbench_url = format!("http://{address}/");
+    assert_eq!(
+        String::from_utf8_lossy(&workbench.stdout).trim(),
+        workbench_url
+    );
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
-        if opened(directory) == vec![format!("1|{}", urls[0]); 2] {
+        let mut launches = opened(directory);
+        launches.sort();
+        if launches
+            == [
+                format!("1|{workbench_url}"),
+                format!("1|{}", urls[0]),
+                format!("1|{}", urls[1]),
+            ]
+        {
             break;
         }
         assert!(
             Instant::now() < deadline,
-            "both launches must hand the URL to the opener"
+            "all three launches must hand their URL to the opener"
         );
         std::thread::sleep(Duration::from_millis(20));
     }

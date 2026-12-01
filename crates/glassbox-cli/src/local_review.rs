@@ -1,4 +1,4 @@
-//! Launch the installed web build for a plain pair of Git revisions (GB2-EVPW1F).
+//! Launch the installed web build at its root or for a plain pair of Git revisions.
 
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -8,14 +8,7 @@ use std::path::PathBuf;
 use std::process::{Command, ExitStatus};
 
 pub fn open(args: &[OsString]) -> io::Result<Option<ExitStatus>> {
-    let [before, after] = args else {
-        return Ok(None);
-    };
-    if [before, after]
-        .iter()
-        .any(|arg| arg.as_encoded_bytes().starts_with(b"-"))
-        || env::var_os("GLASSBOX_DIFFTOOL_CLIENT").is_some()
-    {
+    if env::var_os("GLASSBOX_DIFFTOOL_CLIENT").is_some() {
         return Ok(None);
     }
     let Some(profile) = env::var_os("GLASSBOX_LOCAL_PROFILE")
@@ -24,11 +17,26 @@ pub fn open(args: &[OsString]) -> io::Result<Option<ExitStatus>> {
     else {
         return Ok(None);
     };
-    let Some(before) = resolve_commit(before)? else {
-        return Ok(None);
-    };
-    let Some(after) = resolve_commit(after)? else {
-        return Ok(None);
+    let launch = match args {
+        [] => vec![OsString::from("--open-local")],
+        [before, after]
+            if ![before, after]
+                .iter()
+                .any(|arg| arg.as_encoded_bytes().starts_with(b"-")) =>
+        {
+            let Some(before) = resolve_commit(before)? else {
+                return Ok(None);
+            };
+            let Some(after) = resolve_commit(after)? else {
+                return Ok(None);
+            };
+            vec![
+                OsString::from("--open-local-range"),
+                before.into(),
+                after.into(),
+            ]
+        }
+        _ => return Ok(None),
     };
     let generation = fs::read_to_string(profile.join("current")).map_err(|error| {
         io::Error::new(error.kind(), format!("could not read the local Glassbox build: {error}. Run npm run dev:rebuild or npm run prod:rebuild from Glassbox's clients/web directory"))
@@ -46,8 +54,7 @@ pub fn open(args: &[OsString]) -> io::Result<Option<ExitStatus>> {
         .join(generation)
         .join(format!("glassbox-server{}", env::consts::EXE_SUFFIX));
     Command::new(&server)
-        .arg("--open-local-range")
-        .args([before, after])
+        .args(launch)
         .status()
         .map(Some)
         .map_err(|error| {

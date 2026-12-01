@@ -21,6 +21,31 @@ fn assert_success(output: Output) {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn installed_cli_without_arguments_opens_the_local_workbench_outside_git() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let scratch = tempfile::tempdir().unwrap();
+    let profile = scratch.path().join("release");
+    let generation = profile.join("build-123456");
+    fs::create_dir_all(&generation).unwrap();
+    fs::write(profile.join("current"), "build-123456\n").unwrap();
+    let server = generation.join("glassbox-server");
+    fs::write(&server, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n").unwrap();
+    fs::set_permissions(&server, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_glassbox-cli"))
+        .current_dir(scratch.path())
+        .env("PATH", scratch.path())
+        .env("GLASSBOX_LOCAL_PROFILE", &profile)
+        .env_remove("GLASSBOX_DIFFTOOL_CLIENT")
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "--open-local\n");
+    assert_success(output);
+}
+
 fn fixture_client(root: &Path) -> PathBuf {
     let source = root.join("client.rs");
     fs::write(

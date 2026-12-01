@@ -131,6 +131,10 @@ pub async fn serve() -> io::Result<()> {
     }
 }
 
+pub fn open_workbench() -> io::Result<()> {
+    open_path("/")
+}
+
 pub fn open_range(before: &OsStr, after: &OsStr) -> io::Result<()> {
     let directory = env::current_dir()?;
     let directory = directory
@@ -156,8 +160,12 @@ pub fn open_range(before: &OsStr, after: &OsStr) -> io::Result<()> {
         .append_pair("before", &commit(before)?)
         .append_pair("after", &commit(after)?)
         .finish();
+    open_path(&format!("/?{query}"))
+}
+
+fn open_path(path: &str) -> io::Result<()> {
     let address = ensure_host(&build_directory()?)?;
-    let url = format!("http://{address}/?{query}");
+    let url = format!("http://{address}{path}");
     println!("{url}");
     browser::open_in_browser(&url)
 }
