@@ -384,6 +384,22 @@ async function afterPaint(page) {
   });
 }
 
+async function captureWorkbenchPng(page, scene) {
+  const options = { animations: 'disabled', caret: 'hide' };
+  if (scene.id === 'review-outline') {
+    const selector = '[role="group"][aria-label="Show Symbols From"]';
+    const fits = await page
+      .locator(selector)
+      .evaluate(
+        (element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight,
+      );
+    if (!fits) throw new Error('The outline side selector overflows in the capture viewport');
+    // GB2-QFGSSJ: an unneeded scroll layer can shift the complete selector by one pixel on macOS.
+    options.style = `${selector} { overflow: clip; }`;
+  }
+  return page.screenshot(options);
+}
+
 async function catalogExampleClip(page, scene, frame) {
   const demo = page.locator(`[data-demo="${scene.catalog}"]`);
   const example = demo.getByRole('region', { name: frame.example, exact: true });
@@ -528,7 +544,7 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal) {
         await waitForHost();
         await afterPaint(page);
       }
-      const png = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+      const png = await captureWorkbenchPng(page, scene);
       artifacts[scene.kind === 'still' ? `${scene.id}.png` : `${scene.id}-${frame.name}.png`] = png;
       trees.push({ tree: await frameTree(page, scene.viewport), hold: frame.hold ?? 1600 });
       if (state.release) {

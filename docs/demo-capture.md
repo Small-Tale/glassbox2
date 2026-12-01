@@ -88,7 +88,9 @@ Workbench controls against isolated Git, feedback, and local provider fixtures
 (`GB2-K4E9CS`).
 PNG and SVG repeats require exact byte agreement (`GB2-Q71QW4`).
 The outline scene disables Chromium's threaded scrolling while capturing its
-side selector (`GB2-DYX90W`).
+side selector (`GB2-DYX90W`). For its PNG, the runner verifies that both choices
+fit and clips the selector's unused overflow so Chromium paints it without a
+separate scroll layer (`GB2-QFGSSJ`).
 
 ## Requirements
 
