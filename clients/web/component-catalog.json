@@ -549,15 +549,16 @@
       ],
       "publicTokens": [],
       "uses": [
-        "button",
         "content-item",
         "empty-state",
         "list",
         "list-header",
+        "lucide-icon",
         "renderer-status",
         "state-banner",
         "surface-scaffold",
-        "text"
+        "text",
+        "toolbar-control-group"
       ],
       "source": "src/components/settings/renderer-dialog.tsx",
       "demoSource": "src/ux-demo/demos/settings/renderer-dialog.tsx",

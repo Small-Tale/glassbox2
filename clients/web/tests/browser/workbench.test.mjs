@@ -2821,6 +2821,18 @@ test(
           assert(textBox && summaryBox);
           assert(Math.abs(textBox.x - summaryBox.x) <= 1, 'the disclosure has one content inset');
         };
+        const checkAgain = dialog.locator('header').getByRole('button', { name: 'Check Again', exact: true });
+        assert.equal(await checkAgain.locator('svg').count(), 1); // GB2-XQPTPS
+        for (const width of [1440, 940, 390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await format(dialog, 'plantuml').waitFor();
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await assertAligned(dialog.getByText('Local Diagram Adapter', { exact: true }), location);
+          await assertAligned(format(dialog, 'mermaid').getByText(/^Mermaid · /u), mermaidSetup);
+          await assertAligned(format(dialog, 'plantuml').getByText(/^PlantUML · /u), plantumlSetup);
+          await capture(page, `GB2-XQPTPS-renderer-toolbar-${width}`);
+        }
+
         await location.locator('..').focus();
         await page.keyboard.press('Enter');
         await dialog.getByText(tools(scratch).adapter, { exact: true }).waitFor();
@@ -2847,19 +2859,9 @@ test(
           assert.equal(await page.evaluate(() => navigator.clipboard.readText()), current.replace(/^Currently /u, ''));
         }
         await capture(page, 'renderers-setup-1440');
-        for (const width of [940, 390, 1440]) {
-          await page.setViewportSize({ width, height: 900 });
-          await format(dialog, 'plantuml').waitFor();
-          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-          await assertAligned(dialog.getByText('Local Diagram Adapter', { exact: true }), location);
-          await assertAligned(format(dialog, 'mermaid').getByText(/^Mermaid · /u), mermaidSetup);
-          await assertAligned(format(dialog, 'plantuml').getByText(/^PlantUML · /u), plantumlSetup);
-          await capture(page, `GB2-VNW790-renderer-disclosures-${width}`);
-        }
-
         // Installing the jar after launch is noticed by Check Again; a variable change would need a restart.
         await writeFile(tools(scratch).jar, 'jar');
-        await dialog.getByRole('button', { name: 'Check Again', exact: true }).click();
+        await checkAgain.click();
         await format(dialog, 'plantuml').getByText('Ready', { exact: true }).waitFor();
         await format(dialog, 'mermaid').getByText('Needs Setup', { exact: true }).waitFor();
         await dialog.getByText(/A changed setting needs a restart/u).waitFor();

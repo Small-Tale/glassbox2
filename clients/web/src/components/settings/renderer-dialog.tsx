@@ -1,13 +1,15 @@
-import { Button } from '@kerfjs/ui/button';
 import { ContentItem } from '@kerfjs/ui/content-item';
 import { px } from '@kerfjs/ui/css-values';
 import { deviceClass } from '@kerfjs/ui/device-class';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { List } from '@kerfjs/ui/list';
 import { ListHeader } from '@kerfjs/ui/list-header';
+import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
+import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
+import { RefreshCw } from 'lucide';
 
 import { copyText } from './copy-text.js';
 import type { Format, RendererState, Requirement, RequirementState } from './renderer-state.js';
@@ -54,10 +56,15 @@ export function RendererDialog({
       preferredWidth={px(580)}
       bodyInset="none"
       rootAttributes={{ 'data-key': id }}
-      footer={
-        <Button action={`${id}:refresh`} emphasis="plain" disabled={loading}>
-          Check Again
-        </Button>
+      headerActions={
+        <ToolbarControlGroup appearance="borderless" single>
+          <ToolbarButton
+            action={`${id}:refresh`}
+            ariaLabel="Check Again"
+            icon={<LucideIcon icon={RefreshCw} name="refresh-cw" />}
+            disabled={loading}
+          />
+        </ToolbarControlGroup>
       }
     >
       <List gap>

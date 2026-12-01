@@ -24,9 +24,9 @@ Choose **Diagram Renderers** (the plug icon beside Feedback Storage) to see what
 | Local diagram adapter | Each format is **Ready** or **Needs Setup**, with each missing requirement named: the variable to set, whether it is unset, relative or points to no file, and where to install the tool. |
 | Custom renderer | The host cannot tell which formats it supports, so each reads **Not Checked**; every render reports its own failure. |
 
-The report reads the host's environment and checks the paths, and runs nothing. **Check Again** re-reads the paths, so
-a tool installed after Glassbox started is noticed, but a changed variable needs a restart because a running host
-cannot change its environment. Glassbox never installs, approves or runs a tool from the dialog: installation and
+The report reads the host's environment and checks the paths, and runs nothing. The **Check Again** refresh icon
+in the dialog header re-reads the paths to find tools installed since Glassbox started. If you change an environment
+variable, restart Glassbox so the host reads the new value. Glassbox never installs, approves or runs a tool from the dialog: installation and
 trust stay with whoever starts the host. Readiness means the configured file exists, not that it renders, so a real
 render failure still falls back to source and is reported where it happens. The host serves the report at
 `GET /api/v1/settings/renderers`.
