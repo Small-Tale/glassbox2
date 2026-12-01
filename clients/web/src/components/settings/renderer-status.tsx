@@ -1,6 +1,6 @@
 import { Button } from '@kerfjs/ui/button';
+import { ContentItem } from '@kerfjs/ui/content-item';
 import { Disclosure } from '@kerfjs/ui/disclosure';
-import { ListInsetText } from '@kerfjs/ui/list-inset-text';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { Text } from '@kerfjs/ui/text';
 
@@ -14,15 +14,28 @@ function copyPath(id: string, path: string) {
   );
 }
 
-export function renderRendererSetup(id: string, variable: string, path: string | undefined, restart: boolean) {
+export function renderRendererSetup({
+  id,
+  variable,
+  path,
+  restart,
+  embedded = false,
+}: {
+  id: string;
+  variable: string;
+  path?: string;
+  restart: boolean;
+  embedded?: boolean;
+}) {
+  const controlMargins = embedded ? undefined : 'rl';
   return (
-    <Disclosure title="How to set this up" size="compact" appearance="plain">
-      <Text size="compact" wrap="anywhere" controlMargins="rl">
+    <Disclosure title="How to set this up" size="compact" appearance={embedded ? 'embedded' : 'plain'}>
+      <Text size="compact" wrap="anywhere" flush={embedded} controlMargins={controlMargins}>
         {`Set ${variable} to the absolute path of the tool${restart ? ', then restart Glassbox' : ''}.`}
       </Text>
       {path === undefined ? null : (
         <>
-          <Text size="compact" font="monospace" wrap="anywhere" controlMargins="rl">
+          <Text size="compact" font="monospace" wrap="anywhere" flush={embedded} controlMargins={controlMargins}>
             {`Currently ${path}`}
           </Text>
           {copyPath(id, path)}
@@ -42,7 +55,7 @@ export function RendererStatus({ id, renderer }: { id: string; renderer: Readine
             title="No Renderer Configured"
             detail="Diagram files open as source until a trusted renderer is set up."
           />
-          {renderRendererSetup(id, renderer.variable, undefined, true)}
+          {renderRendererSetup({ id, variable: renderer.variable, restart: true })}
         </>
       );
     case 'missing':
@@ -53,12 +66,12 @@ export function RendererStatus({ id, renderer }: { id: string; renderer: Readine
             title="Renderer Not Found"
             detail="The configured renderer is not an absolute path to a file. Diagram files open as source."
           />
-          {renderRendererSetup(id, renderer.variable, renderer.path, true)}
+          {renderRendererSetup({ id, variable: renderer.variable, path: renderer.path, restart: true })}
         </>
       );
     case 'local':
       return (
-        <ListInsetText>
+        <ContentItem>
           <Text weight="strong" flush>
             Local Diagram Adapter
           </Text>
@@ -66,18 +79,18 @@ export function RendererStatus({ id, renderer }: { id: string; renderer: Readine
             Built in; no renderRendererSetup needed.
           </Text>
           {renderer.path === undefined ? null : (
-            <Disclosure title="Location" size="compact" appearance="plain">
-              <Text size="compact" font="monospace" wrap="anywhere" controlMargins="rl">
+            <Disclosure title="Location" size="compact" appearance="embedded">
+              <Text size="compact" font="monospace" wrap="anywhere" flush>
                 {renderer.path}
               </Text>
               {copyPath(id, renderer.path)}
             </Disclosure>
           )}
-        </ListInsetText>
+        </ContentItem>
       );
     case 'custom':
       return (
-        <ListInsetText>
+        <ContentItem>
           <Text weight="strong" flush>
             Custom Renderer
           </Text>
@@ -85,14 +98,14 @@ export function RendererStatus({ id, renderer }: { id: string; renderer: Readine
             Glassbox cannot tell which formats it supports; each render reports its own failure.
           </Text>
           {renderer.path === undefined ? null : (
-            <Disclosure title="Location" size="compact" appearance="plain">
-              <Text size="compact" font="monospace" wrap="anywhere" controlMargins="rl">
+            <Disclosure title="Location" size="compact" appearance="embedded">
+              <Text size="compact" font="monospace" wrap="anywhere" flush>
                 {renderer.path}
               </Text>
               {copyPath(id, renderer.path)}
             </Disclosure>
           )}
-        </ListInsetText>
+        </ContentItem>
       );
   }
 }

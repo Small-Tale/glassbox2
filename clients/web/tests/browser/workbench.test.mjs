@@ -2804,7 +2804,20 @@ test(
         await format(dialog, 'graphviz').getByText('Ready', { exact: true }).waitFor();
         await format(dialog, 'mermaid').getByText('Needs Setup', { exact: true }).waitFor();
         await format(dialog, 'mermaid').getByText('Mermaid CLI executable: not set up.', { exact: true }).waitFor();
-        await format(dialog, 'mermaid').getByText('How to set this up', { exact: true }).click();
+        const location = dialog.getByText('Location', { exact: true });
+        const mermaidSetup = format(dialog, 'mermaid').getByText('How to set this up', { exact: true });
+        const plantumlSetup = format(dialog, 'plantuml').getByText('How to set this up', { exact: true });
+        // GB2-VNW790: the nested disclosure's leading edge aligns with the owning row text.
+        const assertAligned = async (label, disclosure) => {
+          const summary = disclosure.locator('..');
+          const [textBox, summaryBox] = await Promise.all([label.boundingBox(), summary.boundingBox()]);
+          assert(textBox && summaryBox);
+          assert(Math.abs(textBox.x - summaryBox.x) <= 1, 'the disclosure has one content inset');
+        };
+        await location.locator('..').focus();
+        await page.keyboard.press('Enter');
+        await dialog.getByText(tools(scratch).adapter, { exact: true }).waitFor();
+        await mermaidSetup.click();
         await format(dialog, 'mermaid')
           .getByText('Set GLASSBOX_MERMAID_EXECUTABLE to the absolute path of the tool.', { exact: true })
           .waitFor();
@@ -2831,6 +2844,10 @@ test(
           await page.setViewportSize({ width, height: 900 });
           await format(dialog, 'plantuml').waitFor();
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await assertAligned(dialog.getByText('Local Diagram Adapter', { exact: true }), location);
+          await assertAligned(format(dialog, 'mermaid').getByText(/^Mermaid · /u), mermaidSetup);
+          await assertAligned(format(dialog, 'plantuml').getByText(/^PlantUML · /u), plantumlSetup);
+          await capture(page, `GB2-VNW790-renderer-disclosures-${width}`);
         }
 
         // Installing the jar after launch is noticed by Check Again; a variable change would need a restart.

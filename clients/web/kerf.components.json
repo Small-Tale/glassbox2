@@ -1340,10 +1340,10 @@
         "documentation": "docs/ui-conventions.md",
         "uses": [
           "button",
+          "content-item",
           "empty-state",
           "list",
           "list-header",
-          "list-inset-text",
           "renderer-status",
           "state-banner",
           "surface-scaffold",
@@ -2360,7 +2360,7 @@
       "selection": {
         "useWhen": ["Show the configured diagram adapter and the setup or path details it needs."],
         "avoidWhen": ["Open settings or show per-format readiness as a whole."],
-        "uses": ["button", "disclosure", "list-inset-text", "state-banner", "text"],
+        "uses": ["button", "content-item", "disclosure", "state-banner", "text"],
         "demoSource": "src/ux-demo/demos/settings/renderer-status.tsx",
         "documentation": "src/components/settings/README.md"
       }

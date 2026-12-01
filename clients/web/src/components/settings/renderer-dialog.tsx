@@ -1,10 +1,10 @@
 import { Button } from '@kerfjs/ui/button';
+import { ContentItem } from '@kerfjs/ui/content-item';
 import { px } from '@kerfjs/ui/css-values';
 import { deviceClass } from '@kerfjs/ui/device-class';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { List } from '@kerfjs/ui/list';
 import { ListHeader } from '@kerfjs/ui/list-header';
-import { ListInsetText } from '@kerfjs/ui/list-inset-text';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
@@ -81,7 +81,7 @@ export function RendererDialog({
             <RendererStatus id={id} renderer={readiness.renderer} />
             <ListHeader label="Diagram Formats" />
             {readiness.formats.map((format) => (
-              <ListInsetText rootAttributes={{ 'data-renderer-format': format.id }}>
+              <ContentItem rootAttributes={{ 'data-renderer-format': format.id }}>
                 <Text weight="strong" flush>{`${format.name} · ${format.extensions.join(', ')}`}</Text>
                 <Text flush>{states[format.state]}</Text>
                 {format.requirements.map((requirement) => (
@@ -91,13 +91,19 @@ export function RendererDialog({
                     </Text>
                     {requirement.state === 'ok'
                       ? null
-                      : renderRendererSetup(id, requirement.variable, requirement.path, false)}
+                      : renderRendererSetup({
+                          id,
+                          variable: requirement.variable,
+                          path: requirement.path,
+                          restart: false,
+                          embedded: true,
+                        })}
                   </>
                 ))}
                 {format.state === 'needs_setup' ? (
                   <Text tone="quiet" size="compact" wrap="anywhere" flush>{`Install it from ${format.install}`}</Text>
                 ) : null}
-              </ListInsetText>
+              </ContentItem>
             ))}
             <Text tone="quiet" controlMargins="rl">
               Check Again notices a tool installed since Glassbox started. Glassbox never installs or runs a tool from

@@ -550,10 +550,10 @@
       "publicTokens": [],
       "uses": [
         "button",
+        "content-item",
         "empty-state",
         "list",
         "list-header",
-        "list-inset-text",
         "renderer-status",
         "state-banner",
         "surface-scaffold",
@@ -583,8 +583,8 @@
       "publicTokens": [],
       "uses": [
         "button",
+        "content-item",
         "disclosure",
-        "list-inset-text",
         "state-banner",
         "text"
       ],
