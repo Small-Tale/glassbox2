@@ -590,3 +590,35 @@ test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows fil
     assert(!rows.some((row) => row.includes('Highest Risk First')), 'the path tree is back');
   });
 });
+
+test('GB2-QXWCK5 the wrapped discussion anchor shares the comment text edge', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('discussion-inspector');
+    const example = page.locator('[data-demo="discussion-inspector"]').getByRole('region', {
+      name: 'Overflow',
+      exact: true,
+    });
+    const anchor = example.getByText('review.ts · After line 4', { exact: true });
+    const comment = example.getByText(/^Review the sequence that preserves the current revision/u);
+    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+    if (output !== undefined) await mkdir(output, { recursive: true });
+    for (const width of [1440, 940, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await anchor.waitFor();
+      const textLeft = (locator) =>
+        locator.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().left;
+        });
+      const [anchorLeft, commentLeft] = await Promise.all([textLeft(anchor), textLeft(comment)]);
+      assert(Math.abs(anchorLeft - commentLeft) <= 1);
+      if (output !== undefined) {
+        await example.screenshot({
+          path: join(output, `GB2-QXWCK5-discussion-anchor-catalog-${width}.png`),
+          animations: 'disabled',
+        });
+      }
+    }
+  });
+});

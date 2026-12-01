@@ -189,7 +189,7 @@ export function DiscussionInspector({
     <section class="discussion-inspector" aria-label="Discussion">
       <Row wrap vAlign="middle">
         {thread === undefined ? null : <ThreadLabels thread={thread} />}
-        <Text variant="span" wrap="anywhere">
+        <Text variant="span" wrap="anywhere" controlMargins="l">
           {`${anchor.path} · ${anchor.side === 'before' ? 'Before' : 'After'} ${
             anchor.target.kind === 'line' ? `line ${anchor.target.start}` : 'image region'
           }`}

@@ -2558,6 +2558,22 @@ test(
       assert((await replied).ok());
       await page.getByText('1 reply', { exact: true }).waitFor();
       assert.equal(await rowOf(), '3');
+      const anchor = inspector.getByText('m.txt · After line 3', { exact: true });
+      for (const width of [1440, 940, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const overlay = width < 1080;
+        if (overlay) {
+          await inspector.waitFor({ state: 'hidden' });
+          await thread.first().click();
+        }
+        await anchor.waitFor();
+        assert.equal(await anchor.evaluate((element) => getComputedStyle(element).marginLeft), '8px'); // GB2-QXWCK5
+        await capture(page, `GB2-QXWCK5-discussion-anchor-workbench-${width}`);
+        if (overlay) {
+          await page.keyboard.press('Escape');
+          await inspector.waitFor({ state: 'hidden' });
+        }
+      }
 
       // Cancel leaves the thread where it was.
       await inspector.getByRole('button', { name: 'Move Comment', exact: true }).click();
