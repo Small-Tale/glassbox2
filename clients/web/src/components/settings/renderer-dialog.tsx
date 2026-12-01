@@ -6,7 +6,7 @@ import { EmptyState } from '@kerfjs/ui/empty-state';
 import { List } from '@kerfjs/ui/list';
 import { ListHeader } from '@kerfjs/ui/list-header';
 import { StateBanner } from '@kerfjs/ui/state-banner';
-import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
+import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
 
 import { copyText } from './copy-text.js';
@@ -55,14 +55,9 @@ export function RendererDialog({
       bodyInset="none"
       rootAttributes={{ 'data-key': id }}
       footer={
-        <>
-          <Button action={`${id}:refresh`} emphasis="plain" disabled={loading}>
-            Check Again
-          </Button>
-          <Button action={`${id}:close`} emphasis="secondary">
-            Close
-          </Button>
-        </>
+        <Button action={`${id}:refresh`} emphasis="plain" disabled={loading}>
+          Check Again
+        </Button>
       }
     >
       <List gap>
@@ -134,10 +129,6 @@ export function wireRendererDialog(root: HTMLElement, id: string, state: Rendere
         if (modal === null) return;
         void state.refresh();
         openDialog(modal);
-      }
-      if (action === `${id}:close`) {
-        const modal = dialog();
-        if (modal !== null) closeDialog(modal);
       }
       if (action === `${id}:refresh`) void state.refresh();
       if (action === `${id}:copy`) {

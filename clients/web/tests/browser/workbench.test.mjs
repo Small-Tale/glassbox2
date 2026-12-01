@@ -2773,7 +2773,13 @@ test(
         await format(dialog, id).getByText('Needs a Renderer', { exact: true }).waitFor();
       }
       await capture(page, 'renderers-none-1440');
-      await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+      const close = dialog.getByRole('button', { name: 'Close', exact: true });
+      assert.equal(await close.count(), 1); // GB2-XCAB2P
+      await close.click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.getByRole('button', { name: 'Diagram Renderers', exact: true }).click();
+      await dialog.waitFor();
+      await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
     });
 
