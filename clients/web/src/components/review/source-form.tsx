@@ -2,6 +2,7 @@ import '@kerfjs/ui/select/register';
 import './source-form.css';
 
 import { Button } from '@kerfjs/ui/button';
+import { List } from '@kerfjs/ui/list';
 import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { TextField } from '@kerfjs/ui/text-field';
@@ -26,34 +27,38 @@ export function SourceForm({ id, state }: { id: string; state: ReviewSourceState
   );
   return (
     <form id={id} class="source-form" data-review-source-form="">
-      <Select name="source-kind" label="Compare" choices={sourceOptions} value={state.sourceKind.value} />
-      {state.sourceKind.value === 'paths' ? (
-        <>
-          {field('before-path', 'Before Path')}
-          {field('after-path', 'After Path')}
-        </>
-      ) : (
-        <>
-          {field('repository', 'Repository Path')}
-          <Select name="git-mode" label="Git Changes" choices={gitModes} value={state.gitMode.value} />
-          {state.gitMode.value === 'range' ? (
-            <>
-              {field('from-revision', 'From Revision')}
-              {field('to-revision', 'To Revision')}
-            </>
-          ) : null}
-          {state.gitMode.value === 'commit' || state.gitMode.value === 'branch' ? field('revision', 'Revision') : null}
-        </>
-      )}
-      <Button
-        type="submit"
-        tone="brand"
-        emphasis="primary"
-        loading={state.pending.value}
-        disabled={state.pending.value}
-      >
-        Open Comparison
-      </Button>
+      <List gap="xs" controlInsets="rl">
+        <Select name="source-kind" label="Compare" choices={sourceOptions} value={state.sourceKind.value} />
+        {state.sourceKind.value === 'paths' ? (
+          <>
+            {field('before-path', 'Before Path')}
+            {field('after-path', 'After Path')}
+          </>
+        ) : (
+          <>
+            {field('repository', 'Repository Path')}
+            <Select name="git-mode" label="Git Changes" choices={gitModes} value={state.gitMode.value} />
+            {state.gitMode.value === 'range' ? (
+              <>
+                {field('from-revision', 'From Revision')}
+                {field('to-revision', 'To Revision')}
+              </>
+            ) : null}
+            {state.gitMode.value === 'commit' || state.gitMode.value === 'branch'
+              ? field('revision', 'Revision')
+              : null}
+          </>
+        )}
+        <Button
+          type="submit"
+          tone="brand"
+          emphasis="primary"
+          loading={state.pending.value}
+          disabled={state.pending.value}
+        >
+          Open Comparison
+        </Button>
+      </List>
       {state.error.value === '' ? null : <StateBanner tone="danger" urgency="alert" title={state.error.value} />}
     </form>
   );

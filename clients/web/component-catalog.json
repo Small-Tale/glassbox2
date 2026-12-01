@@ -808,6 +808,7 @@
       "publicTokens": [],
       "uses": [
         "button",
+        "list",
         "select",
         "state-banner",
         "text-field"

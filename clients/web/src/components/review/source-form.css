@@ -2,5 +2,6 @@
   display: grid;
   align-content: start;
   gap: 0.5rem;
-  padding: 0.5rem;
+  /* The List insets the inputs and the banner owns its inline margin. */
+  padding-block: 0.5rem;
 }

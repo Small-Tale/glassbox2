@@ -9,6 +9,8 @@ import { resolveUxReviewProject } from '@kerfjs/ui/vite-ux-review';
 import { chromium } from 'playwright';
 import { createServer as createViteServer } from 'vite';
 
+import { assertSourceFormAlignment } from './source-form-alignment.mjs';
+
 let vite;
 let server;
 let browser;
@@ -155,6 +157,26 @@ test('GB2-Q4G2JE the analysis specimen shows an icon next to the provider path',
     assert(path && icon);
     assert(icon.x >= path.x + path.width);
     assert(icon.y < path.y + path.height && icon.y + icon.height > path.y);
+  });
+});
+
+test('GB2-KE7PAG the Source Form error specimen shares the control edges and text guide', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('source-form');
+    const example = page.locator('[data-demo="source-form"]').getByRole('region', { name: 'Error', exact: true });
+    const form = example.locator('form');
+    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+    if (output !== undefined) await mkdir(output, { recursive: true });
+    for (const width of [1440, 940, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await assertSourceFormAlignment(form);
+      if (output !== undefined) {
+        await form.screenshot({
+          path: join(output, `GB2-KE7PAG-source-form-catalog-${width}.png`),
+          animations: 'disabled',
+        });
+      }
+    }
   });
 });
 

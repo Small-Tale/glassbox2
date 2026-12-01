@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium, webkit } from 'playwright';
 
+import { assertSourceFormAlignment } from './source-form-alignment.mjs';
+
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const executable = join(root, 'target', 'debug', `glassbox-server${process.platform === 'win32' ? '.exe' : ''}`);
 const captures = process.env.GLASSBOX_BROWSER_CAPTURES;
@@ -266,6 +268,40 @@ async function withWorkbench(
 
 test('built workbench reviews Git and direct files with persistent preferences', { timeout: 60_000 }, async () => {
   await withWorkbench(exerciseWorkbench);
+});
+
+test('GB2-KE7PAG the Workbench aligns a rejected comparison and accepts a corrected path', async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    await page.goto(url);
+    const form = page.locator('form[data-review-source-form]');
+    const repository = form.getByRole('textbox', { name: 'Repository Path', exact: true });
+    const submit = form.getByRole('button', { name: 'Open Comparison', exact: true });
+    const response = () => page.waitForResponse((result) => result.url().endsWith('/api/v1/review/files'));
+    const rejected = response();
+    await repository.fill(join(dirname(repo), 'missing-repository'));
+    await submit.click();
+    assert.equal((await rejected).ok(), false);
+    await form.getByRole('alert').waitFor();
+
+    for (const width of [1440, 940, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width === 390) {
+        await repository.waitFor({ state: 'hidden' });
+        await page.getByRole('button', { name: 'Show Files', exact: true }).first().click();
+      }
+      await submit.click({ trial: true });
+      await assertSourceFormAlignment(form);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await capture(page, `GB2-KE7PAG-source-form-workbench-${width}`);
+    }
+
+    const corrected = response();
+    await repository.fill(repo);
+    await repository.press('Enter');
+    assert((await corrected).ok());
+    await page.getByRole('treeitem', { name: /bundle\.ts/u }).waitFor();
+    await form.waitFor({ state: 'hidden' });
+  });
 });
 
 test('GB2-EVPW1F opens the requested commit range and selects its first diff', { timeout: 60_000 }, async () => {

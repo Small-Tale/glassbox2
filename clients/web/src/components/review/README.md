@@ -6,6 +6,8 @@ parses startup links. [`review-navigator.tsx`](review-navigator.tsx) shows
 the files, [`file-order.ts`](file-order.ts) orders them, and
 [`review-progress.ts`](review-progress.ts) tracks reviewed marks.
 [`review-workbench.tsx`](review-workbench.tsx) composes the review regions.
+[`source-form.tsx`](source-form.tsx) groups the fields and Open Comparison in
+a Kerf List so they share the alert's border and text columns (GB2-KE7PAG).
 
 [`review-history.ts`](review-history.ts) records visits and scroll position.
 [`definition-navigation.ts`](definition-navigation.ts) opens linked
