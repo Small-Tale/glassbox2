@@ -314,7 +314,7 @@ test('built workbench reviews Git and direct files with persistent preferences',
   await withWorkbench(exerciseWorkbench);
 });
 
-test('GB2-KE7PAG the Workbench aligns a rejected comparison and accepts a corrected path', async () => {
+test('GB2-KE7PAG GB2-3RFH8Q a rejected comparison survives Files dismissal and accepts a corrected path', async () => {
   await withWorkbench(async (page, url, { repo }) => {
     await page.goto(url);
     const form = page.locator('form[data-review-source-form]');
@@ -337,6 +337,10 @@ test('GB2-KE7PAG the Workbench aligns a rejected comparison and accepts a correc
       await assertSourceFormAlignment(form);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       await capture(page, `GB2-KE7PAG-source-form-workbench-${width}`);
+      if (width === 390) {
+        await page.keyboard.press('Escape');
+        await repository.waitFor({ state: 'hidden' });
+      }
     }
 
     const corrected = response();
