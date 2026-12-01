@@ -53,6 +53,17 @@ async function withCatalog(run) {
   }
 }
 
+function specimenTextOffset(locator) {
+  return locator.evaluate((text) => {
+    const label = text.closest('section').querySelector('[data-catalog-example-label] [data-component="text"]');
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const labelStart = range.getBoundingClientRect().x;
+    range.selectNodeContents(text);
+    return range.getBoundingClientRect().x - labelStart;
+  });
+}
+
 test('GB2-DVQ6Z1 Capture Region hands off the displayed catalog entry and page', async () => {
   await withCatalog(async (page, visit) => {
     await visit('saved-review-dialog');
@@ -438,21 +449,29 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
 });
 
 // GB2-8T670B: the More Tools demo shows the menu in a narrow toolbar and each entry answers.
+test('GB2-FGQ8J3 the analysis settings status aligns through activation and reset', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('analysis-settings-action');
+    const demo = page.locator('[data-demo="analysis-settings-action"]');
+    const populated = demo.getByRole('region', { name: 'Populated', exact: true });
+    const status = populated.getByRole('status');
+    await status.getByText('Ready.', { exact: true }).waitFor();
+    assert(Math.abs(await specimenTextOffset(status)) <= 1);
+    await populated.getByRole('button', { name: 'AI Settings', exact: true }).click();
+    await status.getByText('Open action dispatched.', { exact: true }).waitFor();
+    assert(Math.abs(await specimenTextOffset(status)) <= 1);
+    await demo.getByRole('button', { name: 'Reset Example', exact: true }).click();
+    await status.getByText('Ready.', { exact: true }).waitFor();
+  });
+});
+
 test('GB2-8T670B GB2-BAV9T8 the More Tools demo records the chosen entry on the text guide', async () => {
   await withCatalog(async (page, visit) => {
     await visit('comparison-tools-menu');
     const demo = page.locator('[data-demo="comparison-tools-menu"]');
     const result = demo.locator('[data-demo-tools-result]');
     await result.getByText('Nothing chosen yet.').waitFor();
-    const offset = await result.evaluate((text) => {
-      const label = text.closest('section').querySelector('[data-catalog-example-label] [data-component="text"]');
-      const range = document.createRange();
-      range.selectNodeContents(label);
-      const labelStart = range.getBoundingClientRect().x;
-      range.selectNodeContents(text);
-      return range.getBoundingClientRect().x - labelStart;
-    });
-    assert(Math.abs(offset) <= 1, 'the status text follows the specimen label');
+    assert(Math.abs(await specimenTextOffset(result)) <= 1, 'the status text follows the specimen label');
     const example = demo.getByRole('region', { name: 'Narrow Toolbar', exact: true });
     const tools = example.getByRole('button', { name: 'More Tools', exact: true });
     await tools.waitFor();

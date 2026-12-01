@@ -16,7 +16,9 @@ export function AnalysisSettingsActionDemo() {
         populated: (
           <>
             <Toolbar label="AI Settings" trailing={<AnalysisSettingsAction id={id} />} />
-            <Text role="status">{activated.value ? 'Open action dispatched.' : 'Ready.'}</Text>
+            <Text role="status" controlMargins="rl">
+              {activated.value ? 'Open action dispatched.' : 'Ready.'}
+            </Text>
           </>
         ),
         overflow: <Toolbar label="AI Settings" trailing={<AnalysisSettingsAction id={id} />} />,
