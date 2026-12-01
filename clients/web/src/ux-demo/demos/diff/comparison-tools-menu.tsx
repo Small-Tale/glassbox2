@@ -38,7 +38,7 @@ export function ComparisonToolsMenuDemo() {
         />
       </CatalogExample>
       <CatalogExample label="Chosen Entry">
-        <Text role="status" rootAttributes={{ 'data-demo-tools-result': '' }}>
+        <Text role="status" controlMargins="rl" rootAttributes={{ 'data-demo-tools-result': '' }}>
           {chosen.value}
         </Text>
       </CatalogExample>

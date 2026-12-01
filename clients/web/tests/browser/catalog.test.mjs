@@ -425,12 +425,21 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
 });
 
 // GB2-8T670B: the More Tools demo shows the menu in a narrow toolbar and each entry answers.
-test('GB2-8T670B the More Tools demo opens its menu and records the chosen entry', async () => {
+test('GB2-8T670B GB2-BAV9T8 the More Tools demo records the chosen entry on the text guide', async () => {
   await withCatalog(async (page, visit) => {
     await visit('comparison-tools-menu');
     const demo = page.locator('[data-demo="comparison-tools-menu"]');
     const result = demo.locator('[data-demo-tools-result]');
     await result.getByText('Nothing chosen yet.').waitFor();
+    const offset = await result.evaluate((text) => {
+      const label = text.closest('section').querySelector('[data-catalog-example-label] [data-component="text"]');
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const labelStart = range.getBoundingClientRect().x;
+      range.selectNodeContents(text);
+      return range.getBoundingClientRect().x - labelStart;
+    });
+    assert(Math.abs(offset) <= 1, 'the status text follows the specimen label');
     const example = demo.getByRole('region', { name: 'Narrow Toolbar', exact: true });
     const tools = example.getByRole('button', { name: 'More Tools', exact: true });
     await tools.waitFor();
