@@ -143,3 +143,5 @@ browser job. Compare artifacts from the same machine because operating systems r
   CI retains divergent PNG or SVG files in `demo-repeat-failures` inside its browser artifact (`GB2-Q71QW4`).
   If the Symbol Outline toolbar action times out, it also retains a viewport PNG and accessibility snapshot
   in `demo-readiness-failures` for diagnosis (`GB2-FREP7J`).
+  The Review Analysis scene waits for the job started by the selected order to report its terminal result
+  before checking the pressed order control and rendered file section (`GB2-KWETHD`).

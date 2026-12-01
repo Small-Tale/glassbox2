@@ -176,6 +176,47 @@ async function retainOutlineTimeout(page) {
   ]);
 }
 
+async function selectAnalysisOrder(page, order) {
+  const endpoint = '/api/v1/review/analysis';
+  const label = order === 'risk' ? 'Risk' : 'Narrative';
+  const control = page.getByRole('group', { name: 'Order Files', exact: true });
+  const started = page
+    .waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === endpoint &&
+        response.request().method() === 'POST' &&
+        response.request().postDataJSON()?.mode === order,
+    )
+    .then(async (response) => {
+      if (!response.ok()) throw new Error(`Starting the ${order} analysis returned HTTP ${response.status()}`);
+      const { id } = await response.json();
+      if (!Number.isSafeInteger(id)) throw new Error(`Starting the ${order} analysis returned no job ID`);
+      return id;
+    });
+  // GB2-KWETHD: give the real provider job its own deadline before checking the rendered order.
+  const completed = page.waitForResponse(
+    async (response) => {
+      const path = new URL(response.url()).pathname;
+      if (response.request().method() !== 'GET' || !path.startsWith(`${endpoint}/`)) return false;
+      if (path !== `${endpoint}/${await started}`) return false;
+      return !response.ok() || (await response.json()).status !== 'running';
+    },
+    { timeout: 30_000 },
+  );
+  const [response] = await Promise.all([
+    completed,
+    started,
+    control.getByRole('button', { name: label, exact: true }).click(),
+  ]);
+  if (!response.ok()) throw new Error(`Reading the ${order} analysis returned HTTP ${response.status()}`);
+  const { status, message } = await response.json();
+  if (status !== 'complete' && status !== 'partial') {
+    throw new Error(`The ${order} analysis ended with status ${status}.${message ? ` ${message}` : ''}`);
+  }
+  await control.getByRole('button', { name: label, exact: true, pressed: true }).waitFor();
+  await readyStates[`analysis-${order}`](page);
+}
+
 const stepRunners = {
   async 'open-comparison'(page, _step, context) {
     await openComparison(page, context.paths.changed);
@@ -295,9 +336,8 @@ const stepRunners = {
       .getByRole('treeitem', { name: new RegExp(step.name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u') })
       .click();
   },
-  async 'order-files'(page, step) {
-    await page.getByRole('button', { name: step.order === 'risk' ? 'Risk' : 'Narrative', exact: true }).click();
-    await readyStates[`analysis-${step.order}`](page);
+  'order-files'(page, { order }) {
+    return selectAnalysisOrder(page, order);
   },
   async 'open-ai-note'(page) {
     await page.getByRole('button', { name: /AI note.*resolved notes/u }).click();

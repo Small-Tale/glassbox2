@@ -71,7 +71,11 @@ for (const scene of scenes) {
     // The captured text stays readable through the SVG's accessible labels.
     assert(svg.includes(scene.id === 'direct-comparison' ? 'aria-label="release-notes.txt' : 'aria-label="Fieldnotes'));
     if (scene.id === 'review-analysis') {
-      assert(svg.includes('aria-label="Highest Risk First"'), 'shows the risk order');
+      assert.match(
+        accessibleText(svg),
+        /Highest Risk First review\.ts .*? Medium Risk .*? Not Analyzed mark\.svg\b/u,
+        'GB2-KWETHD shows the completed risk result and keeps the unanalyzed file',
+      );
       assert(svg.includes('aria-label="the previous summary"'), 'shows the cited note');
     }
     if (scene.id === 'review-outline') {
