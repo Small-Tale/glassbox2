@@ -652,26 +652,41 @@ test('GB2-VEZ1K6 Thread Labels follows the catalog badge guides in both specimen
         'Persistence Guarantees',
       ],
     };
+    await demo.getByRole('region', { name: 'Overflow', exact: true }).waitFor();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
     for (const width of [1440, 900, 400, 1440]) {
       await page.setViewportSize({ width, height: 800 });
+      await page.waitForFunction((expected) => window.innerWidth === expected, width);
       for (const [name, labels] of Object.entries(specimens)) {
         const region = demo.getByRole('region', { name, exact: true });
-        await region.waitFor();
-        const heading = await region.getByText(name, { exact: true }).evaluate((node) => {
-          const textRange = document.createRange();
-          textRange.selectNodeContents(node);
-          return textRange.getBoundingClientRect().left;
+        // GB2-E2A7GE: the responsive catalog rail can move between separate geometry queries.
+        const geometry = await region.evaluate((section) => {
+          const textLeft = (element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getBoundingClientRect().left;
+          };
+          const heading = section.querySelector('[data-catalog-example-label] [data-component="text"]');
+          return {
+            viewport: window.innerWidth,
+            specimenLeft: section.getBoundingClientRect().left,
+            heading: heading === null ? null : { label: heading.textContent?.trim(), left: textLeft(heading) },
+            badges: Array.from(section.querySelectorAll('[data-component="badge"]'), (badge) => {
+              const box = badge.getBoundingClientRect();
+              return { label: badge.textContent?.trim(), left: box.left, width: box.width, textLeft: textLeft(badge) };
+            }),
+          };
         });
-        const specimen = await region.boundingBox();
-        assert(specimen);
+        const observed = `${name}, expected viewport ${width}: ${JSON.stringify(geometry)}`;
+        assert.equal(geometry.viewport, width, observed);
+        assert.equal(geometry.heading?.label, name, observed);
         for (const label of labels) {
-          const { border, text } = await region.getByText(label, { exact: true }).evaluate((node) => {
-            const textRange = document.createRange();
-            textRange.selectNodeContents(node);
-            return { border: node.getBoundingClientRect().left, text: textRange.getBoundingClientRect().left };
-          });
-          assert.equal(border - specimen.x, 8, `${name} aligns the ${label} badge with the control column`);
-          assert(Math.abs(text - heading) <= 3, `${name} keeps ${label} near the heading text guide`);
+          const badge = geometry.badges.find((candidate) => candidate.label === label);
+          assert(badge?.width > 0, `Missing rendered ${label} badge: ${observed}`);
+          assert.equal(badge.left - geometry.specimenLeft, 8, `${label} badge control column: ${observed}`);
+          assert(Math.abs(badge.textLeft - geometry.heading.left) <= 3, `${label} heading text guide: ${observed}`);
         }
       }
     }
