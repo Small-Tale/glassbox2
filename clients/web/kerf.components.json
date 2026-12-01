@@ -1067,7 +1067,7 @@
       },
       "accessibility": {
         "obligations": [
-          "Name the dialog, announce loading and recovery errors, and confirm deletion in an alert dialog."
+          "Name the dialog, support header Close and Escape, announce loading and recovery errors, and confirm deletion in an alert dialog."
         ]
       },
       "diagnostics": [],

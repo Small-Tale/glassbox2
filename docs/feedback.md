@@ -139,7 +139,8 @@ uses the ordered input paths. A saved review can be opened when the comparison
 has no active feedback bundle. The dialog also lists active discussions whose
 files have left the changed-file list. Choose a path to read or edit its stale
 threads in the Inspector. Cleanup removes the editable snapshot and its
-Markdown together, and skips a reopened bundle while it is active.
+Markdown together, and skips a reopened bundle while it is active. Use
+the header Close button or Escape to dismiss Saved Reviews (`GB2-JBF9HY`).
 
 Open a saved review's overflow menu and choose **Delete…** to remove just that review
 (`HS2-42A696`). An alert dialog first asks for confirmation (Cancel keeps it), then

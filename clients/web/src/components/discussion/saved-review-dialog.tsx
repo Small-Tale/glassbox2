@@ -27,7 +27,7 @@ function savedAt(review: SavedReview) {
   return new Date(review.updated_at * 1000).toLocaleString();
 }
 
-// HS2-42A696 and GB2-FRH9JJ: a single-pane DialogSurface (header, body, footer) whose body is a
+// HS2-42A696 and GB2-FRH9JJ: a single-pane DialogSurface whose body is a
 // List of Kerf rows, so the dialog owns every inset and the app adds no CSS of its own.
 export function SavedReviewDialog({
   id,
@@ -56,11 +56,6 @@ export function SavedReviewDialog({
         preferredWidth={px(500)}
         bodyInset="none"
         rootAttributes={{ 'data-key': id }}
-        footer={
-          <Button action={`${id}:close`} emphasis="secondary">
-            Close
-          </Button>
-        }
       >
         <List gap>
           {error === '' || confirming !== null ? null : (
@@ -168,7 +163,6 @@ export function wireSavedReviewDialog(
       const modal = dialog();
       const source = getSource();
       if (action === undefined || modal === null || source === null) return;
-      if (action === `${id}:close`) closeDialog(modal);
       if (action.startsWith(`${id}:ask-delete:`)) {
         const review = state.view.value?.reviews.find((item) => item.id === action.slice(`${id}:ask-delete:`.length));
         const confirmation = dialog(`${id}-delete`);

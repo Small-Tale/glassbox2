@@ -105,6 +105,15 @@ test('GB2-EZ11TB the export catalog specimen searches beyond the recent picker',
   });
 });
 
+test('GB2-JBF9HY the populated Saved Reviews specimen has one Close button', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('saved-review-dialog');
+    const example = page.getByRole('region', { name: 'Reopen and Find Stale Discussions', exact: true });
+    await example.getByText('review-Example', { exact: true }).waitFor();
+    assert.equal(await example.getByRole('button', { name: 'Close', exact: true }).count(), 1);
+  });
+});
+
 test('GB2-4883VJ a focused source form can submit, reset and submit again', async () => {
   await withCatalog(async (page, visit) => {
     await visit('source-form');

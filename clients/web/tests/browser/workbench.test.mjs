@@ -1514,6 +1514,28 @@ test('HS2-42A696 saved reviews delete one confirmed review and keep the others',
     assert.equal((await bundles()).length, 1);
     await capture(page, 'saved-reviews-delete-after');
 
+    // GB2-JBF9HY: the list has one header Close, and Escape also dismisses the modal.
+    const close = dialog.getByRole('button', { name: 'Close', exact: true });
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      await restore.waitFor();
+      assert.equal(await close.count(), 1);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await capture(page, `GB2-JBF9HY-saved-reviews-${index}-${width}`);
+      if (width === 390) {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await capture(page, 'GB2-JBF9HY-saved-reviews-dark-390');
+        await page.emulateMedia({ colorScheme: 'light' });
+      }
+    }
+    await close.click();
+    await dialog.waitFor({ state: 'hidden' });
+    await openSaved();
+    await restore.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await openSaved();
+
     // The remaining review still opens, and an open review offers no delete.
     await restore.click();
     await dialog.getByText('This comparison has an open review.').waitFor();
