@@ -41,6 +41,8 @@ Run `npm run prod:rebuild` from `clients/web` for optimized binaries and web
 assets. The last rebuild selects the installed CLI’s profile. See the
 [host guide](hosting.md#local-rebuild-and-launch) for launch behavior and the
 [Git review requirements](git-review.md) for what each comparison mode reads.
+Running `glassbox-cli` with no arguments inside a checkout opens its unstaged
+changes. Outside a checkout it opens the Workbench's source picker.
 
 ## Follow the review from source to screen
 
@@ -57,7 +59,8 @@ assets. The last rebuild selects the installed CLI’s profile. See the
    with Git mode `range`. [The review handlers](../crates/glassbox-server/src/review_files.rs)
    call [the comparison crate’s `review_git`](../crates/glassbox-comparison/src/git.rs).
    Its range case compares the two resolved trees and returns the changed-file list.
-3. `openRange` sets the selected file after a successful list response. The
+3. `openRange` asks the shared source loader to select the first file when the
+   list loads. The
    [selected diff effect](../clients/web/src/components/diff/selected-diff.ts)
    sends `POST /api/v1/review/file` with the source, file index, and path. The
    handler validates the index and path, then asks the
@@ -67,10 +70,10 @@ assets. The last rebuild selects the installed CLI’s profile. See the
 
 ## Change the initial selection
 
-Start in [`openRange` in `review-source.ts`](../clients/web/src/components/review/review-source.ts).
-The selection rule checks that the request’s source is still active and that
-the file list has entries before assigning index `0`. Keep those two checks
-when changing which file opens. An empty range leaves selection unset, and
+Start in [`open` in `review-source.ts`](../clients/web/src/components/review/review-source.ts).
+The loader discards superseded requests and assigns index `0` only when there
+are changed files and the launch requests initial selection. Both `openRange`
+and `openUnstaged` request it. An empty comparison leaves selection unset, so
 the selected diff effect waits for a valid selection before fetching content.
 
 | To verify…                                                             | Use this test                                                                                                                                                                                                        |

@@ -1,8 +1,10 @@
 # CLI source
 
 [`main.rs`](main.rs) routes CLI invocations. The locally installed browser
-launcher resolves two commits in [`local_review.rs`](local_review.rs) and
-asks the matching server build to open the review. Git options and explicit
+launcher resolves two commits or discovers the worktree root in
+[`local_review.rs`](local_review.rs) and asks the matching server build to
+open the review. Without arguments it opens unstaged changes inside Git or
+the source picker outside Git. Git options and explicit
 client overrides go through the Git difftool path documented in the
 [Git review guide](../../../docs/git-review.md).
 

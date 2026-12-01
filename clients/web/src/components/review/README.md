@@ -13,8 +13,8 @@ definitions, and [`symbol-outline.ts`](symbol-outline.ts) loads declarations
 for the chosen side. The [diff folder](../diff/README.md) owns the content once
 a file is selected.
 
-To change the first selected file, start at `openRange` in
-[`review-source.ts`](review-source.ts) and keep the active-source and
+To change the first selected file, start at `open` in
+[`review-source.ts`](review-source.ts) and keep the request-order and
 nonempty-list checks. Run `node --test tests/review-source.test.mjs tests/review-history.test.mjs`
 from `clients/web`. The [commit-range walkthrough](../../../../../docs/developer-guide.md#change-the-initial-selection)
 shows the related built Workbench case.
