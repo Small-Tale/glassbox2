@@ -223,6 +223,7 @@ mount(root, () => {
     />
   );
   let comparisonToolbar;
+  let comparisonToolbarEnd;
   if (snapshot) {
     comparison = <TextDiff hunks={[]} path={definition.path} state={textDiff} definition={definition} snapshot />;
   } else if (file !== undefined) {
@@ -282,10 +283,18 @@ mount(root, () => {
           ) : (
             <EmptyState title="No Text Changes" />
           );
+        comparisonToolbarEnd = (
+          <DiffFindControls
+            id={findId}
+            state={find}
+            readout={findReadout(found)}
+            matches={found.matches.length}
+            fieldPlacement="end"
+          />
+        );
         comparisonToolbar = (
           <>
             <TextDiffToolbar id={diffToolbarId} state={textDiff} />
-            <DiffFindControls id={findId} state={find} readout={findReadout(found)} matches={found.matches.length} />
             <ComparisonToolsMenu
               id={toolsId}
               tools={[
@@ -413,6 +422,7 @@ mount(root, () => {
         }
         comparison={comparison}
         comparisonToolbar={comparisonToolbar}
+        comparisonToolbarEnd={comparisonToolbarEnd}
         comparisonNavigation={
           review === null ? undefined : (
             <ToolbarControlGroup label="Review History" content="icon">

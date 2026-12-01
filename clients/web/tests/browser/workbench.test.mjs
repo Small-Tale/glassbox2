@@ -2589,6 +2589,34 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
     const marks = page.locator('.text-diff mark[data-find]');
     const current = page.locator('.text-diff mark[data-find="current"]');
     const field = page.getByRole('searchbox', { name: 'Find in Diff' });
+    const findGroup = page.locator('header[aria-label="Comparison"]').getByRole('group', {
+      name: 'Find in Diff',
+      exact: true,
+    });
+    async function assertFindAtRight() {
+      await findGroup.waitFor();
+      // GB2-WSVY2Y: compare the visible Find group with its actual trailing toolbar siblings.
+      const geometry = await page.evaluate(() => {
+        const toolbar = document.querySelector('header[aria-label="Comparison"]');
+        const group = toolbar?.querySelector('[data-component="toolbar-control-group"][aria-label="Find in Diff"]');
+        if (!group?.checkVisibility()) return null;
+        return {
+          edge: group.getBoundingClientRect().right,
+          boundary: toolbar.getBoundingClientRect().right,
+          siblings: Array.from(group.parentElement.children)
+            .filter((peer) => peer !== group && peer.checkVisibility())
+            .map((peer) => ({ name: peer.getAttribute('aria-label'), right: peer.getBoundingClientRect().right })),
+        };
+      });
+      assert(geometry, 'the rightmost Find group is visible');
+      const observed = JSON.stringify(geometry);
+      assert(geometry.edge > 0 && geometry.edge <= geometry.boundary, observed);
+      assert(
+        geometry.siblings.every(({ right }) => right <= geometry.edge + 1),
+        observed,
+      );
+      assert(geometry.boundary - geometry.edge <= 20, observed);
+    }
     // The readout can also sit in a polite live region, so wait for a visible element with exactly this text.
     const readout = (text) => ({
       waitFor: () =>
@@ -2619,15 +2647,23 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
     // Nothing is marked or counted before a search; the previous and next buttons stay but cannot act.
     assert.equal(await marks.count(), 0);
     assert.equal(await button('Next Match').isDisabled(), true);
+    for (const width of [1440, 940, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await findGroup.getByRole('button', { name: 'Find in Diff', exact: true }).waitFor();
+      await assertFindAtRight();
+      await capture(page, `GB2-WSVY2Y-find-collapsed-${width}`);
+    }
 
     // Ctrl+F opens the field with focus in it; the matches ignore case and cover the lines shown.
     await page.keyboard.press('Control+f');
     await field.waitFor();
+    await assertFindAtRight();
     await page.keyboard.type('needle');
     await readout('1 of 3').waitFor();
     assert.equal(await marks.count(), 3);
     assert.equal(await current.count(), 1);
     assert.equal(await currentLine(), '30');
+    await capture(page, 'GB2-WSVY2Y-find-open-1440');
     await capture(page, 'find-inline-1440');
     await page.emulateMedia({ colorScheme: 'dark' });
     await capture(page, 'find-inline-dark-1440');
@@ -2673,7 +2709,9 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
     for (const width of [940, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await field.waitFor();
+      await assertFindAtRight();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await capture(page, `GB2-WSVY2Y-find-open-${width}`);
       await capture(page, `find-split-${width}`);
     }
 

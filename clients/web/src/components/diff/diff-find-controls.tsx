@@ -13,56 +13,59 @@ export function DiffFindControls({
   state,
   readout,
   matches,
+  fieldPlacement = 'start',
 }: {
   id: string;
   state: FindState;
   readout: string;
   matches: number;
+  fieldPlacement?: 'start' | 'end';
 }) {
   const open = state.open.value;
-  return (
-    <>
-      <ToolbarControlGroup
-        single
-        content="search"
-        expanded={open}
-        label="Find in Diff"
-        sizing="grow"
-        growBasis="14rem"
-        // Collapsed and narrow, Find is a More Tools entry; open, its field stays where it can be typed in (GB2-8T670B).
-        hideBelow={open ? undefined : toolsCollapseBelow}
-      >
-        <SearchField
-          id={`${id}-field`}
-          label="Find in Diff"
-          presentation="toolbar-group"
-          collapsible
-          expanded={open}
-          placeholder="Find in Shown Lines"
-          query={state.query.value}
-          revision={state.revision.value}
-          resultText={readout}
-          clearAction={`${id}:clear`}
-        />
-      </ToolbarControlGroup>
-      <ToolbarControlGroup label="Find Matches" content="icon" hideBelow={toolsCollapseBelow}>
-        <ToolbarButton
-          action={`${id}:previous`}
-          disabled={matches === 0}
-          ariaLabel="Previous Match"
-          title="Previous Match (Shift+Enter)"
-          icon={<LucideIcon icon={ChevronUp} name="chevron-up" />}
-        />
-        <ToolbarButton
-          action={`${id}:next`}
-          disabled={matches === 0}
-          ariaLabel="Next Match"
-          title="Next Match (Enter)"
-          icon={<LucideIcon icon={ChevronDown} name="chevron-down" />}
-        />
-      </ToolbarControlGroup>
-    </>
+  const steps = (
+    <ToolbarControlGroup label="Find Matches" content="icon" hideBelow={toolsCollapseBelow}>
+      <ToolbarButton
+        action={`${id}:previous`}
+        disabled={matches === 0}
+        ariaLabel="Previous Match"
+        title="Previous Match (Shift+Enter)"
+        icon={<LucideIcon icon={ChevronUp} name="chevron-up" />}
+      />
+      <ToolbarButton
+        action={`${id}:next`}
+        disabled={matches === 0}
+        ariaLabel="Next Match"
+        title="Next Match (Enter)"
+        icon={<LucideIcon icon={ChevronDown} name="chevron-down" />}
+      />
+    </ToolbarControlGroup>
   );
+  const field = (
+    <ToolbarControlGroup
+      single
+      content="search"
+      expanded={open}
+      label="Find in Diff"
+      sizing="grow"
+      growBasis="14rem"
+      // Collapsed and narrow, Find is a More Tools entry; open, its field stays where it can be typed in (GB2-8T670B).
+      hideBelow={open ? undefined : toolsCollapseBelow}
+    >
+      <SearchField
+        id={`${id}-field`}
+        label="Find in Diff"
+        presentation="toolbar-group"
+        collapsible
+        expanded={open}
+        placeholder="Find in Shown Lines"
+        query={state.query.value}
+        revision={state.revision.value}
+        resultText={readout}
+        clearAction={`${id}:clear`}
+      />
+    </ToolbarControlGroup>
+  );
+  return <>{fieldPlacement === 'start' ? [field, steps] : [steps, field]}</>;
 }
 
 /**

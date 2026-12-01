@@ -67,7 +67,8 @@ follows Kerf Tree List. Selection drives the central filename heading.
 Side by Side and Inline share one normal-size Lucide toolbar group.
 Wrap has its own group and keeps its state when switching layouts or
 resizing (`HS2-RVP90A`). Both layouts annotate their before and after
-line numbers for downstream review threads.
+line numbers for downstream review threads. Find sits at the right edge
+of the comparison toolbar whenever its trigger or field is visible (`GB2-WSVY2Y`).
 
 ### Narrow widths (`GB2-8T670B`, UX evaluation R2)
 

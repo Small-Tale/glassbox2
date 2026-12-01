@@ -26,6 +26,7 @@ interface ReviewWorkbenchProps {
   comparison: SafeHtml;
   comparisonNavigation?: SafeHtml;
   comparisonToolbar?: SafeHtml;
+  comparisonToolbarEnd?: SafeHtml;
   comparisonHeader?: SafeHtml;
   footerSettings?: SafeHtml;
   footerStatus?: SafeHtml;
@@ -42,6 +43,7 @@ export function ReviewWorkbench({
   comparison,
   comparisonNavigation,
   comparisonToolbar,
+  comparisonToolbarEnd,
   comparisonHeader,
   footerSettings,
   footerStatus,
@@ -59,6 +61,7 @@ export function ReviewWorkbench({
         mainHeader={comparisonHeader}
         mainToolbar={{
           label: 'Comparison',
+          end: comparisonToolbarEnd,
           responsive: 'wrap',
           leading: (
             <>
