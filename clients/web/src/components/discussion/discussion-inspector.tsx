@@ -278,7 +278,7 @@ export function DiscussionInspector({
             </div>
           )}
           {thread?.anchor.target.kind !== 'line' ? null : state.moving.value === null ? (
-            <Row wrap controlInsets="trbl" rootAttributes={{ 'data-key': 'discussion-move-open' }}>
+            <Row wrap controlInsets="trb" rootAttributes={{ 'data-key': 'discussion-move-open' }}>
               <Button action="discussion-move" emphasis="plain" tone="brand" disabled={state.pending.value}>
                 Move Comment
               </Button>

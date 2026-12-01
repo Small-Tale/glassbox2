@@ -644,7 +644,7 @@ test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows fil
   });
 });
 
-test('GB2-QXWCK5 the wrapped discussion anchor shares the comment text edge', async () => {
+test('GB2-QXWCK5 GB2-S112TA the discussion inspector aligns the anchor and Move Comment', async () => {
   await withCatalog(async (page, visit) => {
     await visit('discussion-inspector');
     const example = page.locator('[data-demo="discussion-inspector"]').getByRole('region', {
@@ -653,6 +653,8 @@ test('GB2-QXWCK5 the wrapped discussion anchor shares the comment text edge', as
     });
     const anchor = example.getByText('review.ts · After line 4', { exact: true });
     const comment = example.getByText(/^Review the sequence that preserves the current revision/u);
+    const moveComment = example.getByRole('button', { name: 'Move Comment', exact: true });
+    const replyAuthor = example.getByRole('textbox', { name: 'Reply Author', exact: true });
     const output = process.env.GLASSBOX_BROWSER_CAPTURES;
     if (output !== undefined) await mkdir(output, { recursive: true });
     for (const width of [1440, 940, 390, 1440]) {
@@ -669,6 +671,20 @@ test('GB2-QXWCK5 the wrapped discussion anchor shares the comment text edge', as
       if (output !== undefined) {
         await example.screenshot({
           path: join(output, `GB2-QXWCK5-discussion-anchor-catalog-${width}.png`),
+          animations: 'disabled',
+        });
+      }
+      await moveComment.hover();
+      assert(await moveComment.evaluate((element) => element.matches(':hover')));
+      const [moveBox, fieldBox] = await Promise.all([
+        moveComment.boundingBox(),
+        replyAuthor.locator('..').boundingBox(),
+      ]);
+      assert(moveBox && fieldBox);
+      assert(Math.abs(moveBox.x - fieldBox.x) <= 1);
+      if (output !== undefined) {
+        await example.screenshot({
+          path: join(output, `GB2-S112TA-move-comment-hover-catalog-${width}.png`),
           animations: 'disabled',
         });
       }

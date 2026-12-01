@@ -2559,6 +2559,8 @@ test(
       await page.getByText('1 reply', { exact: true }).waitFor();
       assert.equal(await rowOf(), '3');
       const anchor = inspector.getByText('m.txt · After line 3', { exact: true });
+      const moveComment = inspector.getByRole('button', { name: 'Move Comment', exact: true });
+      const replyAuthor = inspector.getByRole('textbox', { name: 'Reply Author', exact: true });
       for (const width of [1440, 940, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         const overlay = width < 1080;
@@ -2569,6 +2571,15 @@ test(
         await anchor.waitFor();
         assert.equal(await anchor.evaluate((element) => getComputedStyle(element).marginLeft), '8px'); // GB2-QXWCK5
         await capture(page, `GB2-QXWCK5-discussion-anchor-workbench-${width}`);
+        await moveComment.hover();
+        assert(await moveComment.evaluate((element) => element.matches(':hover')));
+        const [moveBox, authorBox] = await Promise.all([
+          moveComment.boundingBox(),
+          replyAuthor.locator('..').boundingBox(),
+        ]);
+        assert(moveBox && authorBox);
+        assert(Math.abs(moveBox.x - authorBox.x) <= 1); // GB2-S112TA
+        await capture(page, `GB2-S112TA-move-comment-hover-workbench-${width}`);
         if (overlay) {
           await page.keyboard.press('Escape');
           await inspector.waitFor({ state: 'hidden' });
@@ -2576,7 +2587,8 @@ test(
       }
 
       // Cancel leaves the thread where it was.
-      await inspector.getByRole('button', { name: 'Move Comment', exact: true }).click();
+      await moveComment.focus();
+      await page.keyboard.press('Enter');
       const line = inspector.getByRole('spinbutton', { name: 'Move to Line' });
       assert.equal(await line.inputValue(), '3');
       await line.fill('5');
