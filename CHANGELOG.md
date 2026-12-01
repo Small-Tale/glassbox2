@@ -7,6 +7,7 @@
 - Keep Files Reviewed in the Changed Files sidebar footer as you scroll the file list (`GB2-B9XP5J`).
 - Move the Change action next to the branch in Changed Files (`GB2-Z07HBE`).
 - Change the comparison source in a dedicated dialog over the current diff (`GB2-J2XKG7`).
+- Switch between Git Repository and Files or Folders directly in the Comparison Source dialog (`GB2-EF1RN3`).
 - Align the review branch and comparison description, and tighten their vertical gap (`GB2-Y0TYF5`, `GB2-1ARCKX`).
 - Put Previous and Next File Visit before the filename in the comparison toolbar (`GB2-PN1BAW`).
 - Put Symbol Outline between the file-visit controls and filename (`GB2-ECR1PB`).

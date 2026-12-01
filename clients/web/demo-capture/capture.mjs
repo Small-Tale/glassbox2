@@ -281,8 +281,10 @@ const stepRunners = {
   },
   async 'open-direct-comparison'(page, step, context) {
     await ensureComparisonSource(page);
-    await page.getByRole('combobox', { name: 'Compare' }).click();
-    await page.getByRole('option', { name: 'Files or Folders', exact: true }).click();
+    await page
+      .getByRole('group', { name: 'Compare', exact: true })
+      .getByRole('button', { name: 'Files or Folders', exact: true })
+      .click();
     const { before, after, beforeFolder, afterFolder } = context.paths;
     await page.getByRole('textbox', { name: 'Before Path', exact: true }).fill(step.folders ? beforeFolder : before);
     await page.getByRole('textbox', { name: 'After Path', exact: true }).fill(step.folders ? afterFolder : after);

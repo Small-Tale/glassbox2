@@ -3,8 +3,10 @@ import './source-form.css';
 
 import { Button } from '@kerfjs/ui/button';
 import { List } from '@kerfjs/ui/list';
+import { SegmentedControl } from '@kerfjs/ui/segmented-control';
 import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
+import { FieldLabel } from '@kerfjs/ui/text';
 import { TextField } from '@kerfjs/ui/text-field';
 
 import { gitModes, type ReviewSource, type ReviewSourceState } from './review-source.js';
@@ -13,6 +15,7 @@ const sourceOptions = [
   { value: 'git', label: 'Git Repository' },
   { value: 'paths', label: 'Files or Folders' },
 ] as const;
+const sourceLabel = 'Compare';
 
 export function renderOpenComparison(id: string, pending: boolean) {
   return (
@@ -44,7 +47,17 @@ export function SourceForm({
   return (
     <form id={id} class="source-form" data-review-source-form="">
       <List gap="xs" controlInsets="rl">
-        <Select name="source-kind" label="Compare" choices={sourceOptions} value={state.sourceKind.value} />
+        <List>
+          <FieldLabel>{sourceLabel}</FieldLabel>
+          <SegmentedControl
+            id={`${id}-kind`}
+            label={sourceLabel}
+            choices={sourceOptions}
+            value={state.sourceKind.value}
+            action={`${id}:kind`}
+            layout="equal"
+          />
+        </List>
         {state.sourceKind.value === 'paths' ? (
           <>
             {field('before-path', 'Before Path')}
@@ -89,14 +102,23 @@ export function wireSourceForm(root: HTMLElement, id: string, state: ReviewSourc
   );
 
   root.addEventListener(
+    'click',
+    (event) => {
+      if (!(event.target instanceof Element)) return;
+      const choice = event.target.closest<HTMLButtonElement>('button[data-segment-value]');
+      if (!scope(choice) || choice.dataset.action !== `${id}:kind`) return;
+      const { segmentValue } = choice.dataset;
+      if (segmentValue === 'git' || segmentValue === 'paths') state.sourceKind.value = segmentValue;
+    },
+    { signal },
+  );
+
+  root.addEventListener(
     'change',
     (event) => {
       const target = event.target;
       if (!scope(target) || target.tagName !== 'KUI-SELECT' || !('value' in target)) return;
       const value = target.value;
-      if (target.getAttribute('name') === 'source-kind' && (value === 'git' || value === 'paths')) {
-        state.sourceKind.value = value;
-      }
       const mode = gitModes.find((item) => item.value === value);
       if (target.getAttribute('name') === 'git-mode' && mode !== undefined) state.gitMode.value = mode.value;
     },

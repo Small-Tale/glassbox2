@@ -2426,7 +2426,7 @@
       "selection": {
         "useWhen": ["Enter a Git or file comparison and submit it to the Workbench."],
         "avoidWhen": ["Browse changed files or show the active source identity."],
-        "uses": ["button", "list", "select", "state-banner", "text-field"],
+        "uses": ["button", "list", "segmented-control", "select", "state-banner", "text", "text-field"],
         "demoSource": "src/ux-demo/demos/review/source-form.tsx",
         "documentation": "src/components/review/README.md",
         "styleSources": ["src/components/review/source-form.css"]

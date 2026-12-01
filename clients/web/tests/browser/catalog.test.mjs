@@ -615,7 +615,7 @@ test('GB2-Z07HBE the Review Navigator catalog Change action opens its source opt
     const example = page.locator('#demo-review-order');
     const change = example.getByRole('button', { name: 'Change', exact: true });
     const dialog = page.getByRole('dialog', { name: 'Comparison Source' });
-    const compare = dialog.getByRole('combobox', { name: 'Compare', exact: true });
+    const compare = dialog.getByRole('group', { name: 'Compare', exact: true });
     await change.waitFor();
     await compare.waitFor({ state: 'hidden' });
     await change.click();

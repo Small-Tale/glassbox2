@@ -220,8 +220,7 @@ async function exerciseWorkbench(page, url, paths, settings) {
   }
 
   await button('Change').click();
-  await role('combobox', 'Compare').click();
-  await role('option', 'Files or Folders').click();
+  await role('group', 'Compare').getByRole('button', { name: 'Files or Folders', exact: true }).click();
   await input('Before Path').fill(paths.before);
   await input('After Path').fill(paths.after);
   await button('Open Comparison').click();
@@ -986,8 +985,10 @@ test(
       const comparison = page.locator('.text-diff');
       const comparedLines = () => comparison.locator('.diff-cell code').allTextContents();
       const selectKind = async (name) => {
-        await dialog.getByRole('combobox', { name: 'Compare', exact: true }).click();
-        await page.getByRole('option', { name, exact: true }).click();
+        await dialog
+          .getByRole('group', { name: 'Compare', exact: true })
+          .getByRole('button', { name, exact: true })
+          .click();
       };
       const settingsLocation = new URL(url);
       settingsLocation.searchParams.set('settings', '');
@@ -1080,6 +1081,89 @@ test(
       }
       await dialog.waitFor({ state: 'hidden' });
       await page.getByText('Direct comparison', { exact: true }).waitFor();
+    });
+  },
+);
+
+test(
+  'GB2-EF1RN3 both Compare labels fit and switch live fields at a 320px viewport',
+  {
+    timeout: 60_000,
+  },
+  async () => {
+    await withWorkbench(async (page, url, { repo, before }) => {
+      const address = new URL(url);
+      address.search = new URLSearchParams({ open: 'unstaged', directory: repo }).toString();
+      const rail = page.locator('[data-workbench-rail="left"]');
+      const change = rail.getByRole('button', { name: 'Change', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Comparison Source' });
+      const compare = dialog.getByRole('group', { name: 'Compare', exact: true });
+      const git = compare.getByRole('button', { name: 'Git Repository', exact: true });
+      const files = compare.getByRole('button', { name: 'Files or Folders', exact: true });
+      const repository = dialog.getByRole('textbox', { name: 'Repository Path', exact: true });
+      const beforePath = dialog.getByRole('textbox', { name: 'Before Path', exact: true });
+      await page.goto(address.href);
+
+      for (const [index, width] of [1440, 940, 390, 320, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width === 390) {
+          await rail.and(page.locator('[aria-hidden="true"]')).waitFor({ state: 'attached' });
+          await page.getByRole('button', { name: 'Show Files', exact: true }).first().click();
+        }
+        await page.emulateMedia({ colorScheme: width === 320 ? 'dark' : 'light' });
+        await change.click();
+        await files.click({ trial: true });
+        // The modal can still be opening after the button becomes clickable. Measure at its layout scale.
+        await page.waitForFunction(() => {
+          const modal = document.querySelector('dialog:modal');
+          const group = modal?.querySelector('[role="group"][aria-label="Compare"]');
+          return (
+            group instanceof HTMLElement &&
+            group.offsetWidth > 0 &&
+            Math.abs(group.getBoundingClientRect().width - group.offsetWidth) <= 0.5 &&
+            modal.getAnimations().every((animation) => animation.playState !== 'running')
+          );
+        });
+        const geometry = await compare.evaluate((group) => ({
+          width: group.clientWidth,
+          scroll: group.scrollWidth,
+          choices: [...group.querySelectorAll('button')].map((button) => {
+            const shape = button.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            const text = range.getBoundingClientRect();
+            const hit = document.elementFromPoint(shape.x + shape.width / 2, shape.y + shape.height / 2);
+            return { shape: shape.toJSON(), text: text.toJSON(), hits: button.contains(hit), tab: button.tabIndex };
+          }),
+        }));
+        const measured = JSON.stringify(geometry);
+        assert.equal(geometry.scroll, geometry.width, measured);
+        assert.equal(geometry.choices.length, 2, measured);
+        const [left, right] = geometry.choices;
+        assert(Math.abs(left.shape.width - right.shape.width) <= 1 && left.shape.right <= right.shape.left, measured);
+        for (const { shape, text, hits, tab } of geometry.choices) {
+          assert(hits && tab === 0 && shape.height >= 40 && text.width > 0, measured);
+          assert(text.left >= shape.left + 4 && text.right <= shape.right - 4, measured);
+        }
+
+        assert.equal(await git.getAttribute('aria-pressed'), 'true');
+        assert.equal(await repository.inputValue(), repo);
+        await page.mouse.move(width - 2, 10);
+        await capture(page, `GB2-EF1RN3-compare-git-${index}-${width}`);
+        await files.press('Space');
+        await beforePath.waitFor();
+        assert.equal(await files.getAttribute('aria-pressed'), 'true');
+        await repository.waitFor({ state: 'hidden' });
+        if (index === 0) await beforePath.fill(before);
+        assert.equal(await beforePath.inputValue(), before);
+        if (width <= 390) await capture(page, `GB2-EF1RN3-compare-files-${width}`);
+        await git.press('Enter');
+        await repository.waitFor();
+        assert.equal(await git.getAttribute('aria-pressed'), 'true');
+        assert.equal(await repository.inputValue(), repo);
+        await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await dialog.waitFor({ state: 'hidden' });
+      }
     });
   },
 );

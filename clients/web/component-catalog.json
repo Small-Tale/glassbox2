@@ -876,8 +876,10 @@
       "uses": [
         "button",
         "list",
+        "segmented-control",
         "select",
         "state-banner",
+        "text",
         "text-field"
       ],
       "source": "src/components/review/source-form.tsx",

@@ -7,7 +7,7 @@ export async function assertSourceFormAlignment(form, { includesSubmit = true } 
   const targets = [
     alert,
     repository,
-    form.getByRole('combobox', { name: 'Compare', exact: true }),
+    form.getByRole('group', { name: 'Compare', exact: true }),
     repository.locator('..'),
     form.getByRole('combobox', { name: 'Git Changes', exact: true }),
   ];
