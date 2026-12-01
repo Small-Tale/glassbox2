@@ -2884,8 +2884,15 @@ test(
 
       // GB2-63FWQ6: click one pixel on either side of the real adjacent-row
       // boundary. A locator click at the center alone missed the overlap.
+      const filesRail = page.getByRole('complementary', { name: 'Changed Files', exact: true });
+      const inspectorRail = page.getByRole('complementary', { name: 'Inspector', exact: true });
       for (const width of [1440, 940, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
+        // A split cell is already visible while the Inspector switches to its overlay.
+        await Promise.all([
+          filesRail.waitFor({ state: width === 390 ? 'hidden' : 'visible' }),
+          inspectorRail.waitFor({ state: width < 1080 ? 'hidden' : 'visible' }),
+        ]);
         const view = width === 390 ? 'both' : 'after';
         await page.locator(`.diff-cell[data-side="${view}"][data-after-line="3"]`).waitFor();
         for (const [side, line, edge] of [
@@ -2894,6 +2901,7 @@ test(
           ['Before', 4, 'start'],
         ]) {
           const action = button(`Add Comment to ${side} Line ${line}`);
+          await action.click({ trial: true });
           const point = await action.evaluate((target, edge) => {
             const bounds = target.getBoundingClientRect();
             const row = target.closest('.diff-cell').getBoundingClientRect();
@@ -2903,10 +2911,24 @@ test(
             };
           }, edge);
           await page.mouse.move(point.x, point.y);
-          assert(
-            await action.evaluate((target, { x, y }) => target.contains(document.elementFromPoint(x, y)), point),
-            `${side} line ${line} owns its gutter at ${width}px`,
-          );
+          const hit = await action.evaluate((target, { x, y }) => {
+            const actual = document.elementFromPoint(x, y);
+            const actualRow = actual?.closest('.diff-cell');
+            const { left, top, right, bottom } = target.closest('.diff-cell').getBoundingClientRect();
+            return {
+              owns: target.contains(actual),
+              x,
+              y,
+              targetRow: { left, top, right, bottom },
+              hitAction: actual?.closest('[data-action]')?.getAttribute('data-action'),
+              hitRow: actualRow && {
+                side: actualRow.dataset.side,
+                before: actualRow.dataset.beforeLine,
+                after: actualRow.dataset.afterLine,
+              },
+            };
+          }, point);
+          assert(hit.owns, `${side} line ${line} owns its gutter at ${width}px: ${JSON.stringify(hit)}`);
           if (side === 'After' && line === 3) await capture(page, `GB2-63FWQ6-gutter-hover-${width}`);
           await page.mouse.click(point.x, point.y);
           await inspector.getByText(`m.txt · ${side} line ${line}`, { exact: true }).waitFor();
