@@ -1,4 +1,6 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
+import { List } from '@kerfjs/ui/list';
+import { Row } from '@kerfjs/ui/row';
 
 import { diffBlocks, noExpansion } from '../../../components/diff/context-expansion.js';
 import { createFindState, findMatches, findReadout, findResult } from '../../../components/diff/diff-find.js';
@@ -41,9 +43,13 @@ export function DiffFindControlsDemo() {
   return (
     <CatalogExampleStack label="Diff Find Controls" rootAttributes={{ 'data-demo': 'diff-find-controls' }}>
       <CatalogExample label="Find in a Diff" viewport={{ width: 'medium' }}>
-        <TextDiffToolbar id={id} state={diffState} />
-        <DiffFindControls id={id} state={find} readout={findReadout(found)} matches={found.matches.length} />
-        <TextDiff hunks={hunks} path="src/lookup.ts" state={diffState} find={found} />
+        <List gap="m">
+          <Row gap="xs" wrap rootAttributes={{ 'data-find-specimen-controls': '' }}>
+            <TextDiffToolbar id={id} state={diffState} />
+            <DiffFindControls id={id} state={find} readout={findReadout(found)} matches={found.matches.length} />
+          </Row>
+          <TextDiff hunks={hunks} path="src/lookup.ts" state={diffState} find={found} />
+        </List>
       </CatalogExample>
       {comparisonContentExamples({ empty: false })}
     </CatalogExampleStack>

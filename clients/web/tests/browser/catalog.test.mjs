@@ -229,12 +229,35 @@ test('HS2-DZ8ZR6 the Text Diff demo reveals hidden lines and the discussion anch
 });
 
 // HS2-30ZEFE: the demos run Find for real, beside the catalog's own search.
-test('HS2-30ZEFE the Diff Find Controls demo searches its diff and steps through matches', async () => {
+test('HS2-30ZEFE GB2-J6MY0M the spaced Diff Find Controls demo searches its diff', async () => {
   await withCatalog(async (page, visit) => {
     await visit('diff-find-controls');
     const demo = page.locator('[data-demo="diff-find-controls"]');
     const marks = demo.locator('mark[data-find]');
     await demo.getByRole('button', { name: 'Next Match', exact: true }).waitFor();
+    const specimen = demo.getByRole('region', { name: 'Find in a Diff', exact: true });
+    const controls = specimen.locator('[data-find-specimen-controls]');
+    const spacing = await controls.evaluate((row) => {
+      const groups = [...row.children].map((child) => child.getBoundingClientRect());
+      return {
+        groups: groups.slice(1).map((group, index) => group.left - groups[index].right),
+        diff: row.nextElementSibling.getBoundingClientRect().top - row.getBoundingClientRect().bottom,
+      };
+    });
+    assert.equal(spacing.groups.length, 3);
+    assert(
+      spacing.groups.every((gap) => gap >= 8),
+      'each toolbar group has space from its sibling',
+    );
+    assert(spacing.diff >= 16, 'the controls and diff have separate vertical spacing');
+    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+    if (output !== undefined) {
+      await mkdir(output, { recursive: true });
+      for (const width of [1440, 900, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await specimen.screenshot({ path: join(output, `GB2-J6MY0M-find-${width}.png`), animations: 'disabled' });
+      }
+    }
     assert.equal(await demo.getByRole('button', { name: 'Next Match', exact: true }).isDisabled(), true);
     await page.keyboard.press('Control+f');
     const field = demo.getByRole('searchbox', { name: 'Find in Diff' });
