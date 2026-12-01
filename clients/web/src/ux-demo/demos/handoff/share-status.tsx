@@ -1,4 +1,5 @@
 import { CatalogExampleStack } from '@kerfjs/ui/catalog';
+import { ListInsetText } from '@kerfjs/ui/list-inset-text';
 
 import { createHandoffState } from '../../../components/handoff/handoff-state.js';
 import { ShareStatus } from '../../../components/handoff/share-status.js';
@@ -17,15 +18,23 @@ const overflow = fixture(
   'The feedback bundle is ready to share. It includes review notes, context and supported attachments.',
 );
 
+function insetStatus(state: ReturnType<typeof fixture>) {
+  return (
+    <ListInsetText sides="rl">
+      <ShareStatus state={state} />
+    </ListInsetText>
+  );
+}
+
 export function ShareStatusDemo() {
   return (
     <CatalogExampleStack rootAttributes={{ 'data-demo': 'share-status' }}>
       {focusedExamples({
-        populated: <ShareStatus state={populated} />,
-        overflow: <ShareStatus state={overflow} />,
+        populated: insetStatus(populated),
+        overflow: insetStatus(overflow),
         empty: <ShareStatus state={empty} />,
-        loading: <ShareStatus state={loading} />,
-        error: <ShareStatus state={error} />,
+        loading: insetStatus(loading),
+        error: insetStatus(error),
         viewport: { width: 'sidebar' },
       })}
     </CatalogExampleStack>

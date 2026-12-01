@@ -458,6 +458,20 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
 });
 
 // GB2-8T670B: the More Tools demo shows the menu in a narrow toolbar and each entry answers.
+test('GB2-KCS8HZ Share Status aligns statuses with their own specimen headings', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('share-status');
+    const demo = page.locator('[data-demo="share-status"]');
+    for (const name of ['Populated', 'Loading', 'Error', 'Overflow']) {
+      const example = demo.getByRole('region', { name, exact: true });
+      const status = example.getByRole('status');
+      await status.waitFor();
+      assert(Math.abs(await specimenTextOffset(status)) <= 1, `${name} follows the text guide`);
+    }
+    assert.equal(await demo.getByRole('region', { name: 'Empty', exact: true }).getByRole('status').count(), 0);
+  });
+});
+
 test('GB2-FGQ8J3 the analysis settings status aligns through activation and reset', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-action');
