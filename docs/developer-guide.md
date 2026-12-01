@@ -93,5 +93,6 @@ npm run build
 node --test --test-name-pattern=GB2-EVPW1F tests/browser/workbench.test.mjs
 ```
 
-The [diagram index](diagrams/README.md) links the Graphviz sources and lists
-the regeneration command.
+The [client flowchart](diagrams/README.md#client-flowchart) follows the Workbench
+from startup through its review, comparison, and feedback features. The
+[diagram index](diagrams/README.md) also links the focused diagrams.

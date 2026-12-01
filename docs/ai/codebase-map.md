@@ -1,6 +1,7 @@
 # Codebase map
 
 - The [developer guide](../developer-guide.md), [Rust workspace index](../../crates/README.md), and [Workbench component index](../../clients/web/src/components/README.md) route readers to folder-local READMEs for source, tests, adapters, and demos (`GB2-P8BTC3`).
+- The [client flowchart](../diagrams/README.md#client-flowchart) maps browser and Tauri startup, Workbench interactions, and the client-side HTTP boundary to source and tests (`GB2-9QJSFA`).
 - `crates/glassbox-cli` runs Git difftool and forwards its two paths to the selected Glassbox client. `src/register.rs` registers and unregisters the default Git difftool through `git config`, and `src/group.rs` stages the per-file launches of one plain `git difftool` run so the last one opens a single review (`GB2-FXJSSM`).
 - `clients/web/scripts/rebuild.mjs` builds and installs the debug or release launcher. `crates/glassbox-cli/src/local_review.rs` resolves two revisions or discovers the worktree for a bare unstaged launch. `crates/glassbox-server/src/local_build.rs` starts or reuses the installed build's loopback host (`GB2-EVPW1F`, `GB2-90EZYR`).
 - `scripts/audit-dependencies.sh`, `.github/workflows/audit.yml` and the two `audit.toml` files are the dependency advisory gate (`docs/dependency-audit.md`, `HS2-0N4NPR`).

@@ -1,0 +1,215 @@
+// Render from the checkout root. See docs/diagrams/README.md.
+digraph client_flow {
+  graph [label="Glassbox client flow", labelloc=t, labeljust=l, fontname="Helvetica", fontsize=27,
+         bgcolor="#f8fafc", pad=0.27, nodesep=0.26, ranksep=0.48, splines=spline];
+  node [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#6a8198",
+        fontcolor="#182b3e", fontname="Helvetica", fontsize=12, margin="0.14,0.09"];
+  edge [color="#426788", fontcolor="#284965", fontname="Helvetica", fontsize=10, arrowsize=0.65];
+
+  subgraph cluster_entry {
+    label="Entry points";
+    style="rounded,filled"; color="#a5bfd6"; fillcolor="#edf4fb";
+    browser [label="Browser\nOpen the local Glassbox address", URL="../../clients/web/index.html"];
+    tauri [label="Tauri desktop\nStart embedded host → open local webview\nWeb links leaving the app and review tabs → browser",
+           URL="../../clients/web/src-tauri/src/main.rs"];
+    mount [label="Mount Workbench at /\nChanged Files, comparison pane, Inspector and footer\nWire feature signals, actions and responsive rails",
+           fillcolor="#d5e5f7", URL="../../clients/web/src/app/main.tsx"];
+    launch [label="Read startup URL", shape=diamond, URL="../../clients/web/src/components/review/review-link.ts"];
+    cited [label="Cited commit link\nOpen commit comparison, then resolve file and line\nReveal the location through Review History",
+           URL="../../clients/web/src/app/main.tsx"];
+    cli [label="Range or unstaged link\nPrefill source and select first change if present",
+         URL="../../clients/web/src/components/review/review-source.ts"];
+    probe [label="Ordinary address or invalid link\nProbe difftool launch context",
+           URL="../../clients/web/src/components/review/review-source.ts"];
+    browser -> mount;
+    tauri -> mount;
+    mount -> launch;
+    launch -> cited [label="commit"];
+    launch -> cli [label="range / unstaged"];
+    launch -> probe [label="otherwise"];
+  }
+
+  subgraph cluster_review {
+    label="Review source and navigation";
+    labelloc=b;
+    style="rounded,filled"; color="#a5bfd6"; fillcolor="#edf4fb";
+    form [label="Source form\nGit: working tree, staged, unstaged,\ncommit, commit range, branch comparison\nDirect: two files or two folders",
+          URL="../../clients/web/src/components/review/source-form.tsx"];
+    open [label="Open comparison\nPending → changed files or error\nLatest request wins",
+          URL="../../clients/web/src/components/review/review-source.ts"];
+    failed [label="Open error\nKeep source form editable; correct and retry",
+            URL="../../clients/web/src/components/review/review-source.ts"];
+    review [label="Active source and changed-file list\nManual open waits for a file pick;\nsingle-file difftool launch selects it",
+            fillcolor="#d5e5f7", URL="../../clients/web/src/components/review/review-source.ts"];
+    navigator [label="Changed Files rail\nOpen another source, filter or collapse folders,\norder by path, risk, or narrative\nRisk or Narrative ordering can start AI review",
+               URL="../../clients/web/src/components/review/review-navigator.tsx"];
+    selection [label="Active file\nSource + index + path", fillcolor="#d5e5f7",
+               URL="../../clients/web/src/components/review/review-source.ts"];
+    history [label="Review history and symbol destinations\nSave pending edits before jumping;\nrestore visits and scroll on Back / Forward\nShow a diff highlight or a read-only excerpt",
+             URL="../../clients/web/src/components/review/review-history.ts"];
+    actions [label="File actions\nCopy relative path; Git and direct comparisons also\noffer absolute path, reveal, and external open",
+             URL="../../clients/web/src/components/review/review-navigator.tsx"];
+    progress [label="Review progress\nLoad marks by comparison; toggle current revision\nShow reviewed or changed in the file list",
+              URL="../../clients/web/src/components/review/review-progress.ts"];
+    form -> open [label="submit"];
+    open -> failed [label="error"];
+    open -> review [label="success"];
+    review -> navigator;
+    navigator -> selection [label="pick file"];
+    review -> selection [label="when auto-selected"];
+    selection -> history [dir=both, label="record / restore"];
+    navigator -> actions;
+    navigator -> progress;
+  }
+
+  subgraph cluster_comparison {
+    label="Comparison pane";
+    style="rounded,filled"; color="#a5bfd6"; fillcolor="#edf4fb";
+    empty [label="Empty state\nNo Review Open / No File Selected",
+           URL="../../clients/web/src/app/main.tsx"];
+    load [label="Loading Comparison\nFetch file content; reload discussion in parallel\nAbort previous fetches on selection change\nand revoke stale media object URLs",
+          URL="../../clients/web/src/components/diff/selected-diff.ts"];
+    view [label="Choose view", shape=diamond,
+          URL="../../clients/web/src/app/main.tsx"];
+    text_diff [label="Text diff\nInline / side by side, wrap, syntax highlighting\nNarrow widths default to inline and collapse tools\nLine actions open the Inspector; AI controls start jobs",
+               URL="../../clients/web/src/components/diff/text-diff.tsx"];
+    text_tools [label="Expand unchanged context and Find\nSearch displayed lines; next / previous match\nNew content collapses reveals and repositions Find",
+                URL="../../clients/web/src/components/diff/context-expansion.ts"];
+    symbols [label="Git symbol navigation\nDefinition lookup or per-side Symbol Outline\nSend resolved destination to Review History",
+             URL="../../clients/web/src/components/review/symbol-outline.ts"];
+    diagram [label="Diagram source or preview\nRequest render; reuse it until selection changes\nShow error over source on failure",
+             URL="../../clients/web/src/components/diff/selected-diff.ts"];
+    media [label="Image comparison\nLoad raster or SVG bytes for available sides\nKeep preferred mode when supported; reset gestures",
+           URL="../../clients/web/src/components/diff/selected-diff.ts"];
+    media_tools [label="Image controls\nSide by Side, Over and Under, single-side Focus,\nDifference, Slice, Metadata, SVG Source; pan and zoom\nOriginal images can open region / whole-image drafts",
+                 URL="../../clients/web/src/components/diff/media-diff-toolbar.tsx"];
+    status [label="Status views\nNo text changes, binary changed,\nmissing local Git LFS media, or load error",
+            URL="../../clients/web/src/app/main.tsx"];
+    excerpt [label="Read-only source excerpt\nWhen destination is outside the loaded diff",
+             URL="../../clients/web/src/app/main.tsx"];
+    load -> view;
+    view -> text_diff [label="text hunks"];
+    view -> media [label="media"];
+    view -> status [label="empty text / other"];
+    view -> excerpt [label="source excerpt"];
+    text_diff -> text_tools [dir=both];
+    text_diff -> symbols;
+    text_diff -> diagram [dir=both, label="toggle render"];
+    diagram -> media_tools [label="rendered SVG"];
+    media -> media_tools;
+  }
+
+  subgraph cluster_discussion {
+    label="Discussion and saved reviews";
+    style="rounded,filled"; color="#91b9ab"; fillcolor="#ecf6f1";
+    threads [label="Load discussion on file selection\nReset editor for each selection;\nshow matching revisions inline and on images\nInspect stale threads for the selected path",
+             URL="../../clients/web/src/components/discussion/discussion-state.ts"];
+    edit [label="Inspector\nOpen thread or start line / image-region draft;\nanchor by path, side, revision and position",
+          URL="../../clients/web/src/components/discussion/discussion-inspector.tsx"];
+    save [label="Save and refresh discussion\nCreate, reply, autosave reviewer edits, remove thread,\nmove lines, accept a stale-line suggestion, redraw regions",
+          URL="../../clients/web/src/components/discussion/discussion-state.ts"];
+    attachments [label="Attachments\nAdd to thread; preview verified image / PDF;\nrender diagram artifact or open externally",
+                 URL="../../clients/web/src/components/discussion/discussion-inspector.tsx"];
+    note_link [label="Follow AI note source link\nResolve current-review destination via Review History,\nor open a cited commit",
+               URL="../../clients/web/src/components/discussion/discussion-state.ts"];
+    new_tab [label="Open cited commit in a new tab\nKeep the current review in place;\nnew tab follows the cited-commit startup path",
+             URL="../../clients/web/src/app/main.tsx"];
+    saved [label="Saved Reviews dialog\nList, reopen or confirm delete;\nselect a stale path to inspect its discussion",
+           URL="../../clients/web/src/components/discussion/saved-review-dialog.tsx"];
+    threads -> edit [label="select thread"];
+    edit -> save;
+    save -> threads [constraint=false, label="refresh"];
+    edit -> attachments;
+    edit -> note_link [label="AI note"];
+    note_link -> new_tab [label="cited commit"];
+    saved -> threads [label="reopen / stale path"];
+  }
+
+  subgraph cluster_analysis {
+    label="AI review";
+    style="rounded,filled"; color="#c4ad80"; fillcolor="#fbf4e5";
+    analysis [label="Opt in to analysis\nRisk / Code Guidance controls;\nRisk / Narrative ordering can start a job",
+              URL="../../clients/web/src/app/main.tsx"];
+    job [label="Start job and poll while running\nTurning it off or changing source aborts the\nrequest and cancels a running job",
+         URL="../../clients/web/src/components/analysis/analysis-state.ts"];
+    result [label="Complete / partial results\nReorder Changed Files by risk or narrative,\nshow guidance steps and refresh AI notes",
+            URL="../../clients/web/src/components/analysis/analysis-context.tsx"];
+    job_end [label="Other outcomes\nFailed, unavailable, cancelled, stale, or request error",
+             URL="../../clients/web/src/components/analysis/analysis-state.ts"];
+    analysis -> job;
+    job -> result;
+    job -> job_end;
+  }
+
+  subgraph cluster_footer {
+    label="Workbench footer and preferences";
+    style="rounded,filled"; color="#b2a6c9"; fillcolor="#f3eff8";
+    footer [label="Footer controls in the mounted Workbench",
+            URL="../../clients/web/src/app/main.tsx"];
+    appearance [label="Appearance\nLoad on startup; apply system / light / dark\nand persist through the host",
+                URL="../../clients/web/src/components/settings/appearance-state.ts"];
+    prefs [label="Analysis Settings\nLoad approved providers and models;\nsave selection and Code Guidance topics\nAnalysis starts only from an explicit review action",
+           URL="../../clients/web/src/components/settings/analysis-settings-state.ts"];
+    renderers [label="Diagram Renderers\nRead readiness and missing-tool details",
+               URL="../../clients/web/src/components/settings/renderer-state.ts"];
+    storage [label="Review Storage\nLoad usage; confirm project or global cleanup,\nthen show report and refresh",
+             URL="../../clients/web/src/components/settings/storage-state.ts"];
+    share [label="Share for the active comparison",
+           URL="../../clients/web/src/components/handoff/share-menu.tsx"];
+    copy [label="Copy bundle instruction\nSave pending edit → publish handoff → clipboard",
+          URL="../../clients/web/src/components/handoff/handoff-state.ts"];
+    export [label="Send to Hot Sheet 2\nSave edit → resolve project and preview feedback\nChoose all or selected threads, new or existing ticket\nUse Recent, search or paste a ticket reference",
+            URL="../../clients/web/src/components/handoff/export-state.ts"];
+    saved_link [label="Open Saved Reviews\nReopen, inspect stale files, or delete",
+                URL="../../clients/web/src/components/discussion/saved-review-dialog.tsx"];
+    delivery [label="Submit feedback → receipt or error\nRetry same delivery or revise and reload preview",
+              URL="../../clients/web/src/components/handoff/export-state.ts"];
+    settings [label="Settings actions", URL="../../clients/web/src/app/main.tsx"];
+    footer -> settings;
+    settings -> appearance;
+    settings -> prefs;
+    appearance -> renderers [style=invis];
+    prefs -> storage [style=invis];
+    settings -> renderers [constraint=false];
+    settings -> storage [constraint=false];
+    footer -> share;
+    share -> copy;
+    share -> export;
+    share -> saved_link;
+    export -> delivery;
+    delivery -> export [constraint=false, label="revise"];
+  }
+
+  subgraph cluster_dev {
+    label="Developer entry points";
+    style="rounded,filled"; color="#a8b4bd"; fillcolor="#eef1f4";
+    catalog [label="/ux-demo/ component catalog\nResolve component URL or default; compose library entries,\nindividual demos and shared Workbench compositions",
+             URL="../../clients/web/src/ux-demo/main.tsx"];
+    examples [label="Fixture-backed demos\nStandalone comparison example or full catalog\nwith theme, contrast, motion and background controls",
+              URL="../../clients/web/src/ux-demo/catalog.ts"];
+    capture [label="Capture Region when configured\nPass displayed entry and page to Kerf UX Review",
+             URL="../../clients/web/vite.config.mjs"];
+    mock [label="/design-mock/ fixture\nStandalone Workbench design preview",
+          URL="../../clients/web/src/design-mock/main.tsx"];
+    catalog -> examples;
+    examples -> capture;
+    { rank=same; catalog; mock; }
+  }
+
+  host [label="Loopback HTTP API · client boundary\nRequests for review files and content, progress, symbols,\ndiscussion, analysis, preferences, saved reviews and delivery\nThe host owns durable storage and external operations",
+        shape=note, fillcolor="#e9edf0", URL="../../clients/web/src/README.md"];
+
+  cited -> open [label="Git commit"];
+  cli -> open;
+  probe -> form [label="no launch"];
+  probe -> open [label="difftool"];
+  review -> empty [label="no file selected"];
+  selection -> load;
+  // Layout guides keep the parallel Workbench areas in reading order.
+  history -> load [style=invis];
+  media_tools -> saved [style=invis];
+  new_tab -> analysis [style=invis];
+  result -> footer [style=invis];
+  delivery -> catalog [style=invis];
+  capture -> host [style=invis];
+}
