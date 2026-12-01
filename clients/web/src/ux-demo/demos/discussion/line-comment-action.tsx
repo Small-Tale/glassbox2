@@ -1,9 +1,9 @@
-import { CatalogExampleStack } from '@kerfjs/ui/catalog';
+import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 import { Text } from '@kerfjs/ui/text';
 import { signal } from 'kerfjs';
 
 import { LineCommentAction } from '../../../components/discussion/line-comment-action.js';
-import { focusedExamples, resetDemo, wireDemoAction } from '../focused-examples.js';
+import { resetDemo, wireDemoAction } from '../focused-examples.js';
 
 const id = 'focused-line-comment';
 const chosen = signal('');
@@ -11,16 +11,14 @@ const chosen = signal('');
 export function LineCommentActionDemo() {
   return (
     <CatalogExampleStack rootAttributes={{ 'data-demo': 'line-comment-action' }}>
-      {focusedExamples({
-        populated: (
-          <>
-            <LineCommentAction side="before" line={12} />
-            <LineCommentAction side="after" line={14} />
-            <Text role="status">{chosen.value}</Text>
-          </>
-        ),
-        overflow: <LineCommentAction side="after" line={123456} />,
-      })}
+      <CatalogExample label="Populated" align="inline-control">
+        <LineCommentAction side="before" line={12} />
+        <LineCommentAction side="after" line={14} />
+        <Text role="status">{chosen.value}</Text>
+      </CatalogExample>
+      <CatalogExample label="Overflow" align="inline-control">
+        <LineCommentAction side="after" line={123456} />
+      </CatalogExample>
       {resetDemo(id)}
     </CatalogExampleStack>
   );
