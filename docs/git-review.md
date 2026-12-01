@@ -184,7 +184,7 @@ clears the mark. Only per-file progress is tracked; there is no review-complete 
 
 ## File navigation history
 
-The comparison toolbar offers Previous File Visit and Next File Visit.
+Previous File Visit and Next File Visit sit before the filename in the comparison toolbar (`GB2-PN1BAW`).
 Use Command-`[` or Command-`]` on macOS, or Alt-Left and Alt-Right
 on Windows and Linux. Each visit remembers its vertical comparison
 scroll and horizontal text scroll. Visiting another file after moving

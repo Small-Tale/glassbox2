@@ -60,9 +60,13 @@ export function ReviewWorkbench({
         mainToolbar={{
           label: 'Comparison',
           responsive: 'wrap',
-          leading: comparisonNavigation,
+          leading: (
+            <>
+              {comparisonNavigation}
+              <ToolbarText text={comparisonTitle} size="xlarge-fixed" headingLevel={1} />
+            </>
+          ),
           trailing: comparisonToolbar,
-          title: <ToolbarText text={comparisonTitle} size="xlarge-fixed" headingLevel={1} />,
         }}
         mainBottomToolbar={{
           label: 'Review Actions',

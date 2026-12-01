@@ -1927,9 +1927,32 @@ test(
     await withWorkbench(async (page, url, paths) => {
       const button = (name) => page.getByRole('button', { name, exact: true });
       const select = (name) => page.getByRole('treeitem', { name }).click();
+      const toolbar = page.locator('header[aria-label="Comparison"]');
       const paneSelector = '[data-workbench-main][aria-label="Comparison"] .text-diff';
       const scroller = page.locator(paneSelector);
       const longContent = page.locator('.text-diff').getByText('new 0', { exact: true });
+      async function assertVisitOrder(name) {
+        const heading = toolbar.getByRole('heading', { name, exact: true });
+        await heading.waitFor();
+        // GB2-PN1BAW: sample the three visible positions together as the responsive toolbar settles.
+        const geometry = await heading.evaluate((title) => {
+          const header = title.closest('header');
+          const bounds = (selector) => header.querySelector(selector)?.getBoundingClientRect().toJSON();
+          return {
+            bar: header.getBoundingClientRect().toJSON(),
+            previous: bounds('[data-action="review-history-back"]'),
+            next: bounds('[data-action="review-history-forward"]'),
+            title: title.getBoundingClientRect().toJSON(),
+          };
+        });
+        const { bar, previous, next, title } = geometry;
+        const observed = JSON.stringify(geometry);
+        assert(previous?.width > 0 && next?.width > 0 && title?.width > 0, observed);
+        assert(previous.left >= bar.left && title.right <= bar.right, observed);
+        assert(previous.right <= next.left + 1 && next.right <= title.left + 1, observed);
+        assert(Math.abs(previous.top - next.top) <= 1 && previous.top < title.bottom, observed);
+        assert(title.top < previous.bottom, observed);
+      }
       await page.goto(url);
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(paths.repo);
       await button('Open Comparison').click();
@@ -1948,6 +1971,9 @@ test(
       assert(previousTop > 300, `The comparison should scroll. Actual offset ${previousTop}`);
       await select(/bundle\.ts/);
       await page.getByRole('heading', { name: 'bundle.ts', exact: true }).waitFor();
+      await button('Symbol Outline').waitFor();
+      await assertVisitOrder('bundle.ts');
+      await capture(page, 'GB2-PN1BAW-file-visits-1440-text');
       await button('Previous File Visit').click();
       await longContent.waitFor();
       await page.waitForFunction(({ selector, top }) => document.querySelector(selector)?.scrollTop === top, {
@@ -1961,10 +1987,13 @@ test(
       await select(/flow\.dot/);
       assert(await button('Next File Visit').isDisabled());
       await button('Inline').waitFor();
-      for (const width of [1440, 940, 390, 1440]) {
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
-        await button('Previous File Visit').waitFor();
+        await assertVisitOrder('flow.dot');
+        assert.equal(await button('Previous File Visit').isEnabled(), true);
+        assert.equal(await button('Next File Visit').isDisabled(), true);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await capture(page, `GB2-PN1BAW-file-visits-${width}-${index}`);
         await capture(page, `history-${width}`);
       }
       // HS2-533A50: without a text diff the Workbench's public slot is the scroll container itself.
