@@ -225,6 +225,38 @@ test('HS2-S9EG8B the catalog composes Kerf libraries, links both ways and keeps 
   });
 });
 
+test('GB2-262YM9 Appearance Menu errors align to the text guide and retain the live menu', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('appearance-menu');
+    const demo = page.locator('[data-demo="appearance-menu"]');
+    const specimens = ['Appearance Read Error', 'Long Appearance Status'].map((name) =>
+      demo.getByRole('region', { name, exact: true }),
+    );
+    for (const width of [1440, 900, 400, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const specimen of specimens) {
+        const status = specimen.getByRole('status');
+        await status.waitFor();
+        assert(Math.abs(await specimenTextOffset(status)) <= 1, 'the error copy starts at its heading guide');
+      }
+    }
+    for (const specimen of specimens) {
+      const trigger = specimen.getByRole('button', { name: 'Appearance', exact: true });
+      const menu = page.getByRole('menu', { name: 'Appearance', exact: true });
+      const dark = menu.getByRole('menuitemcheckbox', { name: 'Dark', exact: true });
+      await trigger.click();
+      await dark.click();
+      await specimen.getByRole('status').waitFor({ state: 'hidden' });
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'hidden' });
+      await trigger.click();
+      assert.equal(await dark.getAttribute('aria-checked'), 'true');
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'hidden' });
+    }
+  });
+});
+
 // HS2-T9J9BE: the catalog's contrast control uses Kerf's shared preview, not copied token overrides.
 test('HS2-T9J9BE the catalog contrast control drives Kerf’s increased-contrast preview', async () => {
   await withCatalog(async (page, visit) => {

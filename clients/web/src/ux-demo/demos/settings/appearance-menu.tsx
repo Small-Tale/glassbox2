@@ -39,10 +39,10 @@ export function AppearanceMenuDemo() {
       <CatalogExample label="Reading Appearance" viewport={{ width: 'sidebar' }}>
         <EmptyState title="Loading Appearance" busy />
       </CatalogExample>
-      <CatalogExample label="Appearance Read Error" viewport={{ width: 'sidebar' }}>
+      <CatalogExample label="Appearance Read Error" align="glyph" viewport={{ width: 'sidebar' }}>
         <AppearanceMenu id={`${id}-error`} state={failed} />
       </CatalogExample>
-      <CatalogExample label="Long Appearance Status" viewport={{ width: 'sidebar' }}>
+      <CatalogExample label="Long Appearance Status" align="glyph" viewport={{ width: 'sidebar' }}>
         <AppearanceMenu id={`${id}-overflow`} state={longStatus} />
       </CatalogExample>
     </CatalogExampleStack>
