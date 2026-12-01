@@ -3213,23 +3213,55 @@ test(
         await format(dialog, 'mermaid').getByText('Mermaid CLI executable: not set up.', { exact: true }).waitFor();
         const location = dialog.getByText('Location', { exact: true });
         const mermaidSetup = format(dialog, 'mermaid').getByText('How to set this up', { exact: true });
-        const plantumlSetup = format(dialog, 'plantuml').getByText('How to set this up', { exact: true });
-        // GB2-VNW790: the nested disclosure's leading edge aligns with the owning row text.
-        const assertAligned = async (label, disclosure) => {
-          const summary = disclosure.locator('..');
-          const [textBox, summaryBox] = await Promise.all([label.boundingBox(), summary.boundingBox()]);
-          assert(textBox && summaryBox);
-          assert(Math.abs(textBox.x - summaryBox.x) <= 1, 'the disclosure has one content inset');
-        };
         const checkAgain = dialog.locator('header').getByRole('button', { name: 'Check Again', exact: true });
         assert.equal(await checkAgain.locator('svg').count(), 1); // GB2-XQPTPS
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+        });
         for (const width of [1440, 940, 390, 1440]) {
           await page.setViewportSize({ width, height: 900 });
-          await format(dialog, 'plantuml').waitFor();
-          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-          await assertAligned(dialog.getByText('Local Diagram Adapter', { exact: true }), location);
-          await assertAligned(format(dialog, 'mermaid').getByText(/^Mermaid · /u), mermaidSetup);
-          await assertAligned(format(dialog, 'plantuml').getByText(/^PlantUML · /u), plantumlSetup);
+          const presentation = width === 390 ? 'fullscreen' : 'modal';
+          const presentedDialog = dialog.and(page.locator(`dialog[data-presentation="${presentation}"]`));
+          await presentedDialog.waitFor();
+          // GB2-F3666W: one browser task samples both edges after the responsive change.
+          const geometry = await presentedDialog.evaluate((element) => ({
+            viewport: window.innerWidth,
+            presentation: element.getAttribute('data-presentation'),
+            scrollWidth: document.documentElement.scrollWidth,
+            disclosures: Array.from(element.querySelectorAll('summary'), (summary) => {
+              const row = summary.closest('[data-component="content-item"]');
+              const label = row?.querySelector('strong');
+              const labelBox = label?.getBoundingClientRect();
+              const summaryBox = summary.getBoundingClientRect();
+              return {
+                format: row?.getAttribute('data-renderer-format'),
+                label: label?.textContent?.trim(),
+                disclosure: summary.textContent?.trim(),
+                labelLeft: labelBox?.left,
+                labelWidth: labelBox?.width,
+                summaryLeft: summaryBox.left,
+                summaryWidth: summaryBox.width,
+              };
+            }),
+          }));
+          const observed = JSON.stringify(geometry);
+          assert.equal(geometry.viewport, width, observed);
+          assert.equal(geometry.presentation, presentation, observed);
+          assert.equal(geometry.scrollWidth, width, observed);
+          assert.deepEqual(
+            geometry.disclosures.map(({ format, disclosure }) => [format, disclosure]),
+            [
+              [null, 'Location'],
+              ['mermaid', 'How to set this up'],
+              ['plantuml', 'How to set this up'],
+            ],
+            observed,
+          );
+          // GB2-VNW790: the nested disclosure's leading edge aligns with the owning row text.
+          for (const { labelLeft, labelWidth, summaryLeft, summaryWidth } of geometry.disclosures) {
+            assert(labelWidth > 0 && summaryWidth > 0, `the rendered edges have width: ${observed}`);
+            assert(Math.abs(labelLeft - summaryLeft) <= 1, `the disclosure has one content inset: ${observed}`);
+          }
           await capture(page, `GB2-XQPTPS-renderer-toolbar-${width}`);
         }
 
