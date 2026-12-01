@@ -58,6 +58,50 @@ async function capture(page, name) {
   await page.screenshot({ path: join(captures, `${name}.png`), animations: 'disabled' });
 }
 
+// GB2-37CHY5: provider execution has its own budget before native UI interactions.
+async function completeAnalysis(page, mode, trigger) {
+  const endpoint = '/api/v1/review/analysis';
+  const timeout = 30_000;
+  const started = page
+    .waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === endpoint &&
+        response.request().method() === 'POST' &&
+        response.request().postDataJSON()?.mode === mode,
+      { timeout },
+    )
+    .then(async (response) => {
+      assert(response.ok(), `Starting ${mode} analysis returned HTTP ${response.status()}`);
+      const { id } = await response.json();
+      assert(Number.isSafeInteger(id) && id > 0, `The ${mode} analysis job returned an ID`);
+      return id;
+    });
+  let progress = 'no matching status response';
+  const terminal = page
+    .waitForResponse(
+      async (response) => {
+        const path = new URL(response.url()).pathname;
+        if (response.request().method() !== 'GET' || !path.startsWith(`${endpoint}/`)) return false;
+        if (path !== `${endpoint}/${await started}`) return false;
+        if (!response.ok()) return true;
+        const job = await response.json();
+        progress = job.status === 'running' ? `running (${job.completed}/${job.total})` : job.status;
+        return job.status !== 'running';
+      },
+      { timeout },
+    )
+    .catch((error) => {
+      throw new Error(`${mode} analysis did not reach a terminal status. Last progress: ${progress}.`, {
+        cause: error,
+      });
+    });
+  const [id, response] = await Promise.all([started, terminal, trigger()]);
+  assert(response.ok(), `Reading ${mode} analysis job ${id} returned HTTP ${response.status()}`);
+  const job = await response.json();
+  assert.equal(job.status, 'complete', `Expected complete ${mode} analysis job ${id}`);
+  return job.result;
+}
+
 async function exerciseWorkbench(page, url, paths, settings) {
   const role = (name, label) => page.getByRole(name, { name: label, exact: typeof label === 'string' });
   const button = (name) => role('button', name);
@@ -726,7 +770,10 @@ test('AI note source links open tracked Git locations and reject stale revisions
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
-      await button('Risk Analysis').click();
+      const risk = await completeAnalysis(page, 'risk', () => button('Risk Analysis').click());
+      const cited = risk.files.find(({ path }) => path === 'bundle.ts')?.analysis;
+      assert.equal(cited?.kind, 'risk');
+      assert.equal(cited.observations[0]?.side, 'after');
       const note = button(/AI note.*See/);
       await note.click();
       await button('changed destination').waitFor();
@@ -1053,7 +1100,12 @@ test(
         await page.goto(url);
         await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
         await button('Open Comparison').click();
-        await button('Risk').click();
+        const risk = await completeAnalysis(page, 'risk', () => button('Risk').click());
+        for (const path of ['bundle.ts', longName]) {
+          const analysis = risk.files.find((file) => file.path === path)?.analysis;
+          assert.equal(analysis?.kind, 'risk', `The provider scored ${path}`);
+          assert.equal(analysis.aggregate, 0.6, `The fixture reported medium risk for ${path}`);
+        }
         await panel.getByText('Highest Risk First', { exact: true }).waitFor();
         await page.evaluate(async () => {
           await document.fonts.ready;
@@ -1509,35 +1561,9 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
-      // GB2-TG55Q5: the provider job has its own readiness budget before the UI assertion.
-      const endpoint = '/api/v1/review/analysis';
-      const started = page
-        .waitForResponse(
-          (response) =>
-            new URL(response.url()).pathname === endpoint &&
-            response.request().method() === 'POST' &&
-            response.request().postDataJSON()?.mode === 'guidance',
-        )
-        .then(async (response) => {
-          assert(response.ok(), `Starting the guidance job returned HTTP ${response.status()}`);
-          const { id } = await response.json();
-          assert(Number.isSafeInteger(id), 'The guidance job returned an ID');
-          return id;
-        });
-      const terminal = page.waitForResponse(
-        async (response) => {
-          const path = new URL(response.url()).pathname;
-          if (response.request().method() !== 'GET' || !path.startsWith(`${endpoint}/`)) return false;
-          if (path !== `${endpoint}/${await started}`) return false;
-          return !response.ok() || (await response.json()).status !== 'running';
-        },
-        { timeout: 30_000 },
-      );
-      const [response] = await Promise.all([terminal, started, button('Code Guidance').click()]);
-      assert(response.ok(), `Reading the guidance job returned HTTP ${response.status()}`);
-      const job = await response.json();
-      assert.equal(job.status, 'complete', 'The guidance provider completed the job');
-      assert.deepEqual(job.result.files.find(({ path }) => path === 'bundle.ts')?.analysis, {
+      // GB2-TG55Q5: wait for the guidance job before checking the rendered step.
+      const result = await completeAnalysis(page, 'guidance', () => button('Code Guidance').click());
+      assert.deepEqual(result.files.find(({ path }) => path === 'bundle.ts')?.analysis, {
         kind: 'guidance',
         overview: 'Guidance emphasized testing.',
         steps: [{ side: 'after', line: 1, text: 'Read the new value.' }],
