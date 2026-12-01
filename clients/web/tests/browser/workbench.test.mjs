@@ -180,7 +180,7 @@ async function exerciseWorkbench(page, url, paths, settings) {
     await capture(page, `workbench-${width}`);
   }
 
-  await button('Change Source').click();
+  await button('Change').click();
   await role('combobox', 'Compare').click();
   await role('option', 'Files or Folders').click();
   await input('Before Path').fill(paths.before);
@@ -386,7 +386,7 @@ test('GB2-EVPW1F opens the requested commit range and selects its first diff', {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       await capture(page, `GB2-EVPW1F-range-${width}`);
     }
-    await page.getByRole('button', { name: 'Change Source', exact: true }).click();
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
     assert.equal(await page.getByRole('textbox', { name: 'Repository Path', exact: true }).inputValue(), repo);
     assert.equal(await page.getByRole('textbox', { name: 'From Revision', exact: true }).inputValue(), before);
     assert.equal(await page.getByRole('textbox', { name: 'To Revision', exact: true }).inputValue(), after);
@@ -842,6 +842,75 @@ test('GB2-WYTJSX empty states say how to start', { timeout: 60_000 }, async () =
     await page.locator('.text-diff').waitFor();
     assert.equal(await page.getByText('Choose a changed file in the list.').count(), 0);
     assert.equal(await page.getByText(inspectorHint, { exact: true }).count(), 1, 'no thread is open yet');
+  });
+});
+
+test('GB2-Z07HBE Change sits beside the branch and toggles source options', { timeout: 60_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    const rail = page.locator('[data-workbench-rail="left"]');
+    const context = rail.locator('.source-context');
+    const change = context.getByRole('button', { name: 'Change', exact: true });
+    const path = rail.getByRole('textbox', { name: 'Repository Path', exact: true });
+    const title = page.getByRole('heading', { name: 'bundle.ts', exact: true });
+    await page.goto(url);
+    await path.fill(repo);
+    await button('Open Comparison').click();
+    await rail.getByRole('treeitem', { name: /bundle\.ts/u }).click();
+    await title.waitFor();
+
+    async function assertBranchRow(identity) {
+      await context.getByText(identity, { exact: true }).waitFor();
+      await change.hover();
+      const geometry = await change.evaluate((action, identity) => {
+        const row = action.parentElement;
+        const branch = Array.from(row.children).find((element) => element.textContent?.trim() === identity);
+        const range = document.createRange();
+        range.selectNodeContents(branch);
+        const branchBox = branch.getBoundingClientRect();
+        return {
+          row: row.getBoundingClientRect().toJSON(),
+          branch: range.getBoundingClientRect().toJSON(),
+          branchBox: branchBox.toJSON(),
+          action: action.getBoundingClientRect().toJSON(),
+          hasIcon: action.querySelector('[data-lucide="arrow-left-right"]') !== null,
+        };
+      }, identity);
+      const measured = JSON.stringify(geometry);
+      assert(geometry.hasIcon, measured);
+      assert(geometry.branch.width > 0 && geometry.branchBox.right <= geometry.action.left, measured);
+      assert(geometry.action.top < geometry.branch.bottom && geometry.action.bottom > geometry.branch.top, measured);
+      assert(geometry.action.right <= geometry.row.right + 1, measured);
+      assert(geometry.row.height <= 72, `the branch row stays within two text lines: ${measured}`);
+    }
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width === 390) {
+        await rail.and(page.locator('[aria-hidden="true"]')).waitFor({ state: 'attached' });
+        await button('Show Files').first().click();
+      }
+      await assertBranchRow('review');
+      assert.equal(await change.getAttribute('aria-pressed'), 'false');
+      await change.click();
+      await path.waitFor();
+      assert.equal(await path.inputValue(), repo);
+      assert.equal(await change.getAttribute('aria-pressed'), 'true');
+      await change.click();
+      await path.waitFor({ state: 'hidden' });
+      await title.waitFor();
+      await page.mouse.move(width - 2, 10);
+      await capture(page, `GB2-Z07HBE-change-${index}-${width}`);
+    }
+
+    const longBranch = 'feature/verify-source-navigation-across-long-running-release-branches';
+    execFileSync('git', ['branch', '-m', longBranch], { cwd: repo, windowsHide: true });
+    await change.click();
+    await button('Open Comparison').click();
+    await page.getByRole('separator', { name: /Changed Files/u }).press('Home');
+    await assertBranchRow(longBranch);
+    assert.equal(await context.locator('p').filter({ hasText: longBranch }).getAttribute('title'), longBranch);
+    await page.mouse.move(1438, 10);
+    await capture(page, 'GB2-Z07HBE-change-long-1440');
   });
 });
 
@@ -2076,7 +2145,7 @@ test(
         slotTop,
       );
       await page.setViewportSize({ width: 1440, height: 900 });
-      await button('Change Source').click();
+      await button('Change').click();
       await button('Open Comparison').click();
       await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
       assert(await button('Previous File Visit').isDisabled());
@@ -2895,7 +2964,7 @@ test(
       await mark.click();
       assert((await marked).ok());
       await page.waitForFunction(() => /Files Reviewed\s+1 of 2/u.test(document.body.innerText));
-      await button('Change Source').click();
+      await button('Change').click();
       await page.getByRole('combobox', { name: 'Git Changes' }).click();
       await page.getByRole('option', { name: /Staged/ }).click();
       await button('Open Comparison').click();

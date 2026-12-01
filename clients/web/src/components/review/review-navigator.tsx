@@ -15,7 +15,7 @@ import { TextField } from '@kerfjs/ui/text-field';
 import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
 import { TreeList, type TreeListNode } from '@kerfjs/ui/tree-list';
 import { wireTreeList } from '@kerfjs/ui/wire-tree-list';
-import { Check, CircleAlert, Copy, ExternalLink, FolderOpen, Link } from 'lucide';
+import { ArrowLeftRight, Check, CircleAlert, Copy, ExternalLink, FolderOpen, Link } from 'lucide';
 
 import type { AnalysisState } from '../analysis/analysis-state.js';
 import { type FileOrder, orderFiles } from './file-order.js';
@@ -242,10 +242,21 @@ export function ReviewNavigator({
     <div class="review-navigator" id={id}>
       {review === null ? null : (
         <div class="review-navigator__source">
-          <SourceContext identity={review.branch ?? review.identity} comparison={review.comparison} />
-          <Button size="compact" emphasis="plain" tone="brand" action="review-source-toggle">
-            {state.formOpen.value ? 'Hide Source Options' : 'Change Source'}
-          </Button>
+          <SourceContext
+            identity={review.branch ?? review.identity}
+            comparison={review.comparison}
+            action={
+              <Button
+                size="compact"
+                emphasis="plain"
+                action="review-source-toggle"
+                pressed={state.formOpen.value}
+                icon={<LucideIcon icon={ArrowLeftRight} name="arrow-left-right" />}
+              >
+                Change
+              </Button>
+            }
+          />
         </div>
       )}
       {state.formOpen.value ? <SourceForm id={`${id}-source`} state={state} /> : null}

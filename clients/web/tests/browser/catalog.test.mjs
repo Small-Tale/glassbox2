@@ -592,6 +592,21 @@ test('GB2-PQ5NN7 Source Context aligns identities, modes and wrapped lines with 
   });
 });
 
+test('GB2-Z07HBE the Review Navigator catalog Change action opens its source options', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('review-navigator');
+    const example = page.locator('#demo-review-order');
+    const change = example.getByRole('button', { name: 'Change', exact: true });
+    const compare = example.getByRole('combobox', { name: 'Compare', exact: true });
+    await change.waitFor();
+    await compare.waitFor({ state: 'hidden' });
+    await change.click();
+    await compare.waitFor();
+    await change.click();
+    await compare.waitFor({ state: 'hidden' });
+  });
+});
+
 // HS2-FTEQVQ: the navigator demo marks files for real against fixture marks.
 test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed files', async () => {
   await withCatalog(async (page, visit) => {

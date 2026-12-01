@@ -4,7 +4,6 @@
   min-inline-size: 0;
 }
 
-.review-navigator__source,
 .review-navigator__files {
   display: grid;
   align-content: start;
@@ -13,9 +12,5 @@
 }
 
 .review-navigator__source {
-  padding-inline: 1rem;
-}
-
-.review-navigator__source > button {
-  justify-self: start;
+  padding: 0.5rem 1rem;
 }

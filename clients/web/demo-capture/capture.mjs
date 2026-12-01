@@ -154,8 +154,8 @@ const optInStates = {
 
 async function openComparison(page, repository) {
   const path = page.getByRole('textbox', { name: 'Repository Path', exact: true });
-  // Once a review is open the source form is collapsed behind Change Source.
-  if (!(await path.isVisible())) await page.getByRole('button', { name: 'Change Source', exact: true }).click();
+  // Once a review is open the Change action reveals source options.
+  if (!(await path.isVisible())) await page.getByRole('button', { name: 'Change', exact: true }).click();
   await path.fill(repository);
   await submitComparison(page);
 }
@@ -272,7 +272,7 @@ const stepRunners = {
   },
   async 'open-git-mode'(page, step, context) {
     const path = page.getByRole('textbox', { name: 'Repository Path', exact: true });
-    if (!(await path.isVisible())) await page.getByRole('button', { name: 'Change Source', exact: true }).click();
+    if (!(await path.isVisible())) await page.getByRole('button', { name: 'Change', exact: true }).click();
     await path.fill(context.paths.changed);
     await page.getByRole('combobox', { name: 'Git Changes', exact: true }).click();
     await page.getByRole('option', { name: step.mode, exact: true }).click();

@@ -61,7 +61,7 @@
       "selection": {
         "useWhen": ["Show the identity and comparison type of the active review."],
         "avoidWhen": ["Offer a source selection action."],
-        "uses": ["text"],
+        "uses": ["row", "text"],
         "demoSource": "src/ux-demo/demos/review/source-context.tsx",
         "documentation": "docs/ui-conventions.md"
       }
