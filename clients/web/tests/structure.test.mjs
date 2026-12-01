@@ -5,6 +5,17 @@ import test from 'node:test';
 
 import ts from 'typescript';
 
+test('GB2-HV56WD pins Kerf packages and their installed lock entries in lockstep', async () => {
+  const { devDependencies } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const { packages } = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'));
+  const version = devDependencies.kerfjs;
+  assert.match(version, /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/u);
+  for (const name of ['kerfjs', '@kerfjs/ui', 'eslint-plugin-kerfjs', 'create-kerf-component']) {
+    assert.equal(devDependencies[name], version, name);
+    assert.equal(packages[`node_modules/${name}`]?.version, version, name);
+  }
+});
+
 test('the application ownership directories exist', async () => {
   for (const name of ['app', 'components', 'features', 'platform', 'shared', 'ux-demo/demos']) {
     assert.equal((await stat(resolve('src', name))).isDirectory(), true, name);
