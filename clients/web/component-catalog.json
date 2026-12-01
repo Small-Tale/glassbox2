@@ -874,7 +874,8 @@
         "lucide-icon",
         "state-banner",
         "surface-scaffold",
-        "text"
+        "text",
+        "toolbar-control-group"
       ],
       "source": "src/components/settings/storage-dialog.tsx",
       "demoSource": "src/ux-demo/demos/settings/storage-dialog.tsx",

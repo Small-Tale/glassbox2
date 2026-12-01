@@ -1263,7 +1263,8 @@
           "lucide-icon",
           "state-banner",
           "surface-scaffold",
-          "text"
+          "text",
+          "toolbar-control-group"
         ]
       }
     },

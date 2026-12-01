@@ -1856,6 +1856,11 @@ test(
       await dialog.getByText('Saved Feedback', { exact: true }).waitFor();
       await dialog.getByText('By Project', { exact: true }).waitFor();
       assert.equal(await dialog.getByText(/^\d+(\.\d+)? \w+ · 1 bundle$/).count(), 2);
+      const refresh = dialog.locator('header').getByRole('button', { name: 'Refresh', exact: true });
+      assert.equal(await refresh.locator('svg').count(), 1); // GB2-9F0ZA7
+      const refreshed = page.waitForResponse((response) => response.url().endsWith('/api/v1/feedback/storage'));
+      await refresh.click();
+      assert((await refreshed).ok());
       // GB2-SWK512: rows name the project; the full location is under Project locations with Copy Path.
       await dialog.getByText('Project locations', { exact: true }).click();
       await dialog.getByRole('button', { name: 'Copy Path of Fieldnotes', exact: true }).waitFor();
@@ -1874,6 +1879,7 @@ test(
       await dialog.getByText('Saved Feedback', { exact: true }).waitFor();
       await dialog.getByRole('button', { name: 'Clear All', exact: true }).click();
       await dialog.getByText('Clear All Saved Feedback?', { exact: true }).waitFor();
+      assert.equal(await refresh.count(), 0);
       await capture(page, 'storage-confirm');
       await dialog.getByRole('button', { name: 'Clear Saved Feedback', exact: true }).click();
       await dialog.getByText('Open Bundles Kept', { exact: true }).waitFor();

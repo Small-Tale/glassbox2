@@ -11,7 +11,8 @@ import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
-import { Trash2 } from 'lucide';
+import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
+import { RefreshCw, Trash2 } from 'lucide';
 
 import { copyText } from './copy-text.js';
 import { formatBytes, type StorageState } from './storage-state.js';
@@ -51,6 +52,18 @@ export function StorageDialog({
       preferredWidth={px(580)}
       bodyInset="none"
       rootAttributes={{ 'data-key': id }}
+      headerActions={
+        confirming ? undefined : (
+          <ToolbarControlGroup appearance="borderless" single>
+            <ToolbarButton
+              action={`${id}:refresh`}
+              ariaLabel="Refresh"
+              icon={<LucideIcon icon={RefreshCw} name="refresh-cw" />}
+              disabled={loading}
+            />
+          </ToolbarControlGroup>
+        )
+      }
       footer={
         confirming ? (
           <>
@@ -62,19 +75,14 @@ export function StorageDialog({
             </Button>
           </>
         ) : (
-          <>
-            <Button action={`${id}:refresh`} emphasis="plain" disabled={loading}>
-              Refresh
-            </Button>
-            <Button
-              action={`${id}:all`}
-              tone="danger"
-              emphasis="plain"
-              disabled={loading || usage === null || usage.bundles === 0}
-            >
-              Clear All
-            </Button>
-          </>
+          <Button
+            action={`${id}:all`}
+            tone="danger"
+            emphasis="plain"
+            disabled={loading || usage === null || usage.bundles === 0}
+          >
+            Clear All
+          </Button>
         )
       }
     >
