@@ -288,7 +288,13 @@ export function ReviewNavigator({
           ) : null}
           {selection === undefined ? null : (
             <>
-              <ToolbarControlGroup label="Selected File Actions" content="icon" overflow="wrap">
+              <ToolbarControlGroup
+                label="Selected File Actions"
+                content="icon"
+                overflow="wrap"
+                sizing="fill"
+                placement="center"
+              >
                 {progress === undefined ? null : (
                   <ToolbarButton
                     action="review-progress-toggle"

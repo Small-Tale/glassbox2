@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium, webkit } from 'playwright';
 
+import { assertCenteredFileActions } from './selected-file-actions.mjs';
 import { assertSourceFormAlignment } from './source-form-alignment.mjs';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -1067,6 +1068,7 @@ test(
         const row = (name) => panel.getByRole('treeitem').filter({ hasText: name });
         const button = (name) => page.getByRole('button', { name, exact: true });
         const rail = page.getByRole('separator', { name: /Changed Files/u });
+        const fileActions = page.getByRole('group', { name: 'Selected File Actions', exact: true });
         const bundleDiff = page.locator('.text-diff').getByText('export const revision = 2;', { exact: true });
         async function assertRow(name, badges, prefixLength = name.length) {
           const file = row(name);
@@ -1117,11 +1119,14 @@ test(
         assert.equal(await rail.getAttribute('aria-valuenow'), '236');
         await assertRow('bundle.ts', ['Medium Risk', 'Modified']);
         await assertRow(longName, ['Medium Risk', 'Added'], 12);
+        await row('bundle.ts').click();
+        await bundleDiff.waitFor();
+        const normalTargets = await assertCenteredFileActions(fileActions, 1);
+        await capture(page, 'GB2-6B3RH6-actions-1440-default-rail');
         await capture(page, 'GB2-EAARSN-risk-1440-default');
 
         await rail.press('Home');
         assert.equal(await rail.getAttribute('aria-valuenow'), '180');
-        await row('bundle.ts').click();
         await button('Mark Reviewed').click();
         await page.waitForFunction(() => {
           const control = document.querySelector('button[data-action="review-progress-toggle"]');
@@ -1152,10 +1157,19 @@ test(
           });
           assert.deepEqual(geometry, { leftOverhang: 0, rightOverhang: 0, hit: true, focused: true }, name);
         }
+        assert.deepEqual(await assertCenteredFileActions(fileActions, 2), normalTargets);
+        await capture(page, 'GB2-6B3RH6-actions-1440-minimum-rail');
         await assertRow('bundle.ts', ['Medium Risk', 'Reviewed', 'Modified']);
         await assertRow(longName, ['Medium Risk', 'Added'], 10);
         await bundleDiff.waitFor();
         await capture(page, 'GB2-EAARSN-risk-1440-compact');
+        if (browserType === chromium) {
+          await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+          await fileActions.getByRole('button', { name: 'Copy Relative Path', exact: true }).click();
+          await page.getByRole('status').filter({ hasText: 'Relative path copied.' }).waitFor();
+          assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'bundle.ts');
+          assert.equal(await button('Mark Reviewed').getAttribute('aria-pressed'), 'true');
+        }
         await row(longName).click();
         await page.getByRole('heading', { name: longName, exact: true }).waitFor();
 
@@ -1173,6 +1187,8 @@ test(
           if (width === 390) await button('Show Files').click();
           await assertRow('bundle.ts', ['Step 1', 'Reviewed', 'Modified']);
           await bundleDiff.waitFor();
+          await assertCenteredFileActions(fileActions, width === 390 ? 1 : 2);
+          await capture(page, `GB2-6B3RH6-actions-${width}-${state}`);
           await capture(page, `GB2-EAARSN-narrative-${width}-${state}`);
         }
         await button('Appearance').click();
@@ -1182,6 +1198,8 @@ test(
         await page.keyboard.press('Escape');
         await appearanceMenu.waitFor({ state: 'hidden' });
         await assertRow('bundle.ts', ['Step 1', 'Reviewed', 'Modified']);
+        await assertCenteredFileActions(fileActions, 2);
+        await capture(page, 'GB2-6B3RH6-actions-1440-dark');
         await capture(page, 'GB2-EAARSN-narrative-1440-dark');
       },
       { provider: true },

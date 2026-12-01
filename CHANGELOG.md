@@ -9,6 +9,7 @@
 - Find an existing Hot Sheet ticket from Recent, by ID, or by text when exporting review feedback (`GB2-EZ11TB`).
 - Dismiss Saved Reviews with its header Close button or Escape (`GB2-JBF9HY`).
 - Keep every selected-file action reachable at the minimum Changed Files rail width (`GB2-C36Q8A`).
+- Center the selected-file actions, even when they wrap in the Changed Files rail (`GB2-6B3RH6`).
 - Open the unstaged Git diff when running `glassbox-cli` without arguments inside a checkout. Open the Workbench when launched outside Git (`GB2-NVSFAP`, `GB2-90EZYR`).
 - Keep local rebuilds working when `sccache` cannot run the Rust compiler (`GB2-5T4RVM`).
 - Add UX Review’s Capture Region action to the local component catalog (`GB2-DVQ6Z1`).

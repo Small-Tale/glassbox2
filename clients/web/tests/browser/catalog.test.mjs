@@ -7,6 +7,7 @@ import { resolveUxReviewProject } from '@kerfjs/ui/vite-ux-review';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
+import { assertCenteredFileActions } from './selected-file-actions.mjs';
 import { assertSourceFormAlignment } from './source-form-alignment.mjs';
 
 let server;
@@ -556,11 +557,12 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
     assert.match(await example.innerText(), /Files Reviewed\s+1 of 4/u);
     const mark = example.getByRole('button', { name: 'Mark Reviewed', exact: true });
     await mark.waitFor();
+    const fileActions = example.getByRole('group', { name: 'Selected File Actions', exact: true });
     // GB2-XQW0B6: the nested selected file and its toolbar use one shared inline gutter.
     const selected = example.getByRole('treeitem', { selected: true });
     await selected.waitFor();
     const row = await selected.boundingBox();
-    const toolbar = await example.getByRole('group', { name: 'Selected File Actions', exact: true }).boundingBox();
+    const toolbar = await fileActions.boundingBox();
     assert(row && toolbar && row.width > 0);
     assert(Math.abs(row.x - toolbar.x) <= 1);
     assert(Math.abs(row.x + row.width - toolbar.x - toolbar.width) <= 1);
@@ -568,6 +570,17 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
     if (output !== undefined) {
       await mkdir(output, { recursive: true });
       await example.screenshot({ path: join(output, 'GB2-XQW0B6-selected-catalog-1200.png'), animations: 'disabled' });
+    }
+    for (const width of [1200, 900, 400, 1200]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForFunction((expected) => window.innerWidth === expected, width);
+      await assertCenteredFileActions(fileActions, 1);
+      if (output !== undefined) {
+        await example.screenshot({
+          path: join(output, `GB2-6B3RH6-selected-catalog-${width}.png`),
+          animations: 'disabled',
+        });
+      }
     }
     assert.equal(await mark.getAttribute('aria-pressed'), 'false');
     await mark.click();

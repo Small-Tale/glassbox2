@@ -172,7 +172,8 @@ pages).
 - **Review progress is a Kerf `ProgressBar` and a pressed `ToolbarButton`** (`HS2-FTEQVQ`): "Files Reviewed" with a short "1 of 12"
   value (a longer sentence wraps in the sidebar), a "Mark Reviewed" toggle in the Selected File Actions group, and a `Badge`
   with a check (reviewed) or an alert (changed since reviewed) beside each row's status badge.
-  The file actions wrap as whole controls at the rail's minimum width (`GB2-C36Q8A`).
+  The file actions wrap as whole controls at the rail's minimum width (`GB2-C36Q8A`). Kerf centers each row of
+  controls in the full-width group (`GB2-6B3RH6`, `KF-P3KMDC`).
 - **Find is a collapsible Kerf `SearchField` in a `single` `ToolbarControlGroup`** (`HS2-30ZEFE`), with the count as its
   `resultText` (never beside the field) and Previous and Next in their own icon group. Its group uses
   `sizing="grow"` with a `growBasis` so the expanded field stays on the toolbar's row. Match highlights are the native
