@@ -1,10 +1,11 @@
 import { createConnection, createServer } from 'node:net';
 
 // All capture processes on this machine use the same fixture paths, even across checkouts.
-const fixtureEndpoint = { host: '127.0.0.1', port: 47261 };
+const fixtureHost = '127.0.0.1';
+const fixturePort = 47261;
 const fixtureBanner = 'Glassbox demo capture fixture lock\n';
 
-function listenForContenders() {
+function listenForContenders(port) {
   return new Promise((resolve, reject) => {
     const contenders = new Set();
     const listener = createServer((socket) => {
@@ -14,21 +15,34 @@ function listenForContenders() {
       socket.write(fixtureBanner);
     });
     listener.once('error', reject);
-    listener.listen(fixtureEndpoint, () => {
-      resolve(
-        () =>
+    listener.listen({ host: fixtureHost, port }, () => {
+      resolve({
+        port: listener.address().port,
+        release: () =>
           new Promise((done, fail) => {
             listener.close((error) => (error === undefined ? done() : fail(error)));
             for (const socket of contenders) socket.destroySoon();
           }),
-      );
+      });
     });
   });
 }
 
-async function waitForRelease(signal) {
-  const socket = createConnection({ ...fixtureEndpoint, signal }).setEncoding('utf8');
-  const unrelated = () => new Error(`Another process is using the demo fixture lock port ${fixtureEndpoint.port}.`);
+// GB2-GENWGQ: keep the test owner bound while publishing its kernel-assigned port to contenders.
+export async function bindIsolatedFixtureLock() {
+  const first = await listenForContenders(0);
+  if (first.port !== fixturePort) return first;
+  // Some kernels can allocate the fixed capture port. Keep it bound until a different port is assigned.
+  try {
+    return await listenForContenders(0);
+  } finally {
+    await first.release();
+  }
+}
+
+async function waitForRelease(port, signal) {
+  const socket = createConnection({ host: fixtureHost, port, signal }).setEncoding('utf8');
+  const unrelated = () => new Error(`Another process is using the demo fixture lock port ${port}.`);
   let banner = '';
   try {
     for await (const chunk of socket) {
@@ -44,16 +58,17 @@ async function waitForRelease(signal) {
   }
 }
 
-export async function acquireFixtureLock(signal) {
+export async function acquireFixtureLock(signal, port = fixturePort) {
   const deadline = AbortSignal.timeout(300_000);
   const waiting = signal === undefined ? deadline : AbortSignal.any([deadline, signal]);
   while (true) {
     waiting.throwIfAborted();
     try {
-      return await listenForContenders();
+      const { release } = await listenForContenders(port);
+      return release;
     } catch (error) {
       if (error.code !== 'EADDRINUSE') throw error;
-      await waitForRelease(waiting);
+      await waitForRelease(port, waiting);
     }
   }
 }

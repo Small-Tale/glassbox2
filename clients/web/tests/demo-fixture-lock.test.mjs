@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createInterface } from 'node:readline';
 import test from 'node:test';
 
 import { acquireFixtureLock } from '../demo-capture/fixture-lock.mjs';
@@ -12,7 +13,7 @@ test('GB2-7JSV48 a waiting capture can abort and acquire the fixture after its p
     [
       '--input-type=module',
       '--eval',
-      'await (await import(process.argv[1])).acquireFixtureLock(); console.log("locked");',
+      'const lock = await (await import(process.argv[1])).bindIsolatedFixtureLock(); console.log(lock.port);',
       module,
     ],
     { stdio: ['ignore', 'pipe', 'inherit'] },
@@ -22,22 +23,19 @@ test('GB2-7JSV48 a waiting capture can abort and acquire the fixture after its p
     owner.kill('SIGKILL');
     await exited;
   });
-  const [ready] = await Promise.race([
-    once(owner.stdout, 'data'),
-    exited.then(() => {
-      throw new Error('Fixture owner exited before taking the lock.');
-    }),
-  ]);
-  assert.equal(ready.toString().trim(), 'locked');
+  const output = createInterface({ input: owner.stdout });
+  const [ready] = await Promise.race([once(output, 'line'), exited.then(() => [])]);
+  const port = Number(ready);
+  assert(Number.isInteger(port) && port > 0, 'The fixture owner published its bound port');
   await assert.rejects(
     async () => {
-      const release = await acquireFixtureLock(AbortSignal.timeout(100));
+      const release = await acquireFixtureLock(AbortSignal.timeout(100), port);
       await release();
     },
     { name: 'TimeoutError' },
   );
 
-  const nextOwner = acquireFixtureLock(AbortSignal.timeout(5000));
+  const nextOwner = acquireFixtureLock(AbortSignal.timeout(5000), port);
   owner.kill('SIGKILL');
   await exited;
   const release = await nextOwner;
