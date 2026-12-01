@@ -22,8 +22,8 @@ export function DiffFindControls({
   fieldPlacement?: 'start' | 'end';
 }) {
   const open = state.open.value;
-  const steps = (
-    <ToolbarControlGroup label="Find Matches" content="icon" hideBelow={toolsCollapseBelow}>
+  const steps = open ? (
+    <ToolbarControlGroup label="Find Matches" content="icon" rootAttributes={{ 'data-key': `${id}-matches` }}>
       <ToolbarButton
         action={`${id}:previous`}
         disabled={matches === 0}
@@ -39,7 +39,7 @@ export function DiffFindControls({
         icon={<LucideIcon icon={ChevronDown} name="chevron-down" />}
       />
     </ToolbarControlGroup>
-  );
+  ) : null;
   const field = (
     <ToolbarControlGroup
       single
@@ -50,6 +50,7 @@ export function DiffFindControls({
       growBasis="14rem"
       // Collapsed and narrow, Find is a More Tools entry; open, its field stays where it can be typed in (GB2-8T670B).
       hideBelow={open ? undefined : toolsCollapseBelow}
+      rootAttributes={{ 'data-key': `${id}-group` }}
     >
       <SearchField
         id={`${id}-field`}
@@ -74,11 +75,12 @@ export function DiffFindControls({
  */
 export function wireDiffFind(root: HTMLElement, id: string, state: FindState, count: () => number) {
   const fieldId = `${id}-field`;
+  const fieldSelector = `[data-component="search-field"][data-search-field-id="${fieldId}"]`;
   const controller = new AbortController();
   const { signal } = controller;
   const fields = wireSearchFields(root, { collapsible: { signals: { [fieldId]: state.open } } });
   const editor = (target: EventTarget | null) =>
-    target instanceof Element ? target.closest<HTMLElement>('[data-search-field-editor]') : null;
+    target instanceof Element ? target.closest<HTMLElement>(`${fieldSelector} [data-search-field-editor]`) : null;
   // The current match scrolls into view once the diff has re-rendered with it marked.
   const reveal = () => {
     requestAnimationFrame(() => {
@@ -98,11 +100,7 @@ export function wireDiffFind(root: HTMLElement, id: string, state: FindState, co
     'input',
     (event) => {
       const field = editor(event.target);
-      if (
-        field === null ||
-        field.closest(`[data-component="search-field"][data-search-field-id="${fieldId}"]`) === null
-      )
-        return;
+      if (field === null) return;
       state.query.value = readSearchField(field).query;
       state.current.value = 0;
       reveal();
@@ -121,6 +119,8 @@ export function wireDiffFind(root: HTMLElement, id: string, state: FindState, co
         event.preventDefault();
         event.stopPropagation();
         clear();
+        // Clearing replaces the editor; have Kerf restore focus for typing or a second Escape.
+        fields.open(fieldId);
       }
     },
     { signal, capture: true },
@@ -130,7 +130,7 @@ export function wireDiffFind(root: HTMLElement, id: string, state: FindState, co
     'keydown',
     (event) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
-      if (root.querySelector(`[data-action="${id}:next"]`) === null) return;
+      if (root.querySelector(fieldSelector) === null) return;
       event.preventDefault();
       fields.open(fieldId);
     },

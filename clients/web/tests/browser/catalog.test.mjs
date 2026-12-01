@@ -386,22 +386,25 @@ test('HS2-30ZEFE GB2-J6MY0M the spaced Diff Find Controls demo searches its diff
     await visit('diff-find-controls');
     const demo = page.locator('[data-demo="diff-find-controls"]');
     const marks = demo.locator('mark[data-find]');
-    await demo.getByRole('button', { name: 'Next Match', exact: true }).waitFor();
     const specimen = demo.getByRole('region', { name: 'Find in a Diff', exact: true });
     const controls = specimen.locator('[data-find-specimen-controls]');
-    const spacing = await controls.evaluate((row) => {
-      const groups = [...row.children].map((child) => child.getBoundingClientRect());
-      return {
-        groups: groups.slice(1).map((group, index) => group.left - groups[index].right),
-        diff: row.nextElementSibling.getBoundingClientRect().top - row.getBoundingClientRect().bottom,
-      };
-    });
-    assert.equal(spacing.groups.length, 3);
-    assert(
-      spacing.groups.every((gap) => gap >= 8),
-      'each toolbar group has space from its sibling',
-    );
-    assert(spacing.diff >= 16, 'the controls and diff have separate vertical spacing');
+    await specimen.getByRole('button', { name: 'Find in Diff', exact: true }).waitFor();
+    const assertSpacing = async (expectedGaps) => {
+      const spacing = await controls.evaluate((row) => {
+        const groups = [...row.children].map((child) => child.getBoundingClientRect());
+        return {
+          groups: groups.slice(1).map((group, index) => group.left - groups[index].right),
+          diff: row.nextElementSibling.getBoundingClientRect().top - row.getBoundingClientRect().bottom,
+        };
+      });
+      assert.equal(spacing.groups.length, expectedGaps);
+      assert(
+        spacing.groups.every((gap) => gap >= 8),
+        'each toolbar group has space from its sibling',
+      );
+      assert(spacing.diff >= 16, 'the controls and diff have separate vertical spacing');
+    };
+    await assertSpacing(2);
     const output = process.env.GLASSBOX_BROWSER_CAPTURES;
     if (output !== undefined) {
       await mkdir(output, { recursive: true });
@@ -410,10 +413,13 @@ test('HS2-30ZEFE GB2-J6MY0M the spaced Diff Find Controls demo searches its diff
         await specimen.screenshot({ path: join(output, `GB2-J6MY0M-find-${width}.png`), animations: 'disabled' });
       }
     }
-    assert.equal(await demo.getByRole('button', { name: 'Next Match', exact: true }).isDisabled(), true);
+    const next = demo.getByRole('button', { name: 'Next Match', exact: true });
+    assert.equal(await next.count(), 0);
     await page.keyboard.press('Control+f');
     const field = demo.getByRole('searchbox', { name: 'Find in Diff' });
     await field.waitFor();
+    assert.equal(await next.isDisabled(), true);
+    await assertSpacing(3);
     await page.keyboard.type('needle');
     await demo.getByText('1 of 6', { exact: true }).first().waitFor();
     // Six matches; the two context lines show on both sides of the split layout, so eight marks.

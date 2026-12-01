@@ -2589,6 +2589,7 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
     const marks = page.locator('.text-diff mark[data-find]');
     const current = page.locator('.text-diff mark[data-find="current"]');
     const field = page.getByRole('searchbox', { name: 'Find in Diff' });
+    const matchControls = page.locator('[aria-label="Previous Match"], [aria-label="Next Match"]');
     const findGroup = page.locator('header[aria-label="Comparison"]').getByRole('group', {
       name: 'Find in Diff',
       exact: true,
@@ -2644,9 +2645,10 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
     await button('Inline').click();
     await page.locator('.diff-cell[data-after-line="30"]').waitFor();
 
-    // Nothing is marked or counted before a search; the previous and next buttons stay but cannot act.
+    // GB2-B4GDNE: closed Find mounts neither navigation action.
     assert.equal(await marks.count(), 0);
-    assert.equal(await button('Next Match').isDisabled(), true);
+    assert.equal(await matchControls.count(), 0);
+    await capture(page, 'GB2-B4GDNE-find-closed-1440');
     for (const width of [1440, 940, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await findGroup.getByRole('button', { name: 'Find in Diff', exact: true }).waitFor();
@@ -2655,8 +2657,13 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
     }
 
     // Ctrl+F opens the field with focus in it; the matches ignore case and cover the lines shown.
+    const retainedGroup = await findGroup.elementHandle();
     await page.keyboard.press('Control+f');
     await field.waitFor();
+    assert.equal(await findGroup.evaluate((element, original) => element === original, retainedGroup), true);
+    await retainedGroup.dispose();
+    assert.equal(await button('Previous Match').isDisabled(), true);
+    assert.equal(await button('Next Match').isDisabled(), true);
     await assertFindAtRight();
     await page.keyboard.type('needle');
     await readout('1 of 3').waitFor();
@@ -2711,6 +2718,13 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
       await field.waitFor();
       await assertFindAtRight();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      if (width === 390) {
+        await button('Next Match').click();
+        await readout('4 of 4').waitFor();
+        await button('Previous Match').click();
+        await readout('3 of 4').waitFor();
+      }
+      await capture(page, `GB2-B4GDNE-find-open-${width}`);
       await capture(page, `GB2-WSVY2Y-find-open-${width}`);
       await capture(page, `find-split-${width}`);
     }
@@ -2735,6 +2749,17 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => document.querySelectorAll('.text-diff mark[data-find]').length === 0);
     assert.equal(await field.evaluate((element) => element.textContent?.trim()), '');
+    assert.equal(await button('Next Match').isDisabled(), true);
+    await field.and(page.locator(':focus')).waitFor();
+    await page.keyboard.press('Escape');
+    await field.waitFor({ state: 'hidden' });
+    await matchControls.first().waitFor({ state: 'detached' });
+    assert.equal(await matchControls.count(), 0);
+    await findGroup.getByRole('button', { name: 'Find in Diff', exact: true }).and(page.locator(':focus')).waitFor();
+    await page.keyboard.press('Control+f');
+    await field.waitFor();
+    await field.and(page.locator(':focus')).waitFor();
+    assert.equal(await button('Previous Match').isDisabled(), true);
     assert.equal(await button('Next Match').isDisabled(), true);
   });
 });
