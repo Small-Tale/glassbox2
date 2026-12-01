@@ -7,6 +7,7 @@
 - Move the Change action next to the branch in Changed Files (`GB2-Z07HBE`).
 - Align the review branch and comparison description, and tighten their vertical gap (`GB2-Y0TYF5`, `GB2-1ARCKX`).
 - Put Previous and Next File Visit before the filename in the comparison toolbar (`GB2-PN1BAW`).
+- Put Symbol Outline between the file-visit controls and filename (`GB2-ECR1PB`).
 - Dismiss Symbol Outline with its header Close button or Escape (`GB2-G9DS96`).
 - Copy the analysis provider path from the icon beside it in AI Settings (`GB2-Q4G2JE`).
 - Align the selected file highlight with the Selected File Actions bar (`GB2-XQW0B6`).

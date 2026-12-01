@@ -4071,7 +4071,7 @@ test(
 
 // HS2-E3YMJ5: the symbol outline jumps to declarations on the chosen side of a split comparison.
 test(
-  'GB2-46WFDK GB2-G9DS96 the symbol outline uses equal side choices and a single close button',
+  'GB2-ECR1PB GB2-46WFDK GB2-G9DS96 the symbol outline follows file visits and opens at every width',
   { timeout: 90_000 },
   async () => {
     await withWorkbench(async (page, url, { repo }) => {
@@ -4099,6 +4099,7 @@ test(
       const tree = dialog.getByRole('tree', { name: 'Symbols' });
       const symbol = (name) => tree.getByRole('treeitem', { name: new RegExp(`^${name}\\b`, 'u') });
       const outlineButton = page.getByRole('button', { name: 'Symbol Outline', exact: true });
+      const filename = page.getByRole('heading', { name: 'outline.ts', exact: true });
       const target = page.locator('[data-definition-target]');
       const openOutline = async () => {
         await outlineButton.click();
@@ -4111,6 +4112,54 @@ test(
 
       // After is the default side, with nested members and the declaration that exists only there.
       await page.getByRole('treeitem', { name: /outline\.ts/u }).click();
+      for (const [state, width] of [
+        ['wide', 1440],
+        ['medium', 940],
+        ['narrow', 390],
+        ['restored', 1440],
+      ]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForFunction((expected) => window.innerWidth === expected, width);
+        await filename.waitFor();
+        if (width === 390) {
+          await page.getByRole('button', { name: 'More Tools', exact: true }).click();
+          assert.equal(await outlineButton.isVisible(), false);
+          const menuOutline = page.getByRole('menuitem', { name: 'Symbol Outline', exact: true });
+          await menuOutline.waitFor();
+          await capture(page, 'GB2-ECR1PB-outline-390-compact-menu');
+          await menuOutline.click();
+          await symbol('gamma').waitFor();
+          await page.keyboard.press('Escape');
+          await dialog.waitFor({ state: 'hidden' });
+        } else {
+          await outlineButton.waitFor();
+          assert.equal(await outlineButton.isEnabled(), true);
+          // GB2-ECR1PB: sample the rendered order in one live browser layout.
+          const layout = await page.evaluate(() => {
+            const toolbar = document.querySelector('header[aria-label="Comparison"]');
+            const parts = ['Previous File Visit', 'Next File Visit', 'Symbol Outline'].map((label) =>
+              toolbar.querySelector(`button[aria-label="${label}"]`),
+            );
+            parts.push(toolbar.querySelector('[role="heading"][aria-level="1"]'));
+            return parts.map((element) => element?.getBoundingClientRect().toJSON() ?? null);
+          });
+          const observed = JSON.stringify(layout);
+          assert(
+            layout.every((box) => box?.width > 0 && box.height > 0),
+            observed,
+          );
+          for (let index = 1; index < layout.length; index += 1) {
+            const previous = layout[index - 1];
+            const current = layout[index];
+            assert(previous.right <= current.left + 1, observed);
+            assert(current.top < previous.bottom && previous.top < current.bottom, observed);
+          }
+          await capture(page, `GB2-ECR1PB-outline-${width}-${state}`);
+        }
+      }
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await capture(page, 'GB2-ECR1PB-outline-1440-dark');
+      await page.emulateMedia({ colorScheme: 'light' });
       await openOutline();
       await dialog.getByText('Choosing a symbol shows outline.ts on the After side.').waitFor();
       assert.deepEqual(

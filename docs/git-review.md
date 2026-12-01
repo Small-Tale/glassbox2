@@ -187,6 +187,8 @@ clears the mark. Only per-file progress is tracked; there is no review-complete 
 ## File navigation history
 
 Previous File Visit and Next File Visit sit before the filename in the comparison toolbar (`GB2-PN1BAW`).
+Symbol Outline follows those controls and sits immediately before the filename when shown (`GB2-ECR1PB`).
+On compact widths, open Symbol Outline from More Tools.
 Use Command-`[` or Command-`]` on macOS, or Alt-Left and Alt-Right
 on Windows and Linux. Each visit remembers its vertical comparison
 scroll and horizontal text scroll. Visiting another file after moving

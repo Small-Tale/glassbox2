@@ -228,6 +228,7 @@ mount(root, () => {
   );
   let comparisonToolbar;
   let comparisonToolbarEnd;
+  let comparisonOutline;
   if (snapshot) {
     comparison = <TextDiff hunks={[]} path={definition.path} state={textDiff} definition={definition} snapshot />;
   } else if (file !== undefined) {
@@ -263,6 +264,8 @@ mount(root, () => {
           );
           break;
         }
+        const symbolsAvailable = source.activeSource.value?.kind === 'git' && supportsDefinitions(file.path);
+        comparisonOutline = <SymbolOutlineAction id={outlineId} enabled={symbolsAvailable} />;
         const shown = diffBlocks(result.hunks, result.after_lines, diffContext.expansion.value);
         const found = findResult(shown, find.query.value, find.current.value);
         comparison =
@@ -274,7 +277,7 @@ mount(root, () => {
               context={{ id: contextId, total: result.after_lines, expansion: diffContext.expansion.value }}
               find={found}
               definition={definition}
-              symbols={source.activeSource.value?.kind === 'git' && supportsDefinitions(file.path)}
+              symbols={symbolsAvailable}
               lineControl={(side, line) => <LineCommentAction side={side} line={line} />}
               rowContent={(before, after) => (
                 <LineDiscussion
@@ -329,7 +332,7 @@ mount(root, () => {
                   label: 'Symbol Outline',
                   icon: ListTree,
                   iconName: 'list-tree',
-                  disabled: !(source.activeSource.value?.kind === 'git' && supportsDefinitions(file.path)),
+                  disabled: !symbolsAvailable,
                 },
                 {
                   action: `${analysisId}:risk`,
@@ -346,10 +349,6 @@ mount(root, () => {
                   checked: analysis.modes.guidance.enabled.value,
                 },
               ]}
-            />
-            <SymbolOutlineAction
-              id={outlineId}
-              enabled={source.activeSource.value?.kind === 'git' && supportsDefinitions(file.path)}
             />
             <AnalysisControls id={analysisId} state={analysis} />
             {diagramControl}
@@ -430,22 +429,25 @@ mount(root, () => {
         comparisonToolbarEnd={comparisonToolbarEnd}
         comparisonNavigation={
           review === null ? undefined : (
-            <ToolbarControlGroup label="Review History" content="icon">
-              <ToolbarButton
-                action="review-history-back"
-                disabled={!history.canMove(-1)}
-                ariaLabel="Previous File Visit"
-                title="Previous File Visit"
-                icon={<LucideIcon icon={ChevronLeft} name="chevron-left" />}
-              />
-              <ToolbarButton
-                action="review-history-forward"
-                disabled={!history.canMove(1)}
-                ariaLabel="Next File Visit"
-                title="Next File Visit"
-                icon={<LucideIcon icon={ChevronRight} name="chevron-right" />}
-              />
-            </ToolbarControlGroup>
+            <>
+              <ToolbarControlGroup label="Review History" content="icon">
+                <ToolbarButton
+                  action="review-history-back"
+                  disabled={!history.canMove(-1)}
+                  ariaLabel="Previous File Visit"
+                  title="Previous File Visit"
+                  icon={<LucideIcon icon={ChevronLeft} name="chevron-left" />}
+                />
+                <ToolbarButton
+                  action="review-history-forward"
+                  disabled={!history.canMove(1)}
+                  ariaLabel="Next File Visit"
+                  title="Next File Visit"
+                  icon={<LucideIcon icon={ChevronRight} name="chevron-right" />}
+                />
+              </ToolbarControlGroup>
+              {comparisonOutline}
+            </>
           )
         }
         comparisonHeader={
