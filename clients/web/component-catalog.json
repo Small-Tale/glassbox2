@@ -960,7 +960,6 @@
       ],
       "publicTokens": [],
       "uses": [
-        "button",
         "list",
         "list-inset-control",
         "segmented-control",

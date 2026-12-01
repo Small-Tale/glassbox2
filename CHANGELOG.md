@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Dismiss Symbol Outline with its header Close button or Escape (`GB2-G9DS96`).
 - Copy the analysis provider path from the icon beside it in AI Settings (`GB2-Q4G2JE`).
 - Align the selected file highlight with the Selected File Actions bar (`GB2-XQW0B6`).
 - Give Path, Risk and Narrative equal space in the file-order control (`GB2-BVA182`).

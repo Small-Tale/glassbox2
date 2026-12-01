@@ -1504,7 +1504,6 @@
         "demoSource": "src/ux-demo/demos/review/symbol-outline-dialog.tsx",
         "documentation": "docs/ui-conventions.md",
         "uses": [
-          "button",
           "list",
           "list-inset-control",
           "segmented-control",

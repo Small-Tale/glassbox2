@@ -49,6 +49,7 @@ listed. A filter keeps matching declarations with their containers, and a matchi
 Choosing a row, with the pointer or with Arrow keys and Enter, closes the dialog and reveals the declaration the
 same way a definition jump does: highlighted in the diff when that line is on screen, otherwise as a read-only
 source excerpt, with the same back and forward history.
+Dismiss the outline with the Close button in its header or with Escape.
 
 `POST /api/v1/review/outline` takes the selected file, its displayed diff revision and an explicit side. It
 answers `found` with the file's path, side, content revision, text and the declarations (name, kind, one-based

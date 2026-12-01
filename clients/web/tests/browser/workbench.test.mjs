@@ -3374,7 +3374,7 @@ test(
 
 // HS2-E3YMJ5: the symbol outline jumps to declarations on the chosen side of a split comparison.
 test(
-  'GB2-46WFDK the symbol outline uses equal side choices and jumps to the chosen declaration',
+  'GB2-46WFDK GB2-G9DS96 the symbol outline uses equal side choices and a single close button',
   { timeout: 90_000 },
   async () => {
     await withWorkbench(async (page, url, { repo }) => {
@@ -3463,6 +3463,7 @@ test(
       // Layout: wide to narrow to wide with the dialog open.
       await openOutline();
       const sides = dialog.getByRole('group', { name: 'Show Symbols From', exact: true });
+      const close = dialog.getByRole('button', { name: 'Close', exact: true });
       for (const [layout, width] of [
         ['wide', 1440],
         ['medium', 940],
@@ -3485,9 +3486,13 @@ test(
           await sides.getByRole('button', { name: 'After', exact: true }).getAttribute('aria-pressed'),
           'true',
         );
-        await capture(page, `GB2-46WFDK-outline-${layout}`);
+        assert.equal(await close.count(), 1);
+        await capture(page, `GB2-G9DS96-outline-${layout}`);
       }
-      await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+      await close.click();
+      await dialog.waitFor({ state: 'hidden' });
+      await openOutline();
+      await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
 
       // A deleted file has only its Before side; an unsupported file has no outline.

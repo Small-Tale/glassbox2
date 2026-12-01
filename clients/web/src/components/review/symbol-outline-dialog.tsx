@@ -1,4 +1,3 @@
-import { Button } from '@kerfjs/ui/button';
 import { px } from '@kerfjs/ui/css-values';
 import { deviceClass } from '@kerfjs/ui/device-class';
 import { List } from '@kerfjs/ui/list';
@@ -41,11 +40,6 @@ export function SymbolOutlineDialog({
       preferredWidth={px(520)}
       bodyInset="none"
       rootAttributes={{ 'data-key': id }}
-      footer={
-        <Button action={`${id}:close`} emphasis="secondary">
-          Close
-        </Button>
-      }
     >
       <List gap>
         <Text tone="quiet" controlMargins="rl" wrap="anywhere">
@@ -130,10 +124,6 @@ export function wireSymbolOutline(
         state.filter.value = '';
         reload();
         openDialog(modal);
-      }
-      if (action === `${id}:close`) {
-        const modal = dialog();
-        if (modal !== null) closeDialog(modal);
       }
       if (action === `${id}:side`) {
         const value = control?.dataset.segmentValue;
