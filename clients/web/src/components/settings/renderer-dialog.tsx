@@ -35,6 +35,75 @@ function need({ label, state }: Requirement) {
   return state === 'ok' ? `${label}: found` : `${label}: ${plainProblems[state]}.`;
 }
 
+export function renderRendererSettingsSection(id: string, state: RendererState) {
+  const readiness = state.readiness.value;
+  const loading = state.loading.value;
+  const error = state.error.value;
+  const headerActions = (
+    <ToolbarControlGroup appearance="borderless" single>
+      <ToolbarButton
+        action={`${id}:refresh`}
+        ariaLabel="Check Again"
+        icon={<LucideIcon icon={RefreshCw} name="refresh-cw" />}
+        disabled={loading}
+      />
+    </ToolbarControlGroup>
+  );
+  const content = (
+    <List gap>
+      {error === '' ? null : <StateBanner tone="danger" urgency="alert" title="Renderer Status Error" detail={error} />}
+      {readiness === null ? (
+        <EmptyState
+          busy={loading}
+          title={loading ? 'Checking Renderers' : 'Renderers Unavailable'}
+          detail={loading ? undefined : 'Renderer readiness could not be read.'}
+        />
+      ) : (
+        <>
+          <ListHeader label="Renderer" />
+          <RendererStatus id={id} renderer={readiness.renderer} />
+          <ListHeader label="Diagram Formats" />
+          {readiness.formats.map((format) => (
+            <ContentItem rootAttributes={{ 'data-renderer-format': format.id }}>
+              <Text weight="strong" flush>{`${format.name} · ${format.extensions.join(', ')}`}</Text>
+              <Text flush>{states[format.state]}</Text>
+              {format.requirements.map((requirement) => (
+                <>
+                  <Text tone="quiet" size="compact" wrap="anywhere" flush>
+                    {need(requirement)}
+                  </Text>
+                  {requirement.state === 'ok'
+                    ? null
+                    : renderRendererSetup({
+                        id,
+                        variable: requirement.variable,
+                        path: requirement.path,
+                        restart: false,
+                        embedded: true,
+                      })}
+                </>
+              ))}
+              {format.state === 'needs_setup' ? (
+                <Text tone="quiet" size="compact" wrap="anywhere" flush>{`Install it from ${format.install}`}</Text>
+              ) : null}
+            </ContentItem>
+          ))}
+          <Text tone="quiet" controlMargins="rl">
+            Check Again notices a tool installed since Glassbox started. Glassbox only checks whether tools are
+            available. A changed setting needs a restart.
+          </Text>
+          {state.copied.value === '' ? null : (
+            <Text role="status" tone="quiet" controlMargins="rl">
+              {state.copied.value}
+            </Text>
+          )}
+        </>
+      )}
+    </List>
+  );
+  return { content, headerActions };
+}
+
 export function RendererDialog({
   id,
   state,
@@ -44,9 +113,7 @@ export function RendererDialog({
   state: RendererState;
   embedded?: boolean;
 }) {
-  const readiness = state.readiness.value;
-  const loading = state.loading.value;
-  const error = state.error.value;
+  const section = renderRendererSettingsSection(id, state);
   return (
     <DialogSurface
       id={id}
@@ -56,69 +123,9 @@ export function RendererDialog({
       preferredWidth={px(580)}
       bodyInset="none"
       rootAttributes={{ 'data-key': id }}
-      headerActions={
-        <ToolbarControlGroup appearance="borderless" single>
-          <ToolbarButton
-            action={`${id}:refresh`}
-            ariaLabel="Check Again"
-            icon={<LucideIcon icon={RefreshCw} name="refresh-cw" />}
-            disabled={loading}
-          />
-        </ToolbarControlGroup>
-      }
+      headerActions={section.headerActions}
     >
-      <List gap>
-        {error === '' ? null : (
-          <StateBanner tone="danger" urgency="alert" title="Renderer Status Error" detail={error} />
-        )}
-        {readiness === null ? (
-          <EmptyState
-            busy={loading}
-            title={loading ? 'Checking Renderers' : 'Renderers Unavailable'}
-            detail={loading ? undefined : 'Renderer readiness could not be read.'}
-          />
-        ) : (
-          <>
-            <ListHeader label="Renderer" />
-            <RendererStatus id={id} renderer={readiness.renderer} />
-            <ListHeader label="Diagram Formats" />
-            {readiness.formats.map((format) => (
-              <ContentItem rootAttributes={{ 'data-renderer-format': format.id }}>
-                <Text weight="strong" flush>{`${format.name} · ${format.extensions.join(', ')}`}</Text>
-                <Text flush>{states[format.state]}</Text>
-                {format.requirements.map((requirement) => (
-                  <>
-                    <Text tone="quiet" size="compact" wrap="anywhere" flush>
-                      {need(requirement)}
-                    </Text>
-                    {requirement.state === 'ok'
-                      ? null
-                      : renderRendererSetup({
-                          id,
-                          variable: requirement.variable,
-                          path: requirement.path,
-                          restart: false,
-                          embedded: true,
-                        })}
-                  </>
-                ))}
-                {format.state === 'needs_setup' ? (
-                  <Text tone="quiet" size="compact" wrap="anywhere" flush>{`Install it from ${format.install}`}</Text>
-                ) : null}
-              </ContentItem>
-            ))}
-            <Text tone="quiet" controlMargins="rl">
-              Check Again notices a tool installed since Glassbox started. Glassbox never installs or runs a tool from
-              this dialog. A changed setting needs a restart.
-            </Text>
-            {state.copied.value === '' ? null : (
-              <Text role="status" tone="quiet" controlMargins="rl">
-                {state.copied.value}
-              </Text>
-            )}
-          </>
-        )}
-      </List>
+      {section.content}
     </DialogSurface>
   );
 }

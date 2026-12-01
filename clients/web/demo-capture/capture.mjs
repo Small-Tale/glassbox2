@@ -291,9 +291,10 @@ const stepRunners = {
   },
   'press-key': (page, step) => page.keyboard.press(step.key),
   async 'save-analysis-settings'(page) {
-    const dialog = page.getByRole('dialog', { name: 'AI Settings' });
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await dialog.waitFor({ state: 'hidden' });
+    const settings = page.locator('.settings-view');
+    await settings.getByRole('button', { name: 'Save', exact: true }).click();
+    await settings.waitFor({ state: 'hidden' });
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).waitFor();
   },
   async 'pan-image'(page) {
     const after = page.locator('[data-media-region-side="after"]');
@@ -407,16 +408,22 @@ const stepRunners = {
     await created;
   },
   async appearance(page, step) {
-    await page.getByRole('button', { name: 'Appearance', exact: true }).click();
+    const entry = page.getByRole('button', { name: 'Settings', exact: true });
+    if (await entry.isVisible()) {
+      await entry.click();
+    } else {
+      await page.getByRole('button', { name: 'More Tools', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+    }
+    const settings = page.locator('.settings-view');
     const saved = page.waitForResponse(
       (response) => response.url().endsWith('/api/v1/settings') && response.request().method() === 'PUT',
     );
-    await page.getByRole('menuitemcheckbox', { name: step.scheme === 'dark' ? 'Dark' : 'Light', exact: true }).click();
+    await settings.getByRole('radio', { name: step.scheme === 'dark' ? 'Dark' : 'Light', exact: true }).check();
     await saved;
     await page.waitForFunction((scheme) => document.documentElement.dataset.kuiScheme === scheme, step.scheme);
-    // Choosing a scheme leaves the menu open, and an open menu is not part of the scene.
-    await page.keyboard.press('Escape');
-    await page.getByRole('menu').waitFor({ state: 'hidden' });
+    await settings.getByRole('button', { name: 'Back to Review', exact: true }).click();
+    await settings.waitFor({ state: 'hidden' });
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     });

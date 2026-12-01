@@ -1,5 +1,6 @@
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
+import type { SafeHtml } from 'kerfjs';
 import { Scan, ZoomIn, ZoomOut } from 'lucide';
 
 import type { MediaDiffImages, MediaDiffState } from './media-diff.js';
@@ -11,11 +12,13 @@ export function MediaDiffToolbar({
   images,
   state,
   allowRegions = true,
+  settings,
 }: {
   id: string;
   images: MediaDiffImages;
   state: MediaDiffState;
   allowRegions?: boolean;
+  settings?: SafeHtml;
 }) {
   return (
     <>
@@ -31,6 +34,7 @@ export function MediaDiffToolbar({
               icon={<LucideIcon icon={icon} name={name} />}
             />
           ))}
+        {settings}
       </ToolbarControlGroup>
       {state.mode.value === 'metadata' || state.mode.value === 'source' ? null : (
         <ToolbarControlGroup label="Image Tools" content="icon">

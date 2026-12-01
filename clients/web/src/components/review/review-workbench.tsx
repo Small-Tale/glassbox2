@@ -18,6 +18,7 @@ type ReviewWorkbenchState = ReturnType<typeof createReviewWorkbenchState>;
 
 interface ReviewWorkbenchProps {
   id: string;
+  hidden?: boolean;
   state: ReviewWorkbenchState;
   projectTitle: string;
   comparisonTitle: string;
@@ -36,6 +37,7 @@ interface ReviewWorkbenchProps {
 
 export function ReviewWorkbench({
   id,
+  hidden,
   state,
   projectTitle,
   comparisonTitle,
@@ -52,7 +54,7 @@ export function ReviewWorkbench({
   inspector,
 }: ReviewWorkbenchProps) {
   return (
-    <div class="review-workbench">
+    <div class="review-workbench" hidden={hidden}>
       <Workbench
         id={id}
         label="Review Workbench"

@@ -17,6 +17,7 @@ import {
   ListTree,
   Rows2,
   Search,
+  Settings,
   ShieldAlert,
   Workflow,
   WrapText,
@@ -86,17 +87,8 @@ import {
 import { createSymbolOutline } from '../components/review/symbol-outline.js';
 import { SymbolOutlineAction } from '../components/review/symbol-outline-action.js';
 import { SymbolOutlineDialog, wireSymbolOutline } from '../components/review/symbol-outline-dialog.js';
-import { AnalysisSettingsAction } from '../components/settings/analysis-settings-action.js';
-import { AnalysisSettingsDialog, wireAnalysisSettingsDialog } from '../components/settings/analysis-settings-dialog.js';
-import { createAnalysisSettingsState } from '../components/settings/analysis-settings-state.js';
-import { AppearanceMenu, wireAppearanceMenu } from '../components/settings/appearance-menu.js';
-import { createAppearanceState } from '../components/settings/appearance-state.js';
-import { RendererAction } from '../components/settings/renderer-action.js';
-import { RendererDialog, wireRendererDialog } from '../components/settings/renderer-dialog.js';
-import { createRendererState } from '../components/settings/renderer-state.js';
-import { StorageAction } from '../components/settings/storage-action.js';
-import { StorageDialog, wireStorageDialog } from '../components/settings/storage-dialog.js';
-import { createStorageState } from '../components/settings/storage-state.js';
+import { settingsActions } from '../components/settings/settings-view-state.js';
+import { createSettingsRuntime } from './settings.js';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root.');
@@ -165,26 +157,14 @@ function selectedAnalysis() {
 const diffToolbarId = 'glassbox-text-diff';
 const contextId = 'glassbox-diff-context';
 const findId = 'glassbox-diff-find';
-const appearance = createAppearanceState();
-const appearanceId = 'glassbox-appearance';
+const settings = createSettingsRuntime(root);
 const handoff = createHandoffState();
 const shareId = 'glassbox-share';
 const exportId = 'glassbox-export';
 const outlineId = 'glassbox-symbol-outline';
 const toolsId = 'glassbox-comparison-tools';
 const outline = createSymbolOutline();
-const rendererId = 'glassbox-renderers';
-const renderers = createRendererState();
-const storageId = 'glassbox-storage';
-const storage = createStorageState();
-const analysisSettings = createAnalysisSettingsState();
-const analysisSettingsId = 'glassbox-analysis-settings';
 const delivery = createExportState();
-void effect(() => {
-  const preference = appearance.appearance.value;
-  if (preference === 'system') delete document.documentElement.dataset.kuiScheme;
-  else document.documentElement.dataset.kuiScheme = preference;
-});
 mount(root, () => {
   const review = source.review.value;
   const index = source.selected.value;
@@ -258,7 +238,13 @@ mount(root, () => {
           comparison = <MediaDiff id={mediaId} images={diagram} state={mediaDiff} />;
           comparisonToolbar = (
             <>
-              <MediaDiffToolbar id={mediaId} images={diagram} state={mediaDiff} allowRegions={false} />
+              <MediaDiffToolbar
+                id={mediaId}
+                images={diagram}
+                state={mediaDiff}
+                allowRegions={false}
+                settings={settings.button}
+              />
               {diagramControl}
             </>
           );
@@ -301,7 +287,7 @@ mount(root, () => {
         );
         comparisonToolbar = (
           <>
-            <TextDiffToolbar id={diffToolbarId} state={textDiff} />
+            <TextDiffToolbar id={diffToolbarId} state={textDiff} settings={settings.button} />
             <ComparisonToolsMenu
               id={toolsId}
               tools={[
@@ -320,6 +306,7 @@ mount(root, () => {
                   iconName: 'rows-2',
                   checked: effectiveLayout(textDiff) === 'inline',
                 },
+                { action: settingsActions.open, label: 'Settings', icon: Settings, iconName: 'settings' },
                 {
                   action: `${diffToolbarId}:wrap`,
                   label: 'Wrap',
@@ -373,7 +360,9 @@ mount(root, () => {
             : [],
         );
         comparison = <MediaDiff id={mediaId} images={result} state={mediaDiff} regions={regions} />;
-        comparisonToolbar = <MediaDiffToolbar id={mediaId} images={result} state={mediaDiff} />;
+        comparisonToolbar = (
+          <MediaDiffToolbar id={mediaId} images={result} state={mediaDiff} settings={settings.button} />
+        );
         break;
       }
       case 'unavailable_lfs':
@@ -401,6 +390,7 @@ mount(root, () => {
     <>
       <ReviewWorkbench
         id="glassbox-workbench"
+        hidden={settings.active.value}
         state={workbench}
         projectTitle={review?.identity ?? 'Changed Files'}
         comparisonTitle={(definition?.path ?? file?.path)?.split(/[\\/]/u).at(-1) ?? 'Review'}
@@ -425,7 +415,7 @@ mount(root, () => {
         }
         navigatorFooter={renderReviewProgressFooter(progress, review?.files.length ?? 0)}
         comparison={comparison}
-        comparisonToolbar={comparisonToolbar}
+        comparisonToolbar={comparisonToolbar ?? settings.group}
         comparisonToolbarEnd={comparisonToolbarEnd}
         comparisonNavigation={
           review === null ? undefined : (
@@ -461,19 +451,7 @@ mount(root, () => {
           )
         }
         footerSettings={
-          <>
-            <ShareMenu
-              id={shareId}
-              state={handoff}
-              ready={source.activeSource.value !== null}
-              exportReady
-              savedReviews
-            />
-            <AppearanceMenu id={appearanceId} state={appearance} />
-            <AnalysisSettingsAction id={analysisSettingsId} />
-            <RendererAction id={rendererId} />
-            <StorageAction id={storageId} />
-          </>
+          <ShareMenu id={shareId} state={handoff} ready={source.activeSource.value !== null} exportReady savedReviews />
         }
         inspector={
           snapshot ? (
@@ -492,12 +470,10 @@ mount(root, () => {
           )
         }
       />
+      {settings.render()}
       <ExportDialog id={exportId} state={delivery} />
       <SymbolOutlineDialog id={outlineId} state={outline} path={file?.path ?? ''} status={file?.status ?? 'modified'} />
-      <RendererDialog id={rendererId} state={renderers} />
-      <StorageDialog id={storageId} state={storage} />
       <SavedReviewDialog id={savedReviewId} state={savedReviews} changedPaths={changedPaths()} />
-      <AnalysisSettingsDialog id={analysisSettingsId} state={analysisSettings} />
     </>
   );
 });
@@ -599,10 +575,6 @@ void wireMediaDiff(root, mediaId, mediaDiff, (side, target) => {
   workbench.inspector.collapsed.value = false;
 });
 void wireAnalysisControls(root, analysisId, analysis, selectedAnalysis);
-void wireAppearanceMenu(root, appearanceId, appearance);
-void wireAnalysisSettingsDialog(root, analysisSettingsId, analysisSettings);
-void wireRendererDialog(root, rendererId, renderers);
-void wireStorageDialog(root, storageId, storage);
 const exportDialog = wireExportDialog(root, exportId, delivery);
 const savedReviewDialog = wireSavedReviewDialog(
   root,
@@ -701,7 +673,6 @@ async function openLinkedReview(target: CommitTarget) {
 const reviewLink = parseReviewLink(window.location.search);
 const rangeLink = parseRangeLink(window.location.search);
 const unstagedLink = parseUnstagedLink(window.location.search);
-void appearance.load();
 if (reviewLink !== null) void openLinkedReview(reviewLink);
 else if (rangeLink !== null) void source.openRange(rangeLink);
 else if (unstagedLink !== null) void source.openUnstaged(unstagedLink);

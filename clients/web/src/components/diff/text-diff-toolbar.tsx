@@ -1,11 +1,12 @@
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
+import type { SafeHtml } from 'kerfjs';
 import { Columns2, Rows2, WrapText } from 'lucide';
 
 import { effectiveLayout, type TextDiffState } from './text-diff.js';
 import { toolsCollapseBelow } from './toolbar-collapse.js';
 
-export function TextDiffToolbar({ id, state }: { id: string; state: TextDiffState }) {
+export function TextDiffToolbar({ id, state, settings }: { id: string; state: TextDiffState; settings?: SafeHtml }) {
   return (
     <>
       <ToolbarControlGroup label="Diff Layout" content="icon" hideBelow={toolsCollapseBelow}>
@@ -23,6 +24,7 @@ export function TextDiffToolbar({ id, state }: { id: string; state: TextDiffStat
           title="Inline"
           icon={<LucideIcon icon={Rows2} name="rows-2" />}
         />
+        {settings}
       </ToolbarControlGroup>
       <ToolbarControlGroup label="Line Wrapping" content="icon" hideBelow={toolsCollapseBelow}>
         <ToolbarButton

@@ -89,9 +89,11 @@ Side or Inline is kept across widths.
 
 ## Appearance
 
-The center footer has one icon-only Appearance menu with System,
-Light, and Dark choices. Its selected state reflects the shared
-setting (`HS2-9T7RCB`).
+Settings opens from the comparison toolbar (`GB2-JKAS6E`). It sits with
+the text layout or image view modes, and appears in More Tools when the
+text layout group collapses. The Settings Workbench has four categories
+in its left rail. Appearance offers System, Light, and Dark through the
+shared setting (`HS2-9T7RCB`).
 
 The developer catalog exposes Kerf's theme, contrast, motion, and preview
 background controls. The footer lists related Glassbox entries and links to
@@ -154,8 +156,9 @@ pages).
   with side panels and draws no body inset, which is why dialogs built on it needed an app margin on the content
   while the footer kept Kerf's own inset: the title, content and footer did not share an edge (`HS2-04T93G`).
   A `DialogSurface` with `bodyInset="none"` and a `List` body gives one edge for header, rows and footer with no
-  CSS. Saved Reviews, Feedback Storage, AI Settings and Send to Hot Sheet 2 are all `DialogSurface` dialogs
-  (`GB2-FRH9JJ`, `GB2-806ABB`); title, content and footer share one edge in each (`HS2-04T93G`).
+  CSS. Saved Reviews and Send to Hot Sheet 2 are `DialogSurface` dialogs
+  (`GB2-FRH9JJ`, `GB2-806ABB`). Feedback Storage uses an alert dialog for cleanup confirmation inside Settings
+  (`GB2-JKAS6E`). Title, content and footer share one edge (`HS2-04T93G`).
 - **Rows are rows, text is `Text`, states are components.** A saved review is a `ListActionRow` with a trailing
   overflow `PopupMenu` whose "Delete…" entry has an icon; a row whose only action is the row itself (a storage
   project that opens its cleanup confirmation, Change Project, Load Models) is a `ListItem`, because a lone
@@ -168,10 +171,9 @@ pages).
 - **Unchanged-line controls are Kerf `Button`s in a `Row`** (`HS2-DZ8ZR6`): compact, plain, with a chevron icon and a
   title-case label that names the count. Failures are an alert `StateBanner`. Their only application CSS spans the
   grid and returns the interface font inside the diff's monospace face (`context-expander.css`).
-- **The Diagram Renderers dialog is a single-pane `DialogSurface`** (`HS2-Q9TXER`) like the other settings dialogs: a
-  `StateBanner` for a missing renderer and transparent `ContentItem` rows with readiness text and embedded disclosures
-  (`GB2-VNW790`). The header has the Check Again refresh icon (`GB2-XQPTPS`) and Close. Escape also dismisses the dialog
-  (`GB2-XCAB2P`).
+- **Diagram Renderers** (`HS2-Q9TXER`) shows the existing readiness information in its Settings section.
+  Use a `StateBanner` for errors and transparent `ContentItem` rows with readiness text and embedded disclosures
+  (`GB2-VNW790`). The header has the Check Again refresh icon (`GB2-XQPTPS`).
 - **Review progress is a Kerf `ProgressBar` and a pressed `ToolbarButton`** (`HS2-FTEQVQ`): "Files Reviewed" with a short "1 of 12"
   value (a longer sentence wraps in the sidebar), a "Mark Reviewed" toggle in the Selected File Actions group, and a `Badge`
   with a check (reviewed) or an alert (changed since reviewed) beside each row's status badge.

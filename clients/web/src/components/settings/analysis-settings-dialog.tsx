@@ -23,6 +23,123 @@ import { copyText } from './copy-text.js';
 
 const device = deviceClass();
 
+export function renderAnalysisSettingsSection(id: string, state: AnalysisSettingsState) {
+  const view = state.view.value;
+  const draft = state.draft.value;
+  const pending = state.pending.value;
+  const models = state.models.value ?? [];
+  const approved = view?.providers.find((provider) => provider.id === draft.provider);
+  const saving = pending === 'save';
+  const modelChoices = models.includes(draft.model ?? '') || draft.model === null ? models : [draft.model, ...models];
+  const unavailable = draft.provider !== null && approved === undefined;
+  const footer = (
+    <>
+      <Button action={`${id}:cancel`} emphasis="secondary" disabled={saving}>
+        Cancel
+      </Button>
+      <Button action={`${id}:save`} loading={saving} disabled={pending !== null || view === null || unavailable}>
+        Save
+      </Button>
+    </>
+  );
+  const content = (
+    <List gap rootAttributes={{ 'data-analysis-settings': id }}>
+      {state.error.value === '' ? null : (
+        <StateBanner tone="danger" urgency="alert" title="AI Settings Error" detail={state.error.value} />
+      )}
+      {pending === 'settings' ? <EmptyState busy title="Loading AI Settings" /> : null}
+      {view === null ? null : (
+        <>
+          <ListInsetControl>
+            <Select
+              name="analysis-provider"
+              label="Provider"
+              value={draft.provider ?? ''}
+              disabled={saving}
+              choices={[
+                { value: '', label: 'Disabled' },
+                ...view.providers.map(({ id, name }) => ({ value: id, label: name })),
+                ...(unavailable
+                  ? [{ value: draft.provider ?? '', label: 'Unavailable Provider', disabled: true }]
+                  : []),
+              ]}
+            />
+          </ListInsetControl>
+          {view.providers.length === 0 ? (
+            <Text tone="quiet" controlMargins="rl">
+              No provider has been approved by the host.
+            </Text>
+          ) : null}
+          {approved === undefined ? null : (
+            <>
+              <ListHeader label="Provider Data Destination" />
+              <Text controlMargins="rl">
+                Glassbox sends text diffs to this provider only when you start an analysis. The provider controls where
+                the data is processed.
+              </Text>
+              <Disclosure title="Where this provider runs" size="compact" appearance="plain">
+                <Row vAlign="middle">
+                  <Text size="compact" font="monospace" wrap="anywhere" flush>
+                    {approved.executable}
+                  </Text>
+                  <Button
+                    action={`${id}:copy`}
+                    ariaLabel="Copy Path"
+                    icon={<LucideIcon icon={Copy} name="copy" />}
+                    emphasis="plain"
+                    size="compact"
+                    rootAttributes={{ 'data-copy-value': approved.executable }}
+                  />
+                </Row>
+                {state.copied.value === '' ? null : (
+                  <Text role="status" tone="quiet" size="compact" flush>
+                    {state.copied.value}
+                  </Text>
+                )}
+              </Disclosure>
+              <ListInsetControl>
+                <Select
+                  name="analysis-model"
+                  label="Model"
+                  value={draft.model ?? ''}
+                  disabled={saving || pending === 'models'}
+                  choices={[
+                    { value: '', label: 'Provider Default' },
+                    ...modelChoices.map((model) => ({ value: model, label: model })),
+                  ]}
+                />
+              </ListInsetControl>
+              <ListItem
+                action={`${id}:models`}
+                icon={<LucideIcon icon={RefreshCw} name="refresh-cw" />}
+                label="Load Models"
+                busy={pending === 'models'}
+                disabled={pending !== null}
+              />
+              {state.models.value?.length === 0 ? (
+                <Text tone="quiet" controlMargins="rl">
+                  The provider reported no available models.
+                </Text>
+              ) : null}
+            </>
+          )}
+          <ListInsetControl>
+            <CheckboxGroup
+              name="analysis-topic"
+              label="Code Guidance Topics"
+              appearance="list-row"
+              choices={guidanceTopics.map(({ label, value }) => ({ label, value }))}
+              value={draft.guidance_topics}
+              disabled={saving}
+            />
+          </ListInsetControl>
+        </>
+      )}
+    </List>
+  );
+  return { content, footer };
+}
+
 export function AnalysisSettingsDialog({
   id,
   state,
@@ -32,14 +149,7 @@ export function AnalysisSettingsDialog({
   state: AnalysisSettingsState;
   embedded?: boolean;
 }) {
-  const view = state.view.value;
-  const draft = state.draft.value;
-  const pending = state.pending.value;
-  const models = state.models.value ?? [];
-  const approved = view?.providers.find((provider) => provider.id === draft.provider);
-  const saving = pending === 'save';
-  const modelChoices = models.includes(draft.model ?? '') || draft.model === null ? models : [draft.model, ...models];
-  const unavailable = draft.provider !== null && approved === undefined;
+  const section = renderAnalysisSettingsSection(id, state);
   return (
     <DialogSurface
       id={id}
@@ -49,115 +159,19 @@ export function AnalysisSettingsDialog({
       preferredWidth={px(560)}
       bodyInset="none"
       rootAttributes={{ 'data-key': id, 'data-analysis-settings': id }}
-      footer={
-        <>
-          <Button action={`${id}:cancel`} emphasis="secondary" disabled={saving}>
-            Cancel
-          </Button>
-          <Button action={`${id}:save`} loading={saving} disabled={pending !== null || view === null || unavailable}>
-            Save
-          </Button>
-        </>
-      }
+      footer={section.footer}
     >
-      <List gap>
-        {state.error.value === '' ? null : (
-          <StateBanner tone="danger" urgency="alert" title="AI Settings Error" detail={state.error.value} />
-        )}
-        {pending === 'settings' ? <EmptyState busy title="Loading AI Settings" /> : null}
-        {view === null ? null : (
-          <>
-            <ListInsetControl>
-              <Select
-                name="analysis-provider"
-                label="Provider"
-                value={draft.provider ?? ''}
-                disabled={saving}
-                choices={[
-                  { value: '', label: 'Disabled' },
-                  ...view.providers.map(({ id, name }) => ({ value: id, label: name })),
-                  ...(unavailable
-                    ? [{ value: draft.provider ?? '', label: 'Unavailable Provider', disabled: true }]
-                    : []),
-                ]}
-              />
-            </ListInsetControl>
-            {view.providers.length === 0 ? (
-              <Text tone="quiet" controlMargins="rl">
-                No provider has been approved by the host.
-              </Text>
-            ) : null}
-            {approved === undefined ? null : (
-              <>
-                <ListHeader label="Provider Data Destination" />
-                <Text controlMargins="rl">
-                  Glassbox sends text diffs to this provider only when you start an analysis. The provider controls
-                  where the data is processed.
-                </Text>
-                <Disclosure title="Where this provider runs" size="compact" appearance="plain">
-                  <Row vAlign="middle">
-                    <Text size="compact" font="monospace" wrap="anywhere" flush>
-                      {approved.executable}
-                    </Text>
-                    <Button
-                      action={`${id}:copy`}
-                      ariaLabel="Copy Path"
-                      icon={<LucideIcon icon={Copy} name="copy" />}
-                      emphasis="plain"
-                      size="compact"
-                      rootAttributes={{ 'data-copy-value': approved.executable }}
-                    />
-                  </Row>
-                  {state.copied.value === '' ? null : (
-                    <Text role="status" tone="quiet" size="compact" flush>
-                      {state.copied.value}
-                    </Text>
-                  )}
-                </Disclosure>
-                <ListInsetControl>
-                  <Select
-                    name="analysis-model"
-                    label="Model"
-                    value={draft.model ?? ''}
-                    disabled={saving || pending === 'models'}
-                    choices={[
-                      { value: '', label: 'Provider Default' },
-                      ...modelChoices.map((model) => ({ value: model, label: model })),
-                    ]}
-                  />
-                </ListInsetControl>
-                <ListItem
-                  action={`${id}:models`}
-                  icon={<LucideIcon icon={RefreshCw} name="refresh-cw" />}
-                  label="Load Models"
-                  busy={pending === 'models'}
-                  disabled={pending !== null}
-                />
-                {state.models.value?.length === 0 ? (
-                  <Text tone="quiet" controlMargins="rl">
-                    The provider reported no available models.
-                  </Text>
-                ) : null}
-              </>
-            )}
-            <ListInsetControl>
-              <CheckboxGroup
-                name="analysis-topic"
-                label="Code Guidance Topics"
-                appearance="list-row"
-                choices={guidanceTopics.map(({ label, value }) => ({ label, value }))}
-                value={draft.guidance_topics}
-                disabled={saving}
-              />
-            </ListInsetControl>
-          </>
-        )}
-      </List>
+      {section.content}
     </DialogSurface>
   );
 }
 
-export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state: AnalysisSettingsState) {
+export function wireAnalysisSettingsDialog(
+  root: HTMLElement,
+  id: string,
+  state: AnalysisSettingsState,
+  capturePageClose?: () => () => void,
+) {
   const controller = new AbortController();
   const { signal } = controller;
   const dialog = () => root.querySelector<HTMLDialogElement>(`dialog#${CSS.escape(id)}`);
@@ -167,12 +181,17 @@ export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state:
       if (!(event.target instanceof Element)) return;
       const action = event.target.closest<HTMLElement>('[data-action]')?.dataset.action;
       const modal = dialog();
-      if (modal === null) return;
-      if (action === `${id}:open`) {
+      const close =
+        modal === null
+          ? capturePageClose?.()
+          : () => {
+              closeDialog(modal);
+            };
+      if (action === `${id}:open` && modal !== null) {
         void state.refresh();
         openDialog(modal);
       }
-      if (action === `${id}:cancel`) closeDialog(modal);
+      if (action === `${id}:cancel` && state.pending.value !== 'save') close?.();
       if (action === `${id}:models`) void state.loadModels();
       if (action === `${id}:copy`) {
         const value = event.target.closest<HTMLElement>('[data-copy-value]')?.dataset.copyValue;
@@ -180,7 +199,7 @@ export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state:
       }
       if (action === `${id}:save`) {
         void state.save().then((saved) => {
-          if (saved) closeDialog(modal);
+          if (saved) close?.();
         });
       }
     },

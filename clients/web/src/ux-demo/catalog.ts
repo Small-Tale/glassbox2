@@ -42,12 +42,14 @@ import { AppearanceMenuDemo } from './demos/settings/appearance-menu.js';
 import { RendererActionDemo } from './demos/settings/renderer-action.js';
 import { RendererDialogDemo } from './demos/settings/renderer-dialog.js';
 import { RendererStatusDemo } from './demos/settings/renderer-status.js';
+import { SettingsViewDemo } from './demos/settings/settings-view.js';
 import { StorageActionDemo } from './demos/settings/storage-action.js';
 import { StorageDialogDemo } from './demos/settings/storage-dialog.js';
 
 export const componentDemos = {
   'source-context': SourceContextDemo,
   'appearance-menu': AppearanceMenuDemo,
+  'settings-view': SettingsViewDemo,
   'analysis-settings-dialog': AnalysisSettingsDialogDemo,
   'context-expander': ContextExpanderDemo,
   'diff-find-controls': DiffFindControlsDemo,

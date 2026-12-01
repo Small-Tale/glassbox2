@@ -137,6 +137,7 @@ export const focusedCatalogStates = {
   'discussion-inspector': [],
   'share-feedback-menu': ['empty'],
   'diff-find-field': [],
+  'settings-view': [],
 };
 
 for (const [id, states] of Object.entries(focusedCatalogStates)) {
@@ -146,6 +147,7 @@ for (const [id, states] of Object.entries(focusedCatalogStates)) {
     overflow: 'Overflow',
   };
 }
+examples['settings-view'] = { populated: 'Settings Categories', overflow: 'Settings Categories' };
 
 const menus = {
   'appearance-menu/populated': 'Appearance',

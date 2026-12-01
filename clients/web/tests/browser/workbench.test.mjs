@@ -59,6 +59,45 @@ async function capture(page, name) {
   await page.screenshot({ path: join(captures, `${name}.png`), animations: 'disabled' });
 }
 
+async function openSetting(page, category) {
+  const view = page.locator('.settings-view');
+  if (!(await view.isVisible())) {
+    const settings = page.getByRole('button', { name: 'Settings', exact: true });
+    if (await settings.isVisible()) {
+      await settings.click();
+    } else {
+      await page.getByRole('button', { name: 'More Tools', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+    }
+    await view.waitFor();
+  }
+  if (category !== 'Appearance') {
+    const nav = view.getByRole('navigation', { name: 'Settings Categories', exact: true });
+    if (!(await nav.isVisible())) {
+      await view.getByRole('button', { name: 'Show Settings Categories', exact: true }).click();
+    }
+    await nav.getByRole('button', { name: category, exact: true }).click();
+  }
+  await view.getByRole('heading', { name: category, exact: true }).waitFor();
+  return view;
+}
+
+async function closeSettings(view) {
+  await view.getByRole('button', { name: 'Back to Review', exact: true }).click();
+  await view.waitFor({ state: 'hidden' });
+}
+
+async function chooseDarkAppearance(page) {
+  const view = await openSetting(page, 'Appearance');
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/settings') && response.request().method() === 'PUT',
+  );
+  await view.getByRole('radio', { name: 'Dark', exact: true }).check();
+  assert((await saved).ok());
+  await page.waitForFunction(() => document.documentElement.dataset.kuiScheme === 'dark');
+  await closeSettings(view);
+}
+
 // GB2-37CHY5: provider execution has its own budget before native UI interactions.
 async function completeAnalysis(page, mode, trigger) {
   const endpoint = '/api/v1/review/analysis';
@@ -165,14 +204,8 @@ async function exerciseWorkbench(page, url, paths, settings) {
   await comment('Check the previous mark.', /Before image region/);
   await role('button', /Open Region Comment/).waitFor();
 
-  await button('Appearance').click();
-  const saved = page.waitForResponse(
-    (response) => response.url().endsWith('/api/v1/settings') && response.request().method() === 'PUT',
-  );
-  await role('menuitemcheckbox', 'Dark').click();
-  assert((await saved).ok());
+  await chooseDarkAppearance(page);
   assert.equal(JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8')).appearance, 'dark');
-  await page.waitForFunction(() => document.documentElement.dataset.kuiScheme === 'dark');
   for (const width of [1440, 940, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await role('button', /Open Region Comment/).waitFor();
@@ -1339,12 +1372,7 @@ test(
           await capture(page, `GB2-6B3RH6-actions-${width}-${state}`);
           await capture(page, `GB2-EAARSN-narrative-${width}-${state}`);
         }
-        await button('Appearance').click();
-        const appearanceMenu = page.getByRole('menu');
-        await appearanceMenu.getByRole('menuitemcheckbox', { name: 'Dark', exact: true }).click();
-        await page.waitForFunction(() => document.documentElement.dataset.kuiScheme === 'dark');
-        await page.keyboard.press('Escape');
-        await appearanceMenu.waitFor({ state: 'hidden' });
+        await chooseDarkAppearance(page);
         await assertRow('bundle.ts', ['Step 1', 'Reviewed', 'Modified']);
         await assertCenteredFileActions(fileActions, 2);
         await capture(page, 'GB2-6B3RH6-actions-1440-dark');
@@ -1515,12 +1543,7 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
         await assertFileHighlight('mark.svg');
         await capture(page, `GB2-XQW0B6-selected-${index}-${width}`);
       }
-      await button('Appearance').click();
-      const appearanceMenu = page.getByRole('menu');
-      await appearanceMenu.getByRole('menuitemcheckbox', { name: 'Dark', exact: true }).click();
-      await page.waitForFunction(() => document.documentElement.dataset.kuiScheme === 'dark');
-      await page.keyboard.press('Escape');
-      await appearanceMenu.waitFor({ state: 'hidden' });
+      await chooseDarkAppearance(page);
       await assertFileHighlight('mark.svg');
       await capture(page, 'GB2-XQW0B6-selected-dark-1440');
     },
@@ -1666,30 +1689,109 @@ test(
   },
 );
 
-test('GB2-CGPX0D the AI Settings robot opens settings from the real review footer', async () => {
+test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settings view', async () => {
   await withWorkbench(async (page, url, { repo }) => {
     await page.goto(url);
+    const review = page.locator('.review-workbench');
+    const settings = page.getByRole('button', { name: 'Settings', exact: true });
+    await settings.waitFor();
+    await review.getByRole('button', { name: 'Share Feedback', exact: true }).waitFor();
+    for (const name of ['Appearance', 'AI Settings', 'Diagram Renderers', 'Feedback Storage']) {
+      assert.equal(await review.getByRole('button', { name, exact: true }).count(), 0, name);
+    }
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
     await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
-    await page.getByRole('treeitem', { name: /bundle\.ts/u }).click();
-    await page.getByRole('heading', { name: 'bundle.ts', exact: true }).waitFor();
-    await page.locator('.text-diff').getByText('export const revision = 2;', { exact: true }).waitFor();
-    const action = page.getByRole('button', { name: 'AI Settings', exact: true });
+    await page.getByRole('treeitem', { name: /long\.txt/u }).click();
+    const code = page.locator('.text-diff').getByText('new 99', { exact: true });
+    await code.scrollIntoViewIfNeeded();
+    const action = review.getByRole('group', { name: 'Diff Layout', exact: true }).getByRole('button', {
+      name: 'Settings',
+      exact: true,
+    });
+    await action.waitFor();
+    await capture(page, 'GB2-JKAS6E-comparison-entry-1440');
+    const title = review.getByRole('heading', { name: 'long.txt', exact: true });
+    await title.waitFor();
+    const scroll = review.locator('.review-comparison-scroll .text-diff');
+    const offset = await scroll.evaluate((element) => element.scrollTop);
+    assert(offset > 0);
+    const view = await openSetting(page, 'AI Settings');
+    const nav = view.getByRole('navigation', { name: 'Settings Categories', exact: true });
+    await nav.getByRole('button', { name: 'AI Settings', exact: true }).locator('svg[data-lucide="bot"]').waitFor();
+    await page.keyboard.press('Control+f');
+    assert.equal(await review.locator('[data-action="glassbox-diff-find:next"]').count(), 0);
     for (const [index, width] of [1440, 940, 390, 1440].entries()) {
       await page.setViewportSize({ width, height: 900 });
-      const icon = action.locator('svg[data-lucide="bot"][aria-hidden="true"]');
-      await icon.waitFor();
-      await action.click({ trial: true });
-      const box = await icon.boundingBox();
-      assert(box && box.x >= 0 && box.x + box.width <= width && box.width > 0);
-      await capture(page, `GB2-CGPX0D-settings-robot-${index}-${width}`);
+      await nav.waitFor({ state: width === 390 ? 'hidden' : 'visible' });
+      await view.getByRole('combobox', { name: 'Provider', exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await capture(page, `GB2-JKAS6E-settings-${index}-${width}`);
+      if (width === 390) {
+        await view.getByRole('button', { name: 'Show Settings Categories', exact: true }).click();
+        await nav.waitFor();
+        await nav.getByRole('button', { name: 'Diagram Renderers', exact: true }).click();
+        await nav.waitFor({ state: 'hidden' });
+        await view.getByRole('heading', { name: 'Diagram Renderers', exact: true }).waitFor();
+      }
+      if (width === 390) await openSetting(page, 'AI Settings');
     }
-    await action.focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'AI Settings', exact: true });
-    await dialog.waitFor();
-    await page.keyboard.press('Escape');
-    await dialog.waitFor({ state: 'hidden' });
+    await page.goBack();
+    await view.waitFor({ state: 'hidden' });
+    await title.waitFor();
+    assert.equal(await scroll.evaluate((element) => element.scrollTop), offset);
+    await page.setViewportSize({ width: 390, height: 900 });
+    const moreTools = review.getByRole('button', { name: 'More Tools', exact: true });
+    await moreTools.waitFor();
+    await openSetting(page, 'Appearance');
+    await closeSettings(view);
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-haspopup') === 'menu');
+    assert(await moreTools.evaluate((button) => button === document.activeElement));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('treeitem', { name: /mark\.svg/u }).click();
+    const media = review.getByRole('group', { name: 'Image Comparison', exact: true });
+    await media.getByRole('button', { name: 'Settings', exact: true }).click();
+    await view.getByRole('heading', { name: 'Appearance', exact: true }).waitFor();
+    await closeSettings(view);
+    await review.getByRole('heading', { name: 'mark.svg', exact: true }).waitFor();
+  });
+});
+
+test('GB2-JKAS6E an earlier AI save cannot close a new Settings visit', async () => {
+  await withWorkbench(async (page, url) => {
+    let release;
+    const held = new Promise((resolve) => {
+      release = resolve;
+    });
+    let arrived;
+    const saving = new Promise((resolve) => {
+      arrived = resolve;
+    });
+    await page.route('**/api/v1/settings/analysis', async (route) => {
+      if (route.request().method() === 'PUT') {
+        arrived();
+        await held;
+      }
+      await route.continue();
+    });
+    try {
+      await page.goto(url);
+      const view = await openSetting(page, 'AI Settings');
+      const save = view.getByRole('button', { name: 'Save', exact: true });
+      const done = page.waitForResponse(
+        (response) => response.url().endsWith('/api/v1/settings/analysis') && response.request().method() === 'PUT',
+      );
+      await save.click();
+      await saving;
+      await page.goBack();
+      await view.waitFor({ state: 'hidden' });
+      await openSetting(page, 'AI Settings');
+      release();
+      assert((await done).ok());
+      await save.click({ trial: true });
+      assert(await view.isVisible());
+    } finally {
+      release();
+    }
   });
 });
 
@@ -1699,7 +1801,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       const button = (name) => page.getByRole('button', { name, exact: true });
       const combo = (name) => page.getByRole('combobox', { name, exact: true });
       const option = (name) => page.getByRole('option', { name, exact: true });
-      const settingsDialog = page.getByRole('dialog', { name: 'AI Settings', exact: true });
+      const settingsDialog = page.locator('.settings-view');
       const topics = settingsDialog.getByRole('group', { name: 'Code Guidance Topics', exact: true });
       const topic = (name) => topics.getByRole('checkbox', { name, exact: true });
       const testing = topic('Testing');
@@ -1707,7 +1809,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       const requests = [];
       page.on('request', (request) => requests.push(new URL(request.url()).pathname));
       await page.goto(url);
-      await button('AI Settings').click();
+      await openSetting(page, 'AI Settings');
       await combo('Provider').click();
       assert.equal(await option('Unapproved Fixture').count(), 0);
       await option('Desktop Fixture').click();
@@ -1732,11 +1834,11 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       });
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
-        const presentation = width === 390 ? 'fullscreen' : 'modal';
-        const presentedDialog = settingsDialog.and(page.locator(`dialog[data-presentation="${presentation}"]`));
-        await presentedDialog.waitFor();
+        await settingsDialog.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
+          state: width === 390 ? 'hidden' : 'visible',
+        });
         // GB2-5WYA4R: measure the path and its Copy Path action in the same layout.
-        const geometry = await presentedDialog
+        const geometry = await settingsDialog
           .getByRole('button', { name: 'Copy Path', exact: true })
           .evaluate((button, executable) => {
             const label = Array.from(button.parentElement?.children ?? []).find(
@@ -1744,7 +1846,6 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
             );
             return {
               viewport: window.innerWidth,
-              presentation: button.closest('dialog')?.getAttribute('data-presentation'),
               label: label?.getBoundingClientRect().toJSON(),
               icon: button.getBoundingClientRect().toJSON(),
             };
@@ -1752,7 +1853,6 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
         const observed = JSON.stringify(geometry);
         const { label, icon } = geometry;
         assert.equal(geometry.viewport, width, observed);
-        assert.equal(geometry.presentation, presentation, observed);
         assert(label?.width > 0 && label.height > 0 && icon.width > 0 && icon.height > 0, observed);
         assert(label.right <= icon.left && icon.right <= width, observed);
         assert(icon.top < label.bottom && icon.bottom > label.top, observed);
@@ -1794,9 +1894,9 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
 
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
-        const presentation = width === 390 ? 'fullscreen' : 'modal';
-        const presentedDialog = settingsDialog.and(page.locator(`dialog[data-presentation="${presentation}"]`));
-        await presentedDialog.waitFor();
+        await settingsDialog.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
+          state: width === 390 ? 'hidden' : 'visible',
+        });
         const geometry = await topics.evaluate((group) => ({
           viewport: window.innerWidth,
           documentWidth: document.documentElement.scrollWidth,
@@ -1820,7 +1920,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
         await capture(page, `GB2-JNTCQF-topics-workbench-${index}-${width}`);
       }
       await button('Save').click();
-      await page.getByRole('dialog', { name: 'AI Settings' }).waitFor({ state: 'hidden' });
+      await settingsDialog.waitFor({ state: 'hidden' });
       assert.deepEqual(JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8')).analysis, {
         provider: 'desktop',
         model: 'fixture',
@@ -1829,18 +1929,18 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       assert(!requests.includes('/api/v1/review/analysis'));
 
       await page.reload();
-      await button('AI Settings').click();
+      await openSetting(page, 'AI Settings');
       await combo('Model').waitFor();
       assert(await testing.isChecked());
       await testing.uncheck();
       assert(!(await testing.isChecked()));
       await button('Cancel').click();
       await settingsDialog.waitFor({ state: 'hidden' });
-      await button('AI Settings').click();
+      await openSetting(page, 'AI Settings');
       await combo('Model').waitFor();
       assert(await testing.isChecked());
       await button('Cancel').click();
-      await page.getByRole('dialog', { name: 'AI Settings' }).waitFor({ state: 'hidden' });
+      await settingsDialog.waitFor({ state: 'hidden' });
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
@@ -2343,21 +2443,21 @@ test(
   },
 );
 
-// GB2-806ABB: the Feedback Storage and Send to Hot Sheet dialogs are Kerf DialogSurface dialogs.
+// Feedback Storage uses a dedicated category and a modal confirmation for destructive actions.
 test(
   'Feedback Storage lists usage, confirms each cleanup scope and keeps open bundles',
   { timeout: 60_000 },
   async () => {
     await withWorkbench(async (page, url, { repo }) => {
       const button = (name) => page.getByRole('button', { name, exact: true });
-      const dialog = page.getByRole('dialog', { name: 'Feedback Storage' });
+      const dialog = page.locator('.settings-view');
+      const confirmation = page.getByRole('alertdialog', { name: /^Clear (All Saved|Saved Project) Feedback\?$/u });
       await page.goto(url);
       const clearAll = dialog.getByRole('button', { name: 'Clear All', exact: true });
-      await button('Feedback Storage').click();
+      await openSetting(page, 'Feedback Storage');
       await dialog.getByText('0 B · 0 bundles', { exact: true }).waitFor();
       assert(await clearAll.isDisabled());
-      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-      await dialog.waitFor({ state: 'hidden' });
+      await closeSettings(dialog);
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
@@ -2372,7 +2472,7 @@ test(
       await inspector.getByRole('button', { name: 'Add Comment', exact: true }).click();
       assert((await created).ok());
 
-      await button('Feedback Storage').click();
+      await openSetting(page, 'Feedback Storage');
       await dialog.getByText('Saved Feedback', { exact: true }).waitFor();
       await dialog.getByText('By Project', { exact: true }).waitFor();
       const totals = dialog.getByText(/^\d+(\.\d+)? \w+ · 1 bundle$/);
@@ -2402,27 +2502,27 @@ test(
         await capture(page, `GB2-807KF5-clear-all-summary-${width}`);
       }
       await dialog.getByRole('button', { name: /^Clear Fieldnotes/ }).click();
-      await dialog.getByText('Clear Saved Project Feedback?', { exact: true }).waitFor();
-      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await confirmation.getByText('Clear Saved Project Feedback?', { exact: true }).waitFor();
+      await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
       await dialog.getByText('Saved Feedback', { exact: true }).waitFor();
       await clearAll.click();
-      await dialog.getByText('Clear All Saved Feedback?', { exact: true }).waitFor();
-      assert.equal(await refresh.count(), 0);
-      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await confirmation.getByText('Clear All Saved Feedback?', { exact: true }).waitFor();
+      assert.equal(await confirmation.getByRole('button', { name: 'Refresh', exact: true }).count(), 0);
+      await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
       await totals.first().waitFor();
       await clearAll.click();
-      await dialog.getByText('Clear All Saved Feedback?', { exact: true }).waitFor();
-      await assertDialogInset(dialog, 'Clear All Saved Feedback?');
+      await confirmation.getByText('Clear All Saved Feedback?', { exact: true }).waitFor();
+      await assertDialogInset(
+        confirmation,
+        'Copied AI instructions for deleted bundles will stop working. Bundles open in Glassbox are kept.',
+      );
       await capture(page, 'GB2-807KF5-clear-all-confirmation-1440');
-      await dialog.getByRole('button', { name: 'Clear Saved Feedback', exact: true }).click();
+      await confirmation.getByRole('button', { name: 'Clear Saved Feedback', exact: true }).click();
       await dialog.getByText('Open Bundles Kept', { exact: true }).waitFor();
-      const close = dialog.getByRole('button', { name: 'Close', exact: true });
-      assert.equal(await close.count(), 1); // GB2-6J04FY
-      await close.click();
-      await dialog.waitFor({ state: 'hidden' });
-      await button('Feedback Storage').click();
+      await closeSettings(dialog);
+      await openSetting(page, 'Feedback Storage');
       await dialog.waitFor();
-      await page.keyboard.press('Escape');
+      await page.goBack();
       await dialog.waitFor({ state: 'hidden' });
     });
   },
@@ -3729,7 +3829,7 @@ test(
   },
 );
 
-// HS2-Q9TXER: the Diagram Renderers dialog reports what the host can render with and what is missing.
+// HS2-Q9TXER: the Diagram Renderers settings page reports what the host can render with and what is missing.
 test(
   'HS2-Q9TXER shows renderer readiness, guides setup and notices a tool installed since launch',
   {
@@ -3738,10 +3838,7 @@ test(
   async () => {
     const open = async (page, url) => {
       await page.goto(url);
-      await page.getByRole('button', { name: 'Diagram Renderers', exact: true }).click();
-      const dialog = page.getByRole('dialog', { name: 'Diagram Renderers' });
-      await dialog.waitFor();
-      return dialog;
+      return openSetting(page, 'Diagram Renderers');
     };
     const format = (dialog, id) => dialog.locator(`[data-renderer-format="${id}"]`);
 
@@ -3768,13 +3865,9 @@ test(
         await format(dialog, id).getByText('Needs a Renderer', { exact: true }).waitFor();
       }
       await capture(page, 'renderers-none-1440');
-      const close = dialog.getByRole('button', { name: 'Close', exact: true });
-      assert.equal(await close.count(), 1); // GB2-XCAB2P
-      await close.click();
-      await dialog.waitFor({ state: 'hidden' });
-      await page.getByRole('button', { name: 'Diagram Renderers', exact: true }).click();
-      await dialog.waitFor();
-      await page.keyboard.press('Escape');
+      await closeSettings(dialog);
+      await openSetting(page, 'Diagram Renderers');
+      await page.goBack();
       await dialog.waitFor({ state: 'hidden' });
     });
 
@@ -3815,13 +3908,12 @@ test(
         });
         for (const width of [1440, 940, 390, 1440]) {
           await page.setViewportSize({ width, height: 900 });
-          const presentation = width === 390 ? 'fullscreen' : 'modal';
-          const presentedDialog = dialog.and(page.locator(`dialog[data-presentation="${presentation}"]`));
-          await presentedDialog.waitFor();
+          await dialog.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
+            state: width === 390 ? 'hidden' : 'visible',
+          });
           // GB2-F3666W: one browser task samples both edges after the responsive change.
-          const geometry = await presentedDialog.evaluate((element) => ({
+          const geometry = await dialog.evaluate((element) => ({
             viewport: window.innerWidth,
-            presentation: element.getAttribute('data-presentation'),
             scrollWidth: document.documentElement.scrollWidth,
             disclosures: Array.from(element.querySelectorAll('summary'), (summary) => {
               const row = summary.closest('[data-component="content-item"]');
@@ -3841,7 +3933,6 @@ test(
           }));
           const observed = JSON.stringify(geometry);
           assert.equal(geometry.viewport, width, observed);
-          assert.equal(geometry.presentation, presentation, observed);
           assert.equal(geometry.scrollWidth, width, observed);
           assert.deepEqual(
             geometry.disclosures.map(({ format, disclosure }) => [format, disclosure]),

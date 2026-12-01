@@ -1680,6 +1680,91 @@
       }
     },
     {
+      "key": "glassbox2:settings-view",
+      "package": "glassbox2",
+      "id": "settings-view",
+      "name": "Settings View",
+      "kind": "composition",
+      "purpose": "Navigate Glassbox settings categories in one responsive workspace.",
+      "publicExports": [
+        {
+          "name": "SettingsView"
+        },
+        {
+          "name": "wireSettingsView"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/settings/settings-view.tsx",
+        "src/components/settings/settings-view-state.ts"
+      ],
+      "source": "src/components/settings/settings-view.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wireSettingsView"
+        ],
+        "sources": [
+          {
+            "export": "wireSettingsView",
+            "source": "src/components/settings/settings-view.tsx",
+            "returnsDisposer": false
+          }
+        ],
+        "obligations": [
+          "Wire category selection, the rail overlay and return-to-review navigation."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "dock-rails",
+          "overlay-rails"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "structure"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Name the workbench regions and keep panel restore controls keyboard accessible."
+        ]
+      },
+      "boundaries": {
+        "rootClass": "settings-view",
+        "publicClasses": [
+          "settings-view"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/settings-view.tsx",
+        "composition": "src/components/settings/settings-view.tsx"
+      }
+    },
+    {
       "key": "glassbox2:share-feedback-menu",
       "package": "glassbox2",
       "id": "share-feedback-menu",

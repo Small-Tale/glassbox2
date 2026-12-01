@@ -106,6 +106,7 @@ export const flowScenes = [
     'Choose an analysis model and read guidance',
     [
       evidence('model', matchText('fixture'), [
+        button('Settings'),
         button('AI Settings'),
         control('combobox', 'Provider'),
         control('option', 'Demo Analysis Fixture'),
@@ -123,11 +124,21 @@ export const flowScenes = [
     { analysis: 'fixture' },
   ),
   flow('workbench-storage', 'Review feedback storage and its cleanup confirmation', [
-    evidence('usage', matchText('By Project'), [open, select('review.ts'), comment, button('Feedback Storage')]),
+    evidence('usage', matchText('By Project'), [
+      open,
+      select('review.ts'),
+      comment,
+      button('Settings'),
+      button('Feedback Storage'),
+    ]),
     evidence('confirm', matchText('Clear All Saved Feedback?'), [button('Clear All')]),
   ]),
   flow('workbench-renderer-settings', 'Check diagram renderer setup', [
-    evidence('status', matchText('No Renderer Configured'), [button('Diagram Renderers'), button('Check Again')]),
+    evidence('status', matchText('No Renderer Configured'), [
+      button('Settings'),
+      button('Diagram Renderers'),
+      button('Check Again'),
+    ]),
   ]),
   flow(
     'workbench-context-and-definition',

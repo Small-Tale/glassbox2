@@ -711,6 +711,42 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
+      "id": "settings-view",
+      "name": "Settings View",
+      "kind": "composition",
+      "purpose": "Navigate Glassbox settings categories in one responsive workspace.",
+      "useWhen": [
+        "Show the top-level Glassbox settings categories."
+      ],
+      "avoidWhen": [
+        "Show one setting in isolation."
+      ],
+      "publicClasses": [
+        "settings-view"
+      ],
+      "publicTokens": [],
+      "uses": [
+        "list",
+        "list-item",
+        "lucide-icon",
+        "row",
+        "toolbar-control-group",
+        "toolbar-text",
+        "workbench"
+      ],
+      "source": "src/components/settings/settings-view.tsx",
+      "styleSources": [
+        "src/components/settings/settings-view.css"
+      ],
+      "demoSource": "src/ux-demo/demos/settings/settings-view.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "docs/ui-conventions.md"
+    },
+    {
       "id": "share-feedback-menu",
       "name": "Share Menu",
       "kind": "component",

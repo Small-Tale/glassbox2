@@ -172,6 +172,23 @@ test('GB2-Q4G2JE the analysis specimen shows an icon next to the provider path',
   });
 });
 
+test('GB2-JKAS6E the Settings View catalog selects categories and returns to its launcher', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('settings-view');
+    const specimen = page.locator('[data-demo="settings-view"]');
+    const open = specimen.getByRole('button', { name: 'Open Settings', exact: true });
+    const nav = specimen.getByRole('navigation', { name: 'Settings Categories' });
+    await nav.getByRole('button', { name: 'Feedback Storage', exact: true }).click();
+    await specimen.getByText('Saved Feedback', { exact: true }).waitFor();
+    await specimen.getByRole('button', { name: 'Back to Review', exact: true }).click();
+    await open.waitFor();
+    await open.click();
+    await specimen.getByText('Color Scheme', { exact: true }).waitFor();
+    await specimen.getByRole('button', { name: 'Reset Example', exact: true }).click();
+    await specimen.getByText('Color Scheme', { exact: true }).waitFor();
+  });
+});
+
 test('GB2-JNTCQF AI Settings catalog renders full-width Code Guidance Topic rows', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-dialog');

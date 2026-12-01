@@ -28,6 +28,178 @@ function projectName(project: string) {
   return project.split(/[\\/]/u).filter(Boolean).at(-1) ?? project;
 }
 
+export function renderStorageSettingsSection(
+  id: string,
+  state: StorageState,
+  layout: 'dialog' | 'settings' | 'confirmation' = 'dialog',
+) {
+  const usage = state.usage.value;
+  const scope = layout === 'settings' ? null : state.scope.value;
+  const report = state.report.value;
+  const deleting = state.deleting.value;
+  const loading = state.loading.value;
+  const error = state.error.value;
+  const confirming = scope !== null;
+  const headerActions = confirming ? undefined : (
+    <ToolbarControlGroup appearance="borderless" single>
+      <ToolbarButton
+        action={`${id}:refresh`}
+        ariaLabel="Refresh"
+        icon={<LucideIcon icon={RefreshCw} name="refresh-cw" />}
+        disabled={loading}
+      />
+    </ToolbarControlGroup>
+  );
+  const footer = confirming ? (
+    <>
+      <Button action={`${id}:cancel`} emphasis="secondary" disabled={deleting}>
+        Cancel
+      </Button>
+      <Button action={`${id}:delete`} tone="danger" loading={deleting} disabled={deleting}>
+        Clear Saved Feedback
+      </Button>
+    </>
+  ) : undefined;
+  const content = (
+    <List gap>
+      {error === '' ? null : (
+        <StateBanner tone="danger" urgency="alert" title="Feedback Storage Error" detail={error} />
+      )}
+      {scope !== null ? (
+        <>
+          {layout === 'confirmation' ? null : (
+            <ListHeader label={scope.kind === 'all' ? 'Clear All Saved Feedback?' : 'Clear Saved Project Feedback?'} />
+          )}
+          {scope.kind === 'project' ? (
+            <ListInsetText>
+              <Text weight="strong" wrap="anywhere" flush>
+                {projectName(scope.project)}
+              </Text>
+              <Text tone="quiet" size="compact" wrap="anywhere" flush>
+                {scope.project}
+              </Text>
+            </ListInsetText>
+          ) : null}
+          <Text id={`${id}-confirmation-details`} controlMargins="rl">
+            Copied AI instructions for deleted bundles will stop working. Bundles open in Glassbox are kept.
+          </Text>
+        </>
+      ) : (
+        <>
+          <ListHeader label="Saved Feedback" />
+          {usage === null ? (
+            <EmptyState
+              busy={loading}
+              title={loading ? 'Loading Storage' : 'Storage Unavailable'}
+              detail={loading ? undefined : 'Storage usage could not be read.'}
+            />
+          ) : (
+            <>
+              <Row hAlign="full" vAlign="middle" textInsets="rl">
+                <Text weight="strong" flush>{`${formatBytes(usage.bytes)} · ${count(usage.bundles)}`}</Text>
+                <Button action={`${id}:all`} tone="danger" emphasis="plain" disabled={loading || usage.bundles === 0}>
+                  Clear All
+                </Button>
+              </Row>
+              <Text tone="quiet" controlMargins="rl">
+                Bundles stay on disk until you clear them.
+              </Text>
+            </>
+          )}
+          {usage !== null && usage.projects.length > 0 ? (
+            <>
+              <ListHeader label="By Project" />
+              {usage.projects.map(({ project, bytes, bundles }) =>
+                project === null ? (
+                  <ListInsetText>
+                    <Text weight="strong" flush>
+                      Unassigned
+                    </Text>
+                    <Text tone="quiet" size="compact" flush>
+                      {`${formatBytes(bytes)} · ${count(bundles)}`}
+                    </Text>
+                  </ListInsetText>
+                ) : (
+                  <ListItem
+                    action={`${id}:project`}
+                    icon={<LucideIcon icon={Trash2} name="trash-2" />}
+                    label={projectName(project)}
+                    status={`${formatBytes(bytes)} · ${count(bundles)}`}
+                    accessibleLabel={`Clear ${projectName(project)}`}
+                    disabled={loading}
+                    multiline
+                    rootAttributes={{ 'data-storage-project': project }}
+                  />
+                ),
+              )}
+              <Disclosure title="Project locations" size="compact" appearance="plain">
+                {usage.projects.map(({ project }) =>
+                  project === null ? null : (
+                    <>
+                      <Text weight="strong" size="compact" wrap="anywhere" controlMargins="rl">
+                        {projectName(project)}
+                      </Text>
+                      <Text size="compact" font="monospace" wrap="anywhere" controlMargins="rl">
+                        {project}
+                      </Text>
+                      <Button
+                        action={`${id}:copy`}
+                        emphasis="plain"
+                        size="compact"
+                        ariaLabel={`Copy Path of ${projectName(project)}`}
+                        rootAttributes={{ 'data-copy-value': project }}
+                      >
+                        Copy Path
+                      </Button>
+                    </>
+                  ),
+                )}
+                {state.copied.value === '' ? null : (
+                  <Text role="status" tone="quiet" size="compact" controlMargins="rl">
+                    {state.copied.value}
+                  </Text>
+                )}
+              </Disclosure>
+            </>
+          ) : null}
+        </>
+      )}
+      {report === null || confirming ? null : (
+        <>
+          <StateBanner
+            tone="success"
+            title={`Removed ${count(report.removed_bundles)}`}
+            detail={`Reclaimed ${formatBytes(report.reclaimed_bytes)}.`}
+          />
+          {report.active_bundles > 0 ? (
+            <StateBanner
+              tone="info"
+              title="Open Bundles Kept"
+              detail={`Kept ${count(report.active_bundles)} open in Glassbox.`}
+            />
+          ) : null}
+          {report.problems.length > 0 ? (
+            <>
+              <StateBanner
+                tone="warning"
+                urgency="alert"
+                title="Some Bundles Could Not Be Cleared"
+                detail="Run cleanup again to retry."
+              />
+              {report.problems.map(({ bundle, message }) => (
+                <ListInsetText>
+                  <Text size="compact" wrap="anywhere" flush>{`${bundle} · ${message}`}</Text>
+                </ListInsetText>
+              ))}
+            </>
+          ) : null}
+        </>
+      )}
+    </List>
+  );
+  return { content, headerActions, footer };
+}
+
 export function StorageDialog({
   id,
   state,
@@ -37,13 +209,7 @@ export function StorageDialog({
   state: StorageState;
   embedded?: boolean;
 }) {
-  const usage = state.usage.value;
-  const scope = state.scope.value;
-  const report = state.report.value;
-  const deleting = state.deleting.value;
-  const loading = state.loading.value;
-  const error = state.error.value;
-  const confirming = scope !== null;
+  const section = renderStorageSettingsSection(id, state);
   return (
     <DialogSurface
       id={id}
@@ -53,169 +219,15 @@ export function StorageDialog({
       preferredWidth={px(580)}
       bodyInset="none"
       rootAttributes={{ 'data-key': id }}
-      headerActions={
-        confirming ? undefined : (
-          <ToolbarControlGroup appearance="borderless" single>
-            <ToolbarButton
-              action={`${id}:refresh`}
-              ariaLabel="Refresh"
-              icon={<LucideIcon icon={RefreshCw} name="refresh-cw" />}
-              disabled={loading}
-            />
-          </ToolbarControlGroup>
-        )
-      }
-      footer={
-        confirming ? (
-          <>
-            <Button action={`${id}:cancel`} emphasis="secondary" disabled={deleting}>
-              Cancel
-            </Button>
-            <Button action={`${id}:delete`} tone="danger" loading={deleting} disabled={deleting}>
-              Clear Saved Feedback
-            </Button>
-          </>
-        ) : undefined
-      }
+      headerActions={section.headerActions}
+      footer={section.footer}
     >
-      <List gap>
-        {error === '' ? null : (
-          <StateBanner tone="danger" urgency="alert" title="Feedback Storage Error" detail={error} />
-        )}
-        {scope !== null ? (
-          <>
-            <ListHeader label={scope.kind === 'all' ? 'Clear All Saved Feedback?' : 'Clear Saved Project Feedback?'} />
-            {scope.kind === 'project' ? (
-              <ListInsetText>
-                <Text weight="strong" wrap="anywhere" flush>
-                  {projectName(scope.project)}
-                </Text>
-                <Text tone="quiet" size="compact" wrap="anywhere" flush>
-                  {scope.project}
-                </Text>
-              </ListInsetText>
-            ) : null}
-            <Text controlMargins="rl">
-              Copied AI instructions for deleted bundles will stop working. Bundles open in Glassbox are kept.
-            </Text>
-          </>
-        ) : (
-          <>
-            <ListHeader label="Saved Feedback" />
-            {usage === null ? (
-              <EmptyState
-                busy={loading}
-                title={loading ? 'Loading Storage' : 'Storage Unavailable'}
-                detail={loading ? undefined : 'Storage usage could not be read.'}
-              />
-            ) : (
-              <>
-                <Row hAlign="full" vAlign="middle" textInsets="rl">
-                  <Text weight="strong" flush>{`${formatBytes(usage.bytes)} · ${count(usage.bundles)}`}</Text>
-                  <Button action={`${id}:all`} tone="danger" emphasis="plain" disabled={loading || usage.bundles === 0}>
-                    Clear All
-                  </Button>
-                </Row>
-                <Text tone="quiet" controlMargins="rl">
-                  Bundles stay on disk until you clear them.
-                </Text>
-              </>
-            )}
-            {usage !== null && usage.projects.length > 0 ? (
-              <>
-                <ListHeader label="By Project" />
-                {usage.projects.map(({ project, bytes, bundles }) =>
-                  project === null ? (
-                    <ListInsetText>
-                      <Text weight="strong" flush>
-                        Unassigned
-                      </Text>
-                      <Text tone="quiet" size="compact" flush>
-                        {`${formatBytes(bytes)} · ${count(bundles)}`}
-                      </Text>
-                    </ListInsetText>
-                  ) : (
-                    <ListItem
-                      action={`${id}:project`}
-                      icon={<LucideIcon icon={Trash2} name="trash-2" />}
-                      label={projectName(project)}
-                      status={`${formatBytes(bytes)} · ${count(bundles)}`}
-                      accessibleLabel={`Clear ${projectName(project)}`}
-                      disabled={loading}
-                      multiline
-                      rootAttributes={{ 'data-storage-project': project }}
-                    />
-                  ),
-                )}
-                <Disclosure title="Project locations" size="compact" appearance="plain">
-                  {usage.projects.map(({ project }) =>
-                    project === null ? null : (
-                      <>
-                        <Text weight="strong" size="compact" wrap="anywhere" controlMargins="rl">
-                          {projectName(project)}
-                        </Text>
-                        <Text size="compact" font="monospace" wrap="anywhere" controlMargins="rl">
-                          {project}
-                        </Text>
-                        <Button
-                          action={`${id}:copy`}
-                          emphasis="plain"
-                          size="compact"
-                          ariaLabel={`Copy Path of ${projectName(project)}`}
-                          rootAttributes={{ 'data-copy-value': project }}
-                        >
-                          Copy Path
-                        </Button>
-                      </>
-                    ),
-                  )}
-                  {state.copied.value === '' ? null : (
-                    <Text role="status" tone="quiet" size="compact" controlMargins="rl">
-                      {state.copied.value}
-                    </Text>
-                  )}
-                </Disclosure>
-              </>
-            ) : null}
-          </>
-        )}
-        {report === null || confirming ? null : (
-          <>
-            <StateBanner
-              tone="success"
-              title={`Removed ${count(report.removed_bundles)}`}
-              detail={`Reclaimed ${formatBytes(report.reclaimed_bytes)}.`}
-            />
-            {report.active_bundles > 0 ? (
-              <StateBanner
-                tone="info"
-                title="Open Bundles Kept"
-                detail={`Kept ${count(report.active_bundles)} open in Glassbox.`}
-              />
-            ) : null}
-            {report.problems.length > 0 ? (
-              <>
-                <StateBanner
-                  tone="warning"
-                  urgency="alert"
-                  title="Some Bundles Could Not Be Cleared"
-                  detail="Run cleanup again to retry."
-                />
-                {report.problems.map(({ bundle, message }) => (
-                  <ListInsetText>
-                    <Text size="compact" wrap="anywhere" flush>{`${bundle} · ${message}`}</Text>
-                  </ListInsetText>
-                ))}
-              </>
-            ) : null}
-          </>
-        )}
-      </List>
+      {section.content}
     </DialogSurface>
   );
 }
 
-export function wireStorageDialog(root: HTMLElement, id: string, state: StorageState) {
+export function wireStorageDialog(root: HTMLElement, id: string, state: StorageState, confirmationId?: string) {
   const controller = new AbortController();
   const { signal } = controller;
   const dialog = () => root.querySelector<HTMLDialogElement>(`dialog#${CSS.escape(id)}`);
@@ -250,6 +262,11 @@ export function wireStorageDialog(root: HTMLElement, id: string, state: StorageS
   root.addEventListener(
     'kui-request-close',
     (event) => {
+      if (event.target instanceof HTMLDialogElement && event.target.id === confirmationId) {
+        if (!state.deleting.value) state.confirm(null);
+        else event.preventDefault();
+        return;
+      }
       if (event.target === dialog() && state.deleting.value) event.preventDefault();
     },
     { signal },

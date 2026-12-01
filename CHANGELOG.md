@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Open Appearance, AI Settings, Diagram Renderers, and Feedback Storage from one Settings view (`GB2-JKAS6E`).
 - Remove the separate sort description below the Changed Files order control (`GB2-D9QA41`).
 - Keep Files Reviewed in the Changed Files sidebar footer as you scroll the file list (`GB2-B9XP5J`).
 - Move the Change action next to the branch in Changed Files (`GB2-Z07HBE`).

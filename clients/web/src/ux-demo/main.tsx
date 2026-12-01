@@ -53,6 +53,7 @@ import { wireAppearanceMenuDemo } from './demos/settings/appearance-menu.js';
 import { wireRendererActionDemo } from './demos/settings/renderer-action.js';
 import { wireRendererDialogDemo } from './demos/settings/renderer-dialog.js';
 import { wireRendererStatusDemo } from './demos/settings/renderer-status.js';
+import { wireSettingsViewDemo } from './demos/settings/settings-view.js';
 import { wireStorageActionDemo } from './demos/settings/storage-action.js';
 import { wireStorageDialogDemo } from './demos/settings/storage-dialog.js';
 
@@ -186,6 +187,7 @@ void wireSymbolOutlineDemo(root);
 void wireStorageDialogDemo(root);
 
 const demoWiring: Partial<Record<DemoId, (element: HTMLElement) => () => void>> = {
+  'settings-view': wireSettingsViewDemo,
   'text-diff': wireTextDiffDemo,
   'review-discussion': wireDiscussionDemo,
   'analysis-settings-action': wireAnalysisSettingsActionDemo,

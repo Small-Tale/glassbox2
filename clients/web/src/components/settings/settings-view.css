@@ -1,0 +1,5 @@
+.settings-view {
+  /* The page owns the Workbench's viewport-height containing block. */
+  block-size: 100%;
+  min-block-size: 0;
+}
