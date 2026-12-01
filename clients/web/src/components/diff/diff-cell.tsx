@@ -49,13 +49,17 @@ export function DiffCell({
       {side === 'after' ? null : (
         <span class="diff-cell__number" aria-label={before === null ? undefined : `Before line ${before}`}>
           {before}
-          {before === null ? null : lineControl?.('before', before)}
+          {before === null || lineControl === undefined ? null : (
+            <span class="diff-cell__action">{lineControl('before', before)}</span>
+          )}
         </span>
       )}
       {side === 'before' ? null : (
         <span class="diff-cell__number" aria-label={after === null ? undefined : `After line ${after}`}>
           {after}
-          {after === null ? null : lineControl?.('after', after)}
+          {after === null || lineControl === undefined ? null : (
+            <span class="diff-cell__action">{lineControl('after', after)}</span>
+          )}
         </span>
       )}
       <span class="diff-cell__marker">{mark}</span>

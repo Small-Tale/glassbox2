@@ -1,8 +1,9 @@
 .diff-cell {
+  --glassbox-diff-cell-block-padding: 0.25rem;
   display: grid;
   grid-template-columns: var(--glassbox-diff-gutter, 4ch) 2ch minmax(0, 1fr);
   min-block-size: 1.75rem;
-  padding: 0.25rem 0.5rem;
+  padding: var(--glassbox-diff-cell-block-padding) 0.5rem;
 }
 
 .diff-cell[data-side='both'] {
@@ -76,16 +77,30 @@
   position: relative;
 }
 
-.diff-cell__number > button {
+/* The dense row can be shorter than a compact button. Give the gutter
+   its own paint and hit boundary through the row padding (GB2-63FWQ6). */
+.diff-cell__action {
   position: absolute;
-  inset-block-start: 0;
+  inset-block: calc(-1 * var(--glassbox-diff-cell-block-padding));
   inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  max-inline-size: 100%;
+  overflow: clip;
+  border-radius: var(--kui-layout-rounded-radius);
   opacity: 0;
 }
 
-.diff-cell:hover .diff-cell__number > button,
-.diff-cell__number > button:focus-visible {
+.diff-cell:hover .diff-cell__action,
+.diff-cell__action:has(:focus-visible) {
   opacity: 1;
+}
+
+/* The boundary clips the button's ring, so mark keyboard focus inside it. */
+.diff-cell__action:has(:focus-visible) {
+  outline: var(--kui-focus-ring);
+  outline-offset: -2px;
 }
 
 /* Find matches (HS2-30ZEFE): Kerf has no text-highlight primitive, so the native mark takes public tokens. */

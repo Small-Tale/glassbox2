@@ -2655,7 +2655,7 @@ test(
 
 // HS2-TGAGQ4: a line comment moves to another line or side, validated by the host, and cancelling changes nothing.
 test(
-  'HS2-TGAGQ4 moves a comment thread to another line or side and refuses a destination that is not shown',
+  'HS2-TGAGQ4 GB2-63FWQ6 the gutter opens the intended row and a saved thread can move',
   {
     timeout: 90_000,
   },
@@ -2694,8 +2694,52 @@ test(
       await page.getByRole('treeitem', { name: /m\.txt/ }).click();
       await page.locator('.diff-cell[data-after-line="3"]').first().waitFor();
 
-      // A comment on after line 3 with a reply, so the move has something to keep.
-      await button('Add Comment to After Line 3').click();
+      // GB2-63FWQ6: click one pixel on either side of the real adjacent-row
+      // boundary. A locator click at the center alone missed the overlap.
+      for (const width of [1440, 940, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const view = width === 390 ? 'both' : 'after';
+        await page.locator(`.diff-cell[data-side="${view}"][data-after-line="3"]`).waitFor();
+        for (const [side, line, edge] of [
+          ['After', 3, 'end'],
+          ['After', 4, 'start'],
+          ['Before', 4, 'start'],
+        ]) {
+          const action = button(`Add Comment to ${side} Line ${line}`);
+          const point = await action.evaluate((target, edge) => {
+            const bounds = target.getBoundingClientRect();
+            const row = target.closest('.diff-cell').getBoundingClientRect();
+            return {
+              x: bounds.x + bounds.width / 2,
+              y: edge === 'start' ? Math.ceil(row.top + 1) : Math.floor(row.bottom - 1),
+            };
+          }, edge);
+          await page.mouse.move(point.x, point.y);
+          assert(
+            await action.evaluate((target, { x, y }) => target.contains(document.elementFromPoint(x, y)), point),
+            `${side} line ${line} owns its gutter at ${width}px`,
+          );
+          if (side === 'After' && line === 3) await capture(page, `GB2-63FWQ6-gutter-hover-${width}`);
+          await page.mouse.click(point.x, point.y);
+          await inspector.getByText(`m.txt · ${side} line ${line}`, { exact: true }).waitFor();
+          await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
+          if (width < 1080) {
+            await page.keyboard.press('Escape');
+            await page.getByRole('button', { name: 'Show Inspector', exact: true }).first().waitFor();
+          }
+        }
+      }
+
+      // A keyboard-focused button can still open the editor and create a comment.
+      const afterThree = button('Add Comment to After Line 3');
+      await page.keyboard.press('Tab');
+      await afterThree.focus();
+      assert(
+        await afterThree.evaluate((target) => target === document.activeElement && target.matches(':focus-visible')),
+      );
+      await capture(page, 'GB2-63FWQ6-gutter-keyboard-focus-1440');
+      await page.keyboard.press('Enter');
+      await inspector.getByText('m.txt · After line 3', { exact: true }).waitFor();
       await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Check the new wording.');
       const created = page.waitForResponse(
         (reply) => reply.url().endsWith('/discussion') && reply.request().postDataJSON().operation?.kind === 'create',

@@ -73,6 +73,7 @@ file again.
 Revealed lines take comments like the diff's own lines (`GB2-5QQPPW`): the comment action appears on a
 revealed line's number, and the thread shows under that line. The host accepts any line the chosen side of the
 file has, in the revision on screen, so a line past the end or a changed file is still refused (409).
+The gutter keeps each comment hit area inside its own line in split and inline views (GB2-63FWQ6).
 
 ### Find in the diff (`HS2-30ZEFE`)
 
