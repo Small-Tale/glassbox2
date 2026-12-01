@@ -76,7 +76,7 @@ export function RendererStatus({ id, renderer }: { id: string; renderer: Readine
             Local Diagram Adapter
           </Text>
           <Text tone="quiet" size="compact" flush>
-            Built in; no renderRendererSetup needed.
+            Built in. No setup needed.
           </Text>
           {renderer.path === undefined ? null : (
             <Disclosure title="Location" size="compact" appearance="embedded">

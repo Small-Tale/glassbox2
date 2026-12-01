@@ -2801,6 +2801,7 @@ test(
         const scratch = dirname(settings);
         const dialog = await open(page, url);
         await dialog.getByText('Local Diagram Adapter', { exact: true }).waitFor();
+        await dialog.getByText('Built in. No setup needed.', { exact: true }).waitFor(); // GB2-18R1GY
         await format(dialog, 'graphviz').getByText('Ready', { exact: true }).waitFor();
         await format(dialog, 'mermaid').getByText('Needs Setup', { exact: true }).waitFor();
         await format(dialog, 'mermaid').getByText('Mermaid CLI executable: not set up.', { exact: true }).waitFor();
