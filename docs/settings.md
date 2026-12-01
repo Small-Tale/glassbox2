@@ -33,3 +33,7 @@ Disabled explicitly overrides a launch default. The dialog loads the model
 list only when requested and displays the approved executable that receives
 analysis input. See [AI providers](ai-providers.md#optional-review-analysis)
 for the host approval boundary and cache behavior.
+
+In **Code Guidance Topics**, each row has a leading checkbox and toggles
+when you click anywhere in the row or press Space on the focused checkbox.
+Save applies the selection and Cancel discards edits (`GB2-JNTCQF`).

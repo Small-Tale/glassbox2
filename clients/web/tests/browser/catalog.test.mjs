@@ -172,6 +172,46 @@ test('GB2-Q4G2JE the analysis specimen shows an icon next to the provider path',
   });
 });
 
+test('GB2-JNTCQF AI Settings catalog renders full-width Code Guidance Topic rows', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('analysis-settings-dialog');
+    const example = page.getByRole('region', { name: 'Provider and Guidance Preferences', exact: true });
+    const topics = example.getByRole('group', { name: 'Code Guidance Topics', exact: true });
+    const testing = topics.getByRole('checkbox', { name: 'Testing', exact: true });
+    const row = testing.locator('xpath=ancestor::label');
+    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+    if (output !== undefined) await mkdir(output, { recursive: true });
+    await testing.waitFor();
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      await row.scrollIntoViewIfNeeded();
+      const geometry = await testing.evaluate((checkbox) => ({
+        viewport: window.innerWidth,
+        group: checkbox.closest('fieldset').getBoundingClientRect().toJSON(),
+        row: checkbox.labels[0].getBoundingClientRect().toJSON(),
+        leading: checkbox.getBoundingClientRect().toJSON(),
+      }));
+      const measured = JSON.stringify(geometry);
+      assert.equal(geometry.viewport, width, measured);
+      assert(geometry.row.left >= 0 && geometry.row.right <= width && geometry.row.height >= 40, measured);
+      assert(Math.abs(geometry.row.width - geometry.group.width) <= 1, measured);
+      assert(geometry.leading.left >= geometry.row.left && geometry.leading.right < geometry.row.left + 40, measured);
+      assert(await testing.isChecked());
+      await row.click({ position: { x: geometry.row.width - 12, y: geometry.row.height / 2 } });
+      assert(!(await testing.isChecked()));
+      await testing.focus();
+      await page.keyboard.press('Space');
+      assert(await testing.isChecked());
+      if (output !== undefined) {
+        await topics.screenshot({
+          path: join(output, `GB2-JNTCQF-topics-catalog-${index}-${width}.png`),
+          animations: 'disabled',
+        });
+      }
+    }
+  });
+});
+
 test('GB2-KE7PAG the Source Form error specimen shares the control edges and text guide', async () => {
   await withCatalog(async (page, visit) => {
     await visit('source-form');

@@ -1509,7 +1509,11 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       const button = (name) => page.getByRole('button', { name, exact: true });
       const combo = (name) => page.getByRole('combobox', { name, exact: true });
       const option = (name) => page.getByRole('option', { name, exact: true });
-      const testing = page.getByRole('checkbox', { name: 'Testing', exact: true });
+      const settingsDialog = page.getByRole('dialog', { name: 'AI Settings', exact: true });
+      const topics = settingsDialog.getByRole('group', { name: 'Code Guidance Topics', exact: true });
+      const topic = (name) => topics.getByRole('checkbox', { name, exact: true });
+      const testing = topic('Testing');
+      const testingRow = testing.locator('xpath=ancestor::label');
       const requests = [];
       page.on('request', (request) => requests.push(new URL(request.url()).pathname));
       await page.goto(url);
@@ -1523,7 +1527,6 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       const copy = button('Copy Path');
       const executable = await copy.getAttribute('data-copy-value');
       assert(executable);
-      const settingsDialog = page.getByRole('dialog', { name: 'AI Settings', exact: true });
       // GB2-Q4G2JE: exercise the actual icon action with an isolated browser clipboard boundary.
       await page.evaluate(() => {
         Object.defineProperty(navigator.clipboard, 'writeText', {
@@ -1578,13 +1581,53 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await button('Load Models').click();
       await combo('Model').click();
       await option('fixture').click();
-      await testing.check();
-      for (const width of [1440, 940, 390, 1440]) {
+      const testRow = await testingRow.boundingBox();
+      assert(testRow && testRow.width > 200);
+      // GB2-JNTCQF: click the trailing label surface, away from the leading native checkbox.
+      await testingRow.click({ position: { x: testRow.width - 12, y: testRow.height / 2 } });
+      assert(await testing.isChecked());
+
+      const keyboardTab = browserType === webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+      await button('Load Models').focus();
+      const names = ['Architecture', 'Dependencies', 'Error Handling', 'Performance', 'Testing'];
+      for (const name of names) {
+        await page.keyboard.press(keyboardTab);
+        assert(await topic(name).evaluate((input) => input === document.activeElement), `Tab focuses ${name}`);
+      }
+      for (const checked of [false, true]) {
+        await page.keyboard.press('Space');
+        assert.equal(await testing.isChecked(), checked);
+        assert(await testing.evaluate((input) => input === document.activeElement));
+      }
+      await page.keyboard.press(keyboardTab);
+      assert(await button('Cancel').evaluate((cancel) => cancel === document.activeElement));
+
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
-        await testing.waitFor();
+        const presentation = width === 390 ? 'fullscreen' : 'modal';
+        const presentedDialog = settingsDialog.and(page.locator(`dialog[data-presentation="${presentation}"]`));
+        await presentedDialog.waitFor();
+        const geometry = await topics.evaluate((group) => ({
+          viewport: window.innerWidth,
+          documentWidth: document.documentElement.scrollWidth,
+          group: group.getBoundingClientRect().toJSON(),
+          rows: Array.from(group.querySelectorAll('input[type="checkbox"]'), (input) => ({
+            checkbox: input.getBoundingClientRect().toJSON(),
+            row: input.labels[0].getBoundingClientRect().toJSON(),
+          })),
+        }));
+        const measured = JSON.stringify(geometry);
+        assert.equal(geometry.viewport, width, measured);
+        assert.equal(geometry.documentWidth, width, measured);
+        assert.equal(geometry.rows.length, names.length, measured);
+        for (const { row, checkbox } of geometry.rows) {
+          assert(row.left >= 0 && row.right <= width && row.height >= 40, measured);
+          assert(Math.abs(row.width - geometry.group.width) <= 1, measured);
+          assert(checkbox.width > 0 && checkbox.left >= row.left && checkbox.right < row.left + 40, measured);
+        }
         assert(await testing.isChecked());
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         await capture(page, `ai-settings-${width}`);
+        await capture(page, `GB2-JNTCQF-topics-workbench-${index}-${width}`);
       }
       await button('Save').click();
       await page.getByRole('dialog', { name: 'AI Settings' }).waitFor({ state: 'hidden' });
@@ -1596,6 +1639,13 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       assert(!requests.includes('/api/v1/review/analysis'));
 
       await page.reload();
+      await button('AI Settings').click();
+      await combo('Model').waitFor();
+      assert(await testing.isChecked());
+      await testing.uncheck();
+      assert(!(await testing.isChecked()));
+      await button('Cancel').click();
+      await settingsDialog.waitFor({ state: 'hidden' });
       await button('AI Settings').click();
       await combo('Model').waitFor();
       assert(await testing.isChecked());

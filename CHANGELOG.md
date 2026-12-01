@@ -19,3 +19,4 @@
 - Capture the complete Workbench flow inventory in the internal version comparison suite (`GB2-K4E9CS`).
 - Keep filenames readable in the compact Changed Files rail when sorting by Risk or Narrative (`GB2-EAARSN`).
 - Use an approved Claude Code installation for review analysis through the Hot Sheet 2 structured-call capability (`GB2-Z31YHP`).
+- Toggle a Code Guidance topic by clicking anywhere in its checkbox row in AI Settings (`GB2-JNTCQF`).

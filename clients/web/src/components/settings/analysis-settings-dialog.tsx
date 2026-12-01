@@ -144,6 +144,7 @@ export function AnalysisSettingsDialog({
               <CheckboxGroup
                 name="analysis-topic"
                 label="Code Guidance Topics"
+                appearance="list-row"
                 choices={guidanceTopics.map(({ label, value }) => ({ label, value }))}
                 value={draft.guidance_topics}
                 disabled={saving}
