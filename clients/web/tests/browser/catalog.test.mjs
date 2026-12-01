@@ -500,6 +500,45 @@ test('GB2-8T670B GB2-BAV9T8 the More Tools demo records the chosen entry on the 
   });
 });
 
+test('GB2-VEZ1K6 Thread Labels follows the catalog badge guides in both specimens', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('thread-labels');
+    const demo = page.locator('[data-demo="thread-labels"]');
+    const specimens = {
+      Populated: ['Style', 'High risk', 'Concurrency'],
+      Overflow: [
+        'Medium risk',
+        'Concurrent Revision Updates',
+        'Reload and Recovery Behavior',
+        'Persistence Guarantees',
+      ],
+    };
+    for (const width of [1440, 900, 400, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const [name, labels] of Object.entries(specimens)) {
+        const region = demo.getByRole('region', { name, exact: true });
+        await region.waitFor();
+        const heading = await region.getByText(name, { exact: true }).evaluate((node) => {
+          const textRange = document.createRange();
+          textRange.selectNodeContents(node);
+          return textRange.getBoundingClientRect().left;
+        });
+        const specimen = await region.boundingBox();
+        assert(specimen);
+        for (const label of labels) {
+          const { border, text } = await region.getByText(label, { exact: true }).evaluate((node) => {
+            const textRange = document.createRange();
+            textRange.selectNodeContents(node);
+            return { border: node.getBoundingClientRect().left, text: textRange.getBoundingClientRect().left };
+          });
+          assert.equal(border - specimen.x, 8, `${name} aligns the ${label} badge with the control column`);
+          assert(Math.abs(text - heading) <= 3, `${name} keeps ${label} near the heading text guide`);
+        }
+      }
+    }
+  });
+});
+
 // GB2-X1EATS: the discussion demo follows an AI note's source links with fixture answers.
 test('GB2-X1EATS the Review Discussion demo follows a source link and a cited commit', async () => {
   await withCatalog(async (page, visit) => {
