@@ -19,6 +19,7 @@ jobs:
           cache: npm
           cache-dependency-path: clients/web/package-lock.json
       - run: npm ci
+      - run: node --test ../../scripts/verified-worktree-cleanup.test.mjs
       - run: npm run check
 
   core:
