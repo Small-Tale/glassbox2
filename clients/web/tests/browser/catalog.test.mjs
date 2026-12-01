@@ -3,36 +3,59 @@ import { once } from 'node:events';
 import { mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { after, before } from 'node:test';
 
 import { resolveUxReviewProject } from '@kerfjs/ui/vite-ux-review';
 import { chromium } from 'playwright';
 import { createServer as createViteServer } from 'vite';
 
-async function withCatalog(run) {
-  const vite = await createViteServer({
+let vite;
+let server;
+let browser;
+let catalogUrl;
+
+// GB2-ZJ97YK: share the warmed module graph and Chromium process under full-suite load.
+before(async () => {
+  vite = await createViteServer({
     optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false },
   });
-  const server = createServer(vite.middlewares);
+  server = createServer(vite.middlewares);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const browser = await chromium.launch();
+  catalogUrl = `http://127.0.0.1:${server.address().port}/ux-demo/`;
+  browser = await chromium.launch();
+});
+
+after(async () => {
   try {
-    await run(
-      await browser.newPage({ viewport: { width: 1200, height: 800 } }),
-      `http://127.0.0.1:${server.address().port}/ux-demo/`,
-    );
+    await browser?.close();
   } finally {
-    await browser.close();
-    server.close();
-    await vite.close();
+    server?.close();
+    await vite?.close();
+  }
+});
+
+async function withCatalog(run) {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  try {
+    const page = await context.newPage();
+    async function visit(component) {
+      const url = new URL(catalogUrl);
+      if (component !== undefined) url.searchParams.set('component', component);
+      // Each test waits for the rendered state it needs.
+      const response = await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+      assert(response?.ok(), `Catalog document request failed for ${url.pathname}`);
+    }
+    await run(page, visit);
+  } finally {
+    await context.close();
   }
 }
 
 test('GB2-DVQ6Z1 Capture Region hands off the displayed catalog entry and page', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=saved-review-dialog`);
+  await withCatalog(async (page, visit) => {
+    await visit('saved-review-dialog');
     const link = page.getByRole('link', { name: 'Capture Saved Reviews in UX Review' });
     const output = process.env.GLASSBOX_BROWSER_CAPTURES;
     if (output !== undefined) await mkdir(output, { recursive: true });
@@ -59,8 +82,8 @@ test('GB2-DVQ6Z1 Capture Region hands off the displayed catalog entry and page',
 });
 
 test('GB2-4883VJ a focused source form can submit, reset and submit again', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=source-form`);
+  await withCatalog(async (page, visit) => {
+    await visit('source-form');
     const demo = page.locator('[data-demo="source-form"]');
     const example = demo.getByRole('region', { name: 'Empty', exact: true });
     const repository = example.getByRole('textbox', { name: 'Repository Path' });
@@ -90,8 +113,8 @@ test('GB2-4883VJ a focused source form can submit, reset and submit again', asyn
 });
 
 test('GB2-4883VJ the dedicated toolbar controls real layout state and keeps the composition link', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=text-diff-toolbar`);
+  await withCatalog(async (page, visit) => {
+    await visit('text-diff-toolbar');
     const demo = page.locator('[data-demo="text-diff-toolbar"]');
     const inline = demo.getByRole('region', { name: 'Populated', exact: true }).getByRole('button', { name: 'Inline' });
     await inline.click();
@@ -101,7 +124,7 @@ test('GB2-4883VJ the dedicated toolbar controls real layout state and keeps the 
     );
     await demo.getByRole('button', { name: 'Reset Example' }).click();
     assert.equal(await inline.getAttribute('aria-pressed'), 'false');
-    await page.goto(`${url}?component=text-diff`);
+    await visit('text-diff');
     await page.locator('[data-demo="text-diff"]').getByRole('region', { name: 'Text Review', exact: true }).waitFor();
     await page.getByText('Composition', { exact: true }).first().waitFor();
   });
@@ -109,9 +132,9 @@ test('GB2-4883VJ the dedicated toolbar controls real layout state and keeps the 
 
 // HS2-S9EG8B: Kerf's composed catalog supplies the library groups and the relationships.
 test('HS2-S9EG8B the catalog composes Kerf libraries, links both ways and keeps older links', async () => {
-  await withCatalog(async (page, url) => {
+  await withCatalog(async (page, visit) => {
     const related = () => page.getByRole('button', { name: 'Components', exact: true });
-    await page.goto(`${url}?component=saved-review-dialog`);
+    await visit('saved-review-dialog');
     await page.waitForFunction(
       () =>
         document.querySelector('[data-component="toolbar-text"][data-size="xlarge"]')?.textContent?.trim() ===
@@ -147,7 +170,7 @@ test('HS2-S9EG8B the catalog composes Kerf libraries, links both ways and keeps 
     const before = await page.locator('[data-action="catalog-select"]').count();
     await filter.click();
     assert((await page.locator('[data-action="catalog-select"]').count()) > before, 'Discouraged entries appear');
-    await page.goto(`${url}?component=${encodeURIComponent('@kerfjs/ui:badge')}`);
+    await visit('@kerfjs/ui:badge');
     await page.waitForFunction(
       () =>
         document.querySelector('[data-component="toolbar-text"][data-size="xlarge"]')?.textContent?.trim() === 'Badge',
@@ -158,17 +181,8 @@ test('HS2-S9EG8B the catalog composes Kerf libraries, links both ways and keeps 
 
 // HS2-T9J9BE: the catalog's contrast control uses Kerf's shared preview, not copied token overrides.
 test('HS2-T9J9BE the catalog contrast control drives Kerf’s increased-contrast preview', async () => {
-  const vite = await createViteServer({
-    optimizeDeps: { noDiscovery: true, include: [] },
-    server: { middlewareMode: true, hmr: false },
-  });
-  const server = createServer(vite.middlewares);
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage();
-    await page.goto(`http://127.0.0.1:${server.address().port}/ux-demo/`);
+  await withCatalog(async (page, visit) => {
+    await visit();
     const toggle = page.locator('[data-action="catalog-toggle-contrast"]');
     await toggle.waitFor();
     const contrast = () => page.evaluate(() => document.documentElement.dataset.kuiContrast ?? null);
@@ -183,17 +197,13 @@ test('HS2-T9J9BE the catalog contrast control drives Kerf’s increased-contrast
     await toggle.click();
     assert.equal(await contrast(), null);
     assert.equal(await border(), normal);
-  } finally {
-    await browser.close();
-    server.close();
-    await vite.close();
-  }
+  });
 });
 
 // HS2-DZ8ZR6: the demo wires the unchanged-line controls to a fixture file, and a thread on a hidden line shows with it.
 test('HS2-DZ8ZR6 the Text Diff demo reveals hidden lines and the discussion anchored on them', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=text-diff`);
+  await withCatalog(async (page, visit) => {
+    await visit('text-diff');
     const demo = page.locator('[data-demo="text-diff"]');
     const middle = demo.locator('.context-expander[data-gap="1"]');
     const threads = demo.locator('[data-action^="discussion-show"]');
@@ -220,8 +230,8 @@ test('HS2-DZ8ZR6 the Text Diff demo reveals hidden lines and the discussion anch
 
 // HS2-30ZEFE: the demos run Find for real, beside the catalog's own search.
 test('HS2-30ZEFE the Diff Find Controls demo searches its diff and steps through matches', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=diff-find-controls`);
+  await withCatalog(async (page, visit) => {
+    await visit('diff-find-controls');
     const demo = page.locator('[data-demo="diff-find-controls"]');
     const marks = demo.locator('mark[data-find]');
     await demo.getByRole('button', { name: 'Next Match', exact: true }).waitFor();
@@ -246,8 +256,8 @@ test('HS2-30ZEFE the Diff Find Controls demo searches its diff and steps through
 });
 
 test('HS2-30ZEFE the Text Diff demo finds in lines it reveals', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=text-diff`);
+  await withCatalog(async (page, visit) => {
+    await visit('text-diff');
     const demo = page.locator('[data-demo="text-diff"]');
     await demo.locator('.context-expander[data-gap="1"]').waitFor();
     await page.keyboard.press('Control+f');
@@ -270,8 +280,8 @@ test('HS2-30ZEFE the Text Diff demo finds in lines it reveals', async () => {
 
 // HS2-FTEQVQ: the navigator demo marks files for real against fixture marks.
 test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed files', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=review-navigator`);
+  await withCatalog(async (page, visit) => {
+    await visit('review-navigator');
     const example = page.locator('#demo-review-progress');
     const rows = (title) => example.locator(`[title="${title}"]`);
     await rows('Reviewed').first().waitFor();
@@ -294,8 +304,8 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
 
 // GB2-8T670B: the More Tools demo shows the menu in a narrow toolbar and each entry answers.
 test('GB2-8T670B the More Tools demo opens its menu and records the chosen entry', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=comparison-tools-menu`);
+  await withCatalog(async (page, visit) => {
+    await visit('comparison-tools-menu');
     const demo = page.locator('[data-demo="comparison-tools-menu"]');
     const result = demo.locator('[data-demo-tools-result]');
     await result.getByText('Nothing chosen yet.').waitFor();
@@ -320,8 +330,8 @@ test('GB2-8T670B the More Tools demo opens its menu and records the chosen entry
 
 // GB2-X1EATS: the discussion demo follows an AI note's source links with fixture answers.
 test('GB2-X1EATS the Review Discussion demo follows a source link and a cited commit', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=review-discussion`);
+  await withCatalog(async (page, visit) => {
+    await visit('review-discussion');
     const demo = page.locator('[data-demo="review-discussion"]');
     const result = demo.locator('[data-demo-link-result]');
     assert.equal(await result.innerText(), 'No link followed yet.');
@@ -339,8 +349,8 @@ test('GB2-X1EATS the Review Discussion demo follows a source link and a cited co
 
 // HS2-TGAGQ4: the discussion demo moves its thread for real.
 test('HS2-TGAGQ4 the Review Discussion demo moves a thread to another line and side', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=review-discussion`);
+  await withCatalog(async (page, visit) => {
+    await visit('review-discussion');
     const inspector = page.locator('[data-demo="review-discussion"] .discussion-inspector');
     await inspector.getByRole('button', { name: 'Move Comment', exact: true }).waitFor();
     await inspector.getByRole('button', { name: 'Move Comment', exact: true }).click();
@@ -356,8 +366,8 @@ test('HS2-TGAGQ4 the Review Discussion demo moves a thread to another line and s
 
 // HS2-5P1B23: the navigator lists files in risk and narrative order and returns to the path tree.
 test('HS2-5P1B23 GB2-EAARSN the Review Navigator demo orders files and shows file metadata', async () => {
-  await withCatalog(async (page, url) => {
-    await page.goto(`${url}?component=review-navigator`);
+  await withCatalog(async (page, visit) => {
+    await visit('review-navigator');
     const example = page.locator('#demo-review-order');
     const names = () =>
       example.locator('[role="treeitem"]').evaluateAll((items) => items.map((item) => item.textContent?.trim() ?? ''));
