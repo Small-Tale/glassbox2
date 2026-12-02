@@ -558,6 +558,30 @@ async function captureWorkbenchPng(page, scene, outlineLayouts) {
   return page.screenshot(options);
 }
 
+async function measureImageCommentCapture(page, browser) {
+  const selection = page.getByRole('tree', { name: 'Changed Files' }).getByRole('treeitem', { selected: true });
+  const layout = await selection.evaluate((row) => {
+    const { backgroundColor, border, borderRadius, boxShadow, transform } = getComputedStyle(row);
+    return {
+      row: row.getBoundingClientRect().toJSON(),
+      tree: row.closest('[role="tree"]').getBoundingClientRect().toJSON(),
+      pixelRatio: window.devicePixelRatio,
+      backgroundColor,
+      border,
+      borderRadius,
+      boxShadow,
+      transform,
+    };
+  });
+  const session = await browser.newBrowserCDPSession();
+  try {
+    const { gpu } = await session.send('SystemInfo.getInfo');
+    return { layout, renderer: gpu.featureStatus ?? null };
+  } finally {
+    await session.detach();
+  }
+}
+
 async function catalogExampleClip(page, scene, frame) {
   const demo = page.locator(`[data-demo="${scene.catalog}"]`);
   const example = demo.getByRole('region', { name: frame.example, exact: true });
@@ -615,7 +639,7 @@ async function catalogExampleClip(page, scene, frame) {
  * `<id>.svg` (animated) plus one `<id>-<frame>.png` per frame for an animation. Catalog examples
  * each produce a cropped `<id>-<frame>.png` and `<id>-<frame>.svg` pair.
  */
-async function captureScene(scene, analysisFixture, rendererFixture, signal, { outlineLayouts, repeatPngs }) {
+async function captureScene(scene, analysisFixture, rendererFixture, signal, { outlineLayouts, imageCommentCaptures }) {
   signal?.throwIfAborted();
   const host = await startHost(analysisFixture, {
     overflow: scene.frames.some((frame) => frame.state === 'overflow'),
@@ -717,7 +741,10 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, { o
       }
       const png = await captureWorkbenchPng(page, scene, outlineLayouts);
       artifacts[scene.kind === 'still' ? `${scene.id}.png` : `${scene.id}-${frame.name}.png`] = png;
-      if (repeatPngs !== undefined) repeatPngs.push(await captureWorkbenchPng(page, scene));
+      if (imageCommentCaptures !== undefined) {
+        const repeatPng = await captureWorkbenchPng(page, scene);
+        imageCommentCaptures.push({ repeatPng, ...(await measureImageCommentCapture(page, browser)) });
+      }
       trees.push({ tree: await frameTree(page, scene.viewport), hold: frame.hold ?? 1600 });
       if (state.release) {
         state.release();

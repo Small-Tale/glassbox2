@@ -36,7 +36,7 @@ function captureForTest(context, scene, count = 1, options) {
   return capture;
 }
 
-async function retainDivergentCaptures(runs, differing, { outlineLayouts, repeatPngs } = {}) {
+async function retainDivergentCaptures(runs, differing, { outlineLayouts, imageCommentCaptures } = {}) {
   const captureDirectory = process.env.GLASSBOX_BROWSER_CAPTURES;
   if (captureDirectory === undefined || differing.length === 0) return;
   const directory = join(captureDirectory, 'demo-repeat-failures');
@@ -49,10 +49,18 @@ async function retainDivergentCaptures(runs, differing, { outlineLayouts, repeat
   if (outlineLayouts !== undefined) {
     await writeFile(join(directory, 'review-outline-layout.json'), JSON.stringify(outlineLayouts, null, 2));
   }
-  if (repeatPngs !== undefined && differing.includes('workbench-image-comment.png')) {
-    for (const [index, png] of repeatPngs.entries()) {
-      await writeFile(join(directory, `run-${index + 1}-repeat-workbench-image-comment.png`), png);
+  if (imageCommentCaptures !== undefined && differing.includes('workbench-image-comment.png')) {
+    for (const [index, { repeatPng }] of imageCommentCaptures.entries()) {
+      await writeFile(join(directory, `run-${index + 1}-repeat-workbench-image-comment.png`), repeatPng);
     }
+    await writeFile(
+      join(directory, 'workbench-image-comment-layout.json'),
+      JSON.stringify(
+        imageCommentCaptures.map(({ layout, renderer }) => ({ layout, renderer })),
+        null,
+        2,
+      ),
+    );
   }
 }
 
@@ -114,13 +122,17 @@ for (const id of ['workbench-image-comment', 'workbench-publish-feedback']) {
   test(`GB2-K4E9CS ${id} repeats and embeds its image bytes`, { timeout: 300_000 }, async (context) => {
     const scene = comparisonScenes.find((entry) => entry.id === id);
     assert(scene, id);
-    const repeatPngs = id === 'workbench-image-comment' ? [] : undefined;
-    const runs = await captureForTest(context, scene, 3, { repeatPngs });
+    const imageCommentCaptures = id === 'workbench-image-comment' ? [] : undefined;
+    const runs = await captureForTest(context, scene, 3, { imageCommentCaptures });
     const differing = differingArtifacts(runs);
-    await retainDivergentCaptures(runs, differing, { repeatPngs });
-    if (repeatPngs !== undefined) {
-      assert.equal(repeatPngs.length, runs.length);
-      assert(repeatPngs.every((png) => png.length > 0));
+    await retainDivergentCaptures(runs, differing, { imageCommentCaptures });
+    if (imageCommentCaptures !== undefined) {
+      assert.equal(imageCommentCaptures.length, runs.length);
+      for (const { repeatPng, layout } of imageCommentCaptures) {
+        assert(repeatPng.length > 0);
+        assert(layout.row.width > 0 && layout.row.height > 0);
+        assert(layout.tree.width > 0 && layout.pixelRatio > 0);
+      }
     }
     assert.deepEqual(differing, [], `${id} repeats byte for byte`);
     const svg = runs[0][`${id}.svg`].toString('utf8');
