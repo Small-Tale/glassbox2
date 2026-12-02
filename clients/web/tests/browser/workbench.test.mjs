@@ -2775,6 +2775,74 @@ test(
   },
 );
 
+test('GB2-EDHX7F shows the labeled primary Share Feedback action at the right end of the footer', async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    await page.setViewportSize({ width: 2048, height: 1068 });
+    await page.goto(url);
+    await cancelInitialSource(page);
+    const footer = page.locator('footer[aria-label="Review Actions"]');
+    const share = footer.getByRole('button', { name: 'Share Feedback', exact: true });
+    const label = share.getByText('Share Feedback', { exact: true });
+    const menu = page.getByRole('menu', { name: 'Share Feedback', exact: true });
+    await share.waitFor();
+    assert(await share.isDisabled());
+    await capture(page, 'GB2-EDHX7F-unavailable-2048');
+
+    await page.getByRole('button', { name: 'Choose Comparison', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await page.getByRole('treeitem', { name: /bundle\.ts/u }).click();
+    await page.getByRole('heading', { name: 'bundle.ts', exact: true }).waitFor();
+    await page.locator('.text-diff').waitFor();
+    for (const [state, width, height] of [
+      ['wide', 2048, 1068],
+      ['medium', 940, 900],
+      ['compact', 390, 900],
+      ['restored', 2048, 1068],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.mouse.move(0, 0);
+      await label.waitFor();
+      const trigger = await share.boundingBox();
+      const visibleLabel = await label.boundingBox();
+      assert(trigger && visibleLabel && visibleLabel.width > 20 && visibleLabel.height > 8);
+      const { right, inset } = await footer.evaluate((element) => ({
+        right: element.getBoundingClientRect().right,
+        inset: Number.parseFloat(getComputedStyle(element).paddingInlineEnd),
+      }));
+      assert(right - trigger.x - trigger.width >= -1 && right - trigger.x - trigger.width <= inset + 8);
+      const background = await share.evaluate((element) => getComputedStyle(element).backgroundColor);
+      assert.notEqual(background, 'rgba(0, 0, 0, 0)');
+      await capture(page, `GB2-EDHX7F-${state}-${width}`);
+
+      if (state === 'wide') await share.click();
+      else await share.press('Enter');
+      await menu.waitFor();
+      await menu.getByRole('menuitem', { name: 'Copy AI Instruction', exact: true }).waitFor();
+      await menu.getByRole('menuitem', { name: /Send to Hot Sheet 2/u }).waitFor();
+      await menu.getByRole('menuitem', { name: /Saved Reviews/u }).waitFor();
+      const popup = await menu.boundingBox();
+      assert(popup && popup.x >= 0 && popup.x + popup.width <= width + 1 && popup.y >= 0);
+      assert(popup.y + popup.height <= trigger.y + 1);
+      await capture(page, `GB2-EDHX7F-menu-${state}-${width}`);
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'hidden' });
+      assert(await share.evaluate((element) => element === document.activeElement));
+
+      if (state === 'compact') {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.waitForFunction(() => matchMedia('(prefers-color-scheme: dark)').matches);
+        await share.press('Enter');
+        await menu.waitFor();
+        await capture(page, 'GB2-EDHX7F-menu-dark-390');
+        await page.keyboard.press('Escape');
+        await menu.waitFor({ state: 'hidden' });
+        await page.emulateMedia({ colorScheme: 'light' });
+      }
+    }
+  });
+});
+
 test('Send to Hot Sheet 2 opens as one dialog with its sections and closes', { timeout: 60_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
     const button = (name) => page.getByRole('button', { name, exact: true });

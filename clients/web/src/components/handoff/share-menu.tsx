@@ -26,12 +26,13 @@ export function ShareMenu({
       label="Share Feedback"
       className="share-menu"
       appearance="borderless"
-      content="icon"
+      content="mixed"
       single
       nestedDropdown
     >
       <PopupMenu
-        label="Share Feedback"
+        text="Share Feedback"
+        emphasis="primary"
         icon={<LucideIcon icon={Share2} name="share-2" />}
         caret={false}
         placement="top-end"

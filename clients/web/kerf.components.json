@@ -1069,7 +1069,9 @@
         "publicTokens": []
       },
       "accessibility": {
-        "obligations": ["Name the icon-only trigger and publish the clipboard result as status."]
+        "obligations": [
+          "Show the Share Feedback label on the primary trigger and publish the clipboard result as status."
+        ]
       },
       "diagnostics": [],
       "provenance": {

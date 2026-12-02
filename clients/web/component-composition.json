@@ -1831,7 +1831,7 @@
       },
       "accessibility": {
         "obligations": [
-          "Name the icon-only trigger and publish the clipboard result as status."
+          "Show the Share Feedback label on the primary trigger and publish the clipboard result as status."
         ]
       },
       "boundaries": {

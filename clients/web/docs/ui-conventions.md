@@ -127,8 +127,8 @@ beneath the matching line and distinguishes the active thread with a brand
 border and quiet fill. The inspector retains the open thread across diff
 layout changes and labels stale anchors. See HS2-XQBQCG.
 
-The center footer uses an icon-only Share Feedback action with labeled
-choices. Clipboard feedback is announced in the footer. See HS2-0Y326D.
+Share Feedback is the labeled primary action at the right edge of the Review Actions footer (`GB2-EDHX7F`).
+Clipboard feedback is announced in the same footer (`HS2-0Y326D`).
 
 The Hot Sheet delivery dialog groups project, ticket, review summary, and
 included feedback. Change and Recent are borderless brand-colored actions.

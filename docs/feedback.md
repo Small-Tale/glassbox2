@@ -186,8 +186,8 @@ is tracked in `HS2-D518Y2`.
 Disk tests cover copied instructions, edits after handoff, binary
 evidence, failed publication and retry, and concurrent reading.
 
-The center footer’s Share Feedback menu exposes Copy AI Instruction as
-soon as a comparison is open. The first copy publishes a bundle even
+Share Feedback is the blue, labeled action at the right end of the Review Actions footer (`GB2-EDHX7F`).
+Its menu exposes Copy AI Instruction as soon as a comparison is open. The first copy publishes a bundle even
 when the review has no comments. Subsequent copies and edits use the
 same bundle path and leave the comparison available for editing. Choose Send to Hot Sheet 2 from the same menu to open the delivery dialog.
 
