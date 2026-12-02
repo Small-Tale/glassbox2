@@ -3,7 +3,7 @@ name: hotsheet
 description: Plan and work through the complete Hot Sheet Up Next queue using priority, overlap, dependencies, and safe parallelism. Works headless, with or without a server.
 ---
 
-<!-- hotsheet-skill-version: 77 -->
+<!-- hotsheet-skill-version: 78 -->
 
 Work the project's complete Hot Sheet Up Next queue. An invocation normally drains every
 actionable Up Next ticket; completing one ticket is not a stopping condition.
@@ -97,6 +97,9 @@ policy changes at a safe ticket/integration boundary, never during active work.
    duplicates; a combined commit message must reference every ticket slug it addresses.
    Integrate parallel tickets separately, and commit the finished ticket before
    beginning, resuming, or integrating another.
+
+   At ticket boundaries, apply the shared workflow rule for refreshed agent guidance
+   (HS2-49PC8Z). Keep a reviewed guidance-only commit separate from ticket files.
 
    <!-- hotsheet:push-policy:begin -->
    Push policy: `push-per-ticket`. The maintainer authorizes routine fast-forward
@@ -237,7 +240,9 @@ Notes:
   `FEEDBACK NEEDED` note may include one or more uppercase `CHOICE` or `CHOICE:` lines, each
   followed by a Markdown list (blank lines allowed). Write each group's question after the
   colon on the same line (`CHOICE: Which approach should we take?`) or as the last line before
-  a bare `CHOICE:`. Keep each option's first line a short label; put its costs and
+  a bare `CHOICE:`. For several questions, numbered headers also work: each
+  `CHOICE 1: <question>` line followed by its own list starts a separate group
+  (HS2-WX8BE6). Keep each option's first line a short label; put its costs and
   consequences on continuation lines indented under the item (blank lines and nested lists
   allowed), which render as the option's details (HS2-EWF0FT):
 
