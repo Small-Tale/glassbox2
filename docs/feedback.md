@@ -248,8 +248,8 @@ resolving. A deletion marker keeps partially removed bundles visible to the next
 
 A filesystem lease protects each live bundle and is released when the
 writer exits. Only directories identified as Glassbox bundles are
-eligible for cleanup. Open the Feedback Storage action in the workbench footer to inspect total
-and per-project usage. The Refresh icon in the dialog header updates the totals.
+eligible for cleanup. Open **Settings** and select **Feedback Storage** to inspect
+total and per-project usage (`GB2-YXSXAZ`). Choose **Refresh** to update the totals.
 Choose Clear All beside the Saved Feedback totals or select a project under By Project.
 Both actions confirm the cleanup scope and explain that affected copied instructions will stop working. Cleanup
 refreshes the totals and reports kept active bundles and any failed removals.
