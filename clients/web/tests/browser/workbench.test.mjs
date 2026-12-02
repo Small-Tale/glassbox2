@@ -59,6 +59,26 @@ async function capture(page, name) {
   await page.screenshot({ path: join(captures, `${name}.png`), animations: 'disabled' });
 }
 
+async function enableTextClipboard(page, origin) {
+  if (browserType !== webkit) {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    return;
+  }
+  // GB2-Q1P11J: Playwright cannot grant clipboard permissions in WebKit. Keep the test clipboard page-local.
+  await page.addInitScript(() => {
+    let copiedText = '';
+    Object.defineProperties(navigator.clipboard, {
+      readText: { value: () => Promise.resolve(copiedText) },
+      writeText: {
+        value: (text) => {
+          copiedText = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+}
+
 async function cancelInitialSource(page) {
   const dialog = page.getByRole('dialog', { name: 'Comparison Source', exact: true });
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -667,7 +687,7 @@ test('changed-file clipboard preserves spaces and paths for deleted Git entries'
     await writeFile(join(repo, live), 'after\n');
     await rm(join(repo, deleted));
 
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+    await enableTextClipboard(page, url);
     await page.goto(url);
     const button = (name) => page.getByRole('button', { name, exact: true });
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
@@ -2396,19 +2416,7 @@ test(
 test('built workbench opens a Git difftool snapshot with relative clipboard only', { timeout: 60_000 }, async () => {
   await withWorkbench(
     async (page, url) => {
-      if (browserType === webkit) {
-        // WebKit does not grant clipboard permissions through Playwright. Keep its writes inside this page.
-        await page.addInitScript(() => {
-          Object.defineProperty(navigator.clipboard, 'writeText', {
-            value: (text) => {
-              sessionStorage.setItem('difftool-relative-path', text);
-              return Promise.resolve();
-            },
-          });
-        });
-      } else {
-        await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
-      }
+      await enableTextClipboard(page, url);
       await page.goto(url);
       await page.getByRole('heading', { name: 'after.txt', exact: true }).waitFor();
       await page.locator('.text-diff').getByText('after', { exact: true }).waitFor();
@@ -2419,10 +2427,7 @@ test('built workbench opens a Git difftool snapshot with relative clipboard only
       }
       await button('Copy Relative Path').click();
       await page.getByRole('status').filter({ hasText: 'Relative path copied.' }).waitFor();
-      const copied =
-        browserType === webkit
-          ? await page.evaluate(() => sessionStorage.getItem('difftool-relative-path'))
-          : await page.evaluate(() => navigator.clipboard.readText());
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
       assert.equal(copied, 'after.txt');
       await capture(page, 'workbench-difftool');
     },
