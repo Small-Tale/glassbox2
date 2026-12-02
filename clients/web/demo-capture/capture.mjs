@@ -609,7 +609,7 @@ async function catalogExampleClip(page, scene, frame) {
  * `<id>.svg` (animated) plus one `<id>-<frame>.png` per frame for an animation. Catalog examples
  * each produce a cropped `<id>-<frame>.png` and `<id>-<frame>.svg` pair.
  */
-async function captureScene(scene, analysisFixture, rendererFixture, signal, outlineLayouts) {
+async function captureScene(scene, analysisFixture, rendererFixture, signal, { outlineLayouts, repeatPngs }) {
   signal?.throwIfAborted();
   const host = await startHost(analysisFixture, {
     overflow: scene.frames.some((frame) => frame.state === 'overflow'),
@@ -711,6 +711,7 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, out
       }
       const png = await captureWorkbenchPng(page, scene, outlineLayouts);
       artifacts[scene.kind === 'still' ? `${scene.id}.png` : `${scene.id}-${frame.name}.png`] = png;
+      if (repeatPngs !== undefined) repeatPngs.push(await captureWorkbenchPng(page, scene));
       trees.push({ tree: await frameTree(page, scene.viewport), hold: frame.hold ?? 1600 });
       if (state.release) {
         state.release();
@@ -744,7 +745,7 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, out
   }
 }
 
-export async function runRepeatedScene(scene, count, signal, { outlineLayouts } = {}) {
+export async function runRepeatedScene(scene, count, signal, options = {}) {
   signal?.throwIfAborted();
   const releaseFixtureLock = await acquireFixtureLock(signal);
   let analysisFixture;
@@ -754,7 +755,7 @@ export async function runRepeatedScene(scene, count, signal, { outlineLayouts } 
     rendererFixture = scene.renderer === 'fixture' ? await buildRendererFixture() : undefined;
     const runs = [];
     for (let run = 0; run < count; run += 1) {
-      runs.push(await captureScene(scene, analysisFixture, rendererFixture, signal, outlineLayouts));
+      runs.push(await captureScene(scene, analysisFixture, rendererFixture, signal, options));
       signal?.throwIfAborted();
     }
     return runs;

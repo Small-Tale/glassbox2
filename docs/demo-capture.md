@@ -141,6 +141,8 @@ browser job. Compare artifacts from the same machine because operating systems r
 For a divergent Outline capture, the retained `review-outline-layout.json` records selector and choice geometry,
 computed overflow, and scroll offsets before each screenshot in run order. Compare it with the corresponding retained
 `run-N-review-outline.png` files to distinguish pre-screenshot layout changes from changes visible only in the PNG.
+For divergent image-comment PNGs, each `run-N-repeat-workbench-image-comment.png` comes from the same open page as
+`run-N-workbench-image-comment.png`. Comparing each pair shows whether pixel drift can occur without reopening the page.
 
 ## Tests
 

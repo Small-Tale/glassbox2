@@ -36,7 +36,7 @@ function captureForTest(context, scene, count = 1, options) {
   return capture;
 }
 
-async function retainDivergentCaptures(runs, differing, outlineLayouts) {
+async function retainDivergentCaptures(runs, differing, { outlineLayouts, repeatPngs } = {}) {
   const captureDirectory = process.env.GLASSBOX_BROWSER_CAPTURES;
   if (captureDirectory === undefined || differing.length === 0) return;
   const directory = join(captureDirectory, 'demo-repeat-failures');
@@ -48,6 +48,11 @@ async function retainDivergentCaptures(runs, differing, outlineLayouts) {
   }
   if (outlineLayouts !== undefined) {
     await writeFile(join(directory, 'review-outline-layout.json'), JSON.stringify(outlineLayouts, null, 2));
+  }
+  if (repeatPngs !== undefined && differing.includes('workbench-image-comment.png')) {
+    for (const [index, png] of repeatPngs.entries()) {
+      await writeFile(join(directory, `run-${index + 1}-repeat-workbench-image-comment.png`), png);
+    }
   }
 }
 
@@ -67,7 +72,7 @@ for (const scene of scenes) {
     const runs = await captureForTest(context, scene, 3, { outlineLayouts });
     assert.deepEqual(Object.keys(runs[0]).sort(), expected[scene.id]);
     const differing = differingArtifacts(runs);
-    await retainDivergentCaptures(runs, differing, outlineLayouts);
+    await retainDivergentCaptures(runs, differing, { outlineLayouts });
     assert.deepEqual(differing, []);
     for (const bytes of Object.values(runs[0])) assert(bytes.length > 0);
     const svg = runs[0][`${scene.id}.svg`].toString('utf8');
@@ -109,9 +114,14 @@ for (const id of ['workbench-image-comment', 'workbench-publish-feedback']) {
   test(`GB2-K4E9CS ${id} repeats and embeds its image bytes`, { timeout: 300_000 }, async (context) => {
     const scene = comparisonScenes.find((entry) => entry.id === id);
     assert(scene, id);
-    const runs = await captureForTest(context, scene, 3);
+    const repeatPngs = id === 'workbench-image-comment' ? [] : undefined;
+    const runs = await captureForTest(context, scene, 3, { repeatPngs });
     const differing = differingArtifacts(runs);
-    await retainDivergentCaptures(runs, differing);
+    await retainDivergentCaptures(runs, differing, { repeatPngs });
+    if (repeatPngs !== undefined) {
+      assert.equal(repeatPngs.length, runs.length);
+      assert(repeatPngs.every((png) => png.length > 0));
+    }
     assert.deepEqual(differing, [], `${id} repeats byte for byte`);
     const svg = runs[0][`${id}.svg`].toString('utf8');
     assert.match(svg, /<image\b[^>]*\bhref="data:image\/png;base64,/u);
