@@ -546,8 +546,14 @@ async function captureWorkbenchPng(page, scene, outlineLayouts) {
     }, outlineLayouts !== undefined);
     if (!fits) throw new Error('The outline side selector overflows in the capture viewport');
     if (layout !== undefined) outlineLayouts.push(layout);
-    // GB2-QFGSSJ: an unneeded scroll layer can shift the complete selector by one pixel on macOS.
-    options.style = `${selector} { overflow: clip; }`;
+    // GB2-01P7T9: let Chromium paint without the scroll layer before taking the PNG.
+    const style = await page.addStyleTag({ content: `${selector} { overflow: clip; }` });
+    try {
+      await afterPaint(page);
+      return await page.screenshot(options);
+    } finally {
+      if (!page.isClosed()) await style.evaluate((element) => element.remove());
+    }
   }
   return page.screenshot(options);
 }
