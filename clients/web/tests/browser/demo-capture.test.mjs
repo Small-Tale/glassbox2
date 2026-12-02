@@ -29,14 +29,14 @@ function accessibleText(svg) {
   return [...svg.matchAll(/aria-label="([^"]+)"/gu)].map((match) => match[1]).join(' ');
 }
 
-function captureForTest(context, scene, count = 1) {
-  const capture = runRepeatedScene(scene, count, context.signal);
+function captureForTest(context, scene, count = 1, options) {
+  const capture = runRepeatedScene(scene, count, context.signal, options);
   // GB2-ZKF2CD: a watchdog aborts the test body. Hold the fixture and font state until disposal finishes.
   context.after(() => capture.catch(() => {}));
   return capture;
 }
 
-async function retainDivergentCaptures(runs, differing) {
+async function retainDivergentCaptures(runs, differing, outlineLayouts) {
   const captureDirectory = process.env.GLASSBOX_BROWSER_CAPTURES;
   if (captureDirectory === undefined || differing.length === 0) return;
   const directory = join(captureDirectory, 'demo-repeat-failures');
@@ -45,6 +45,9 @@ async function retainDivergentCaptures(runs, differing) {
     for (const name of differing) {
       if (artifacts[name] !== undefined) await writeFile(join(directory, `run-${index + 1}-${name}`), artifacts[name]);
     }
+  }
+  if (outlineLayouts !== undefined) {
+    await writeFile(join(directory, 'review-outline-layout.json'), JSON.stringify(outlineLayouts, null, 2));
   }
 }
 
@@ -60,10 +63,11 @@ for (const scene of scenes) {
         await assert.rejects(capture, { message: 'Interrupted capture fixture' });
       });
     }
-    const runs = await captureForTest(context, scene, 3);
+    const outlineLayouts = scene.id === 'review-outline' ? [] : undefined;
+    const runs = await captureForTest(context, scene, 3, { outlineLayouts });
     assert.deepEqual(Object.keys(runs[0]).sort(), expected[scene.id]);
     const differing = differingArtifacts(runs);
-    await retainDivergentCaptures(runs, differing);
+    await retainDivergentCaptures(runs, differing, outlineLayouts);
     assert.deepEqual(differing, []);
     for (const bytes of Object.values(runs[0])) assert(bytes.length > 0);
     const svg = runs[0][`${scene.id}.svg`].toString('utf8');
@@ -78,7 +82,19 @@ for (const scene of scenes) {
       );
       assert(svg.includes('aria-label="the previous summary"'), 'shows the cited note');
     }
-    if (scene.id === 'review-outline') {
+    if (outlineLayouts !== undefined) {
+      assert.equal(outlineLayouts.length, runs.length);
+      for (const layout of outlineLayouts) {
+        assert(layout.rect.width > 0 && layout.rect.height > 0);
+        assert.deepEqual(
+          layout.choices.map(({ label, pressed }) => [label, pressed]),
+          [
+            ['Before', 'false'],
+            ['After', 'true'],
+          ],
+        );
+        assert(layout.choices.every(({ rect, children }) => rect.width > 0 && children.length > 0));
+      }
       const labels = accessibleText(svg);
       assert.match(
         labels,

@@ -515,16 +515,37 @@ async function afterPaint(page) {
   });
 }
 
-async function captureWorkbenchPng(page, scene) {
+async function captureWorkbenchPng(page, scene, outlineLayouts) {
   const options = { animations: 'disabled', caret: 'hide' };
   if (scene.id === 'review-outline') {
     const selector = '[role="group"][aria-label="Show Symbols From"]';
-    const fits = await page
-      .locator(selector)
-      .evaluate(
-        (element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight,
-      );
+    const { fits, layout } = await page.locator(selector).evaluate((element, recordLayout) => {
+      const fits = element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight;
+      if (!recordLayout) return { fits };
+      const { overflowX, overflowY } = getComputedStyle(element);
+      return {
+        fits,
+        layout: {
+          rect: element.getBoundingClientRect().toJSON(),
+          overflowX,
+          overflowY,
+          scrollLeft: element.scrollLeft,
+          scrollTop: element.scrollTop,
+          scrollWidth: element.scrollWidth,
+          scrollHeight: element.scrollHeight,
+          clientWidth: element.clientWidth,
+          clientHeight: element.clientHeight,
+          choices: Array.from(element.querySelectorAll('button'), (choice) => ({
+            label: choice.getAttribute('aria-label'),
+            pressed: choice.getAttribute('aria-pressed'),
+            rect: choice.getBoundingClientRect().toJSON(),
+            children: Array.from(choice.children, (child) => child.getBoundingClientRect().toJSON()),
+          })),
+        },
+      };
+    }, outlineLayouts !== undefined);
     if (!fits) throw new Error('The outline side selector overflows in the capture viewport');
+    if (layout !== undefined) outlineLayouts.push(layout);
     // GB2-QFGSSJ: an unneeded scroll layer can shift the complete selector by one pixel on macOS.
     options.style = `${selector} { overflow: clip; }`;
   }
@@ -588,7 +609,7 @@ async function catalogExampleClip(page, scene, frame) {
  * `<id>.svg` (animated) plus one `<id>-<frame>.png` per frame for an animation. Catalog examples
  * each produce a cropped `<id>-<frame>.png` and `<id>-<frame>.svg` pair.
  */
-async function captureScene(scene, analysisFixture, rendererFixture, signal) {
+async function captureScene(scene, analysisFixture, rendererFixture, signal, outlineLayouts) {
   signal?.throwIfAborted();
   const host = await startHost(analysisFixture, {
     overflow: scene.frames.some((frame) => frame.state === 'overflow'),
@@ -688,7 +709,7 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal) {
         await waitForHost();
         await afterPaint(page);
       }
-      const png = await captureWorkbenchPng(page, scene);
+      const png = await captureWorkbenchPng(page, scene, outlineLayouts);
       artifacts[scene.kind === 'still' ? `${scene.id}.png` : `${scene.id}-${frame.name}.png`] = png;
       trees.push({ tree: await frameTree(page, scene.viewport), hold: frame.hold ?? 1600 });
       if (state.release) {
@@ -723,7 +744,7 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal) {
   }
 }
 
-export async function runRepeatedScene(scene, count, signal) {
+export async function runRepeatedScene(scene, count, signal, { outlineLayouts } = {}) {
   signal?.throwIfAborted();
   const releaseFixtureLock = await acquireFixtureLock(signal);
   let analysisFixture;
@@ -733,7 +754,7 @@ export async function runRepeatedScene(scene, count, signal) {
     rendererFixture = scene.renderer === 'fixture' ? await buildRendererFixture() : undefined;
     const runs = [];
     for (let run = 0; run < count; run += 1) {
-      runs.push(await captureScene(scene, analysisFixture, rendererFixture, signal));
+      runs.push(await captureScene(scene, analysisFixture, rendererFixture, signal, outlineLayouts));
       signal?.throwIfAborted();
     }
     return runs;

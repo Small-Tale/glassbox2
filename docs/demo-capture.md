@@ -138,6 +138,9 @@ separate scroll layer (`GB2-QFGSSJ`).
 
 The browser tests compare three Chromium runs of each public scene and the compact error scene on every platform in the
 browser job. Compare artifacts from the same machine because operating systems rasterize text differently.
+For a divergent Outline capture, the retained `review-outline-layout.json` records selector and choice geometry,
+computed overflow, and scroll offsets before each screenshot in run order. Compare it with the corresponding retained
+`run-N-review-outline.png` files to distinguish pre-screenshot layout changes from changes visible only in the PNG.
 
 ## Tests
 
