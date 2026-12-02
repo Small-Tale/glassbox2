@@ -3159,22 +3159,28 @@ test('HS2-30ZEFE finds, steps and clears matches across layouts, context and fil
       exact: true,
     });
     async function assertFindAtRight() {
-      await findGroup.waitFor();
-      // GB2-WSVY2Y: compare the visible Find group with its actual trailing toolbar siblings.
-      const geometry = await page.evaluate(() => {
-        const toolbar = document.querySelector('header[aria-label="Comparison"]');
-        const group = toolbar?.querySelector('[data-component="toolbar-control-group"][aria-label="Find in Diff"]');
-        if (!group?.checkVisibility()) return null;
+      // GB2-91D7DY: wait for and measure the visible group in the same frame after a resize.
+      const sample = await page.waitForFunction(() => {
+        const selector = 'header[aria-label="Comparison"] [data-component="toolbar-control-group"]';
+        const group = [...document.querySelectorAll(`${selector}[aria-label="Find in Diff"]`)].find((element) =>
+          element.checkVisibility(),
+        );
+        if (!group) return null;
+        const { right, width, height } = group.getBoundingClientRect();
         return {
-          edge: group.getBoundingClientRect().right,
-          boundary: toolbar.getBoundingClientRect().right,
+          edge: right,
+          width,
+          height,
+          boundary: group.closest('header').getBoundingClientRect().right,
           siblings: Array.from(group.parentElement.children)
             .filter((peer) => peer !== group && peer.checkVisibility())
             .map((peer) => ({ name: peer.getAttribute('aria-label'), right: peer.getBoundingClientRect().right })),
         };
       });
-      assert(geometry, 'the rightmost Find group is visible');
+      const geometry = await sample.jsonValue();
+      await sample.dispose();
       const observed = JSON.stringify(geometry);
+      assert(geometry.width > 0 && geometry.height > 0, observed);
       assert(geometry.edge > 0 && geometry.edge <= geometry.boundary, observed);
       assert(
         geometry.siblings.every(({ right }) => right <= geometry.edge + 1),
