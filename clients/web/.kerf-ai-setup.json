@@ -45,17 +45,11 @@
         "package.json#devDependencies.@typescript-eslint/parser": {
           "sha256": "5569cd8a233b359b3e2a98241ab3eb5c1e26f9014ed16de2b87186ddb6a033a3"
         },
-        "package.json#devDependencies.eslint": {
-          "sha256": "dfe87518f7c72d088ecc2477ed36833b5c24e38efb271a55aea88907fe9c460a"
-        },
         "package.json#devDependencies.typescript": {
           "sha256": "9b90e5dbf935f6b5ba752977b087a23541ae1b938a20c0d2ccf4aa3ccf2ba459"
         },
         "package.json#devDependencies.create-kerf-component": {
           "sha256": "ae4531fd25ba62747f59d31ef4dc56c6adb85c7fb413d1d5b7eb150d2d983dff"
-        },
-        "package.json#devDependencies.@eslint/js": {
-          "sha256": "dfe87518f7c72d088ecc2477ed36833b5c24e38efb271a55aea88907fe9c460a"
         },
         "package.json#devDependencies.@stylistic/eslint-plugin": {
           "sha256": "356f543fdcc41a47b1cf761e02eb3b4b24d5c4c9bdd522f084c00388142aee61"
@@ -103,6 +97,8 @@
       "resolutions": {
         "package.json#scripts.check": "keep",
         "package.json#scripts.kerf:check": "keep",
+        "package.json#devDependencies.eslint": "keep",
+        "package.json#devDependencies.@eslint/js": "keep",
         "package.json#kerfComponentCatalog": "keep",
         "eslint.config.mjs": "keep",
         ".kerf-ui-profile.json#catalogs.glassbox2": "keep"
