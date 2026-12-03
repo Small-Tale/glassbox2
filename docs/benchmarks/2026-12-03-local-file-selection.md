@@ -219,3 +219,26 @@ All 128 sampled API responses matched. In a separate 40-sample command control,
 `xcrun --find git` took 9.47 ms median. The browser experiment used a prepared
 `PATH` and excludes that lookup. `GB2-WQA9P2` tracks measuring one lookup per
 review with the app's actual Git selection and fallback rules.
+
+## Resolving Apple Git in the Workbench host
+
+`GB2-WQA9P2` resolves the actual Git binary once per loaded review when the
+macOS `PATH` selects the system launcher. The host keeps normal command lookup
+for custom Git installations, relative `PATH` entries, and unavailable developer
+tools. Each selection loads a fresh review and pays for discovery when applicable.
+
+Both release builds served the same Kerf beta 146 Workbench. Each round used
+four fresh hosts and 40 selections per variant per fixture. The second round
+reversed the before/after ordering. All values are median click-to-frame times
+in milliseconds and include the developer tool lookup on the changed host.
+
+| Changed files           | Round 1 baseline | Round 1 resolved | Round 2 baseline | Round 2 resolved |
+| ----------------------- | ---------------: | ---------------: | ---------------: | ---------------: |
+| 4 tracked               |             89.8 |             69.5 |             83.2 |             61.7 |
+| 132 tracked             |            176.6 |             86.7 |             99.1 |             73.8 |
+| 4 tracked, 20 untracked |             86.2 |             67.5 |            194.7 |             84.7 |
+
+One baseline fixture in each round was substantially slower than its counterpart
+in the other round. The smaller of the two measured gains for each fixture was
+20.3, 25.3, and 18.7 ms. Both rounds measured below 100 ms medians in all three
+fixtures with the resolved tool. The results describe this Mac and these fixtures.

@@ -47,6 +47,7 @@ pub struct GitReview {
     pub root: PathBuf,
     pub changes: Vec<GitFileChange>,
     pub patch: Vec<u8>,
+    pub(crate) program: GitProgram,
     before: GitSource,
     after: GitSource,
 }
@@ -91,7 +92,7 @@ impl GitReview {
         }
         arguments.push("--");
         arguments.extend_from_slice(extensions);
-        let (bytes, status) = bounded_git(&self.root, arguments, 64 * 1024)?;
+        let (bytes, status) = self.program.bounded(&self.root, arguments, 64 * 1024)?;
         if status == Some(1) {
             return Ok(Vec::new());
         }
@@ -158,7 +159,7 @@ impl GitReview {
                 revision.push(":");
                 revision.push(path);
                 let arguments = [OsStr::new("cat-file"), OsStr::new("blob"), &revision];
-                match bounded_git(&self.root, arguments, limit) {
+                match self.program.bounded(&self.root, arguments, limit) {
                     Ok((bytes, Some(0))) => bytes,
                     Ok(_) => return Ok(None),
                     Err(error) if error.kind() == io::ErrorKind::FileTooLarge => return Ok(None),
@@ -179,7 +180,7 @@ impl GitReview {
         limit: usize,
     ) -> io::Result<Option<String>> {
         if matches!(self.source(side), GitSource::Worktree) {
-            let (paths, status) = bounded_git(
+            let (paths, status) = self.program.bounded(
                 &self.root,
                 [
                     OsStr::new("--literal-pathspecs"),
@@ -202,7 +203,9 @@ impl GitReview {
     }
 
     pub fn branch_name(&self) -> io::Result<Option<String>> {
-        let output = git(&self.root, ["symbolic-ref", "--quiet", "--short", "HEAD"])?;
+        let output = self
+            .program
+            .run(&self.root, ["symbolic-ref", "--quiet", "--short", "HEAD"])?;
         Ok(output
             .status
             .success()
@@ -210,12 +213,14 @@ impl GitReview {
     }
 
     pub(crate) fn lfs_objects_directory(&self) -> io::Result<PathBuf> {
-        let common = checked_git(
+        let common = self.program.checked(
             &self.root,
             ["rev-parse", "--path-format=absolute", "--git-common-dir"],
         )?;
         let git_directory = git_path(strip_line_ending(&common.stdout))?;
-        let configured = git(&self.root, ["config", "--path", "--get", "lfs.storage"])?;
+        let configured = self
+            .program
+            .run(&self.root, ["config", "--path", "--get", "lfs.storage"])?;
         let storage = match configured.status.code() {
             Some(0) if !strip_line_ending(&configured.stdout).is_empty() => {
                 git_path(strip_line_ending(&configured.stdout))?
@@ -243,7 +248,7 @@ impl GitReview {
             AnchorSide::Before => change.before_path.as_deref(),
             AnchorSide::After => change.after_path.as_deref(),
         };
-        path.map(|path| self.source(side).read(&self.root, path))
+        path.map(|path| self.source(side).read(&self.program, &self.root, path))
             .transpose()
     }
 
@@ -256,7 +261,7 @@ impl GitReview {
 }
 
 impl GitSource {
-    fn read(&self, root: &Path, path: &Path) -> io::Result<Vec<u8>> {
+    fn read(&self, program: &GitProgram, root: &Path, path: &Path) -> io::Result<Vec<u8>> {
         let mut revision = match self {
             Self::Tree(tree) => OsString::from(tree),
             Self::Index => OsString::new(),
@@ -264,11 +269,12 @@ impl GitSource {
         };
         revision.push(":");
         revision.push(path.as_os_str());
-        Ok(checked_git(
-            root,
-            [OsStr::new("cat-file"), OsStr::new("blob"), &revision],
-        )?
-        .stdout)
+        Ok(program
+            .checked(
+                root,
+                [OsStr::new("cat-file"), OsStr::new("blob"), &revision],
+            )?
+            .stdout)
     }
 }
 
@@ -300,16 +306,17 @@ fn load_review(
     mode: GitReviewMode<'_>,
     include_patch: bool,
 ) -> io::Result<GitReview> {
+    let program = GitProgram::for_review();
     let (root, head) = match mode {
         GitReviewMode::WorkingTree | GitReviewMode::Staged | GitReviewMode::Paths(_) => {
-            discover_root_and_head(directory)?
+            discover_root_and_head(&program, directory)?
         }
         _ => {
-            let output = checked_git(directory, ["rev-parse", "--show-toplevel"])?;
+            let output = program.checked(directory, ["rev-parse", "--show-toplevel"])?;
             (git_path(strip_line_ending(&output.stdout))?, None)
         }
     };
-    let (mut args, before, after) = diff_sources(&root, mode, head)?;
+    let (mut args, before, after) = diff_sources(&program, &root, mode, head)?;
     if include_patch {
         args.extend(["--patch", "-U3", "--src-prefix=a/", "--dst-prefix=b/"].map(OsString::from));
     }
@@ -331,8 +338,8 @@ fn load_review(
     }
 
     let untracked = match mode {
-        GitReviewMode::WorkingTree => Some(untracked_command(&root, &[])),
-        GitReviewMode::Paths(paths) => Some(untracked_command(&root, paths)),
+        GitReviewMode::WorkingTree => Some(untracked_command(&program, &root, &[])),
+        GitReviewMode::Paths(paths) => Some(untracked_command(&program, &root, paths)),
         _ => None,
     };
     // The tracked and untracked listings are independent. Reap the untracked
@@ -345,7 +352,7 @@ fn load_review(
                 .spawn()
         })
         .transpose()?;
-    let output = checked_git(&root, &args);
+    let output = program.checked(&root, &args);
     let untracked = untracked.map(Child::wait_with_output).transpose();
     let output = output?;
     let (mut changes, mut patch) = if include_patch {
@@ -364,6 +371,7 @@ fn load_review(
     if let Some(untracked) = untracked? {
         let untracked = check_git_output(untracked)?;
         append_untracked(
+            &program,
             &root,
             &untracked.stdout,
             &mut changes,
@@ -374,12 +382,14 @@ fn load_review(
         root,
         changes,
         patch,
+        program,
         before,
         after,
     })
 }
 
 fn diff_sources(
+    program: &GitProgram,
     root: &Path,
     mode: GitReviewMode<'_>,
     head: Option<String>,
@@ -388,7 +398,7 @@ fn diff_sources(
     let args = |values: Vec<String>| values.into_iter().map(OsString::from).collect();
     let (command, before, after) = match mode {
         GitReviewMode::WorkingTree | GitReviewMode::Paths(_) => {
-            let head = head.map_or_else(|| empty_tree(root), Ok)?;
+            let head = head.map_or_else(|| empty_tree(program, root), Ok)?;
             (
                 args(vec!["diff".into(), head.clone()]),
                 Tree(head),
@@ -396,7 +406,7 @@ fn diff_sources(
             )
         }
         GitReviewMode::Staged => {
-            let head = head.map_or_else(|| empty_tree(root), Ok)?;
+            let head = head.map_or_else(|| empty_tree(program, root), Ok)?;
             (
                 args(vec!["diff".into(), "--cached".into(), head.clone()]),
                 Tree(head),
@@ -405,12 +415,12 @@ fn diff_sources(
         }
         GitReviewMode::Unstaged => (vec!["diff".into()], Index, Worktree),
         GitReviewMode::Commit(revision) => {
-            let commit = resolve_commit(root, revision)?;
-            let parents = checked_git(root, ["rev-list", "--parents", "-n", "1", &commit])?;
+            let commit = resolve_commit(program, root, revision)?;
+            let parents = program.checked(root, ["rev-list", "--parents", "-n", "1", &commit])?;
             let parents = String::from_utf8_lossy(&parents.stdout);
             let base = match parents.split_whitespace().nth(1) {
                 Some(parent) => parent.to_owned(),
-                None => empty_tree(root)?,
+                None => empty_tree(program, root)?,
             };
             (
                 args(vec!["diff".into(), base.clone(), commit.clone()]),
@@ -419,8 +429,8 @@ fn diff_sources(
             )
         }
         GitReviewMode::Range { before, after } => {
-            let before = resolve_commit(root, before)?;
-            let after = resolve_commit(root, after)?;
+            let before = resolve_commit(program, root, before)?;
+            let after = resolve_commit(program, root, after)?;
             (
                 args(vec!["diff".into(), before.clone(), after.clone()]),
                 Tree(before),
@@ -428,9 +438,13 @@ fn diff_sources(
             )
         }
         GitReviewMode::Branch(branch) => {
-            let branch = resolve_commit(root, branch)?;
-            let head = resolve_commit(root, "HEAD")?;
-            let base = object_name(&checked_git(root, ["merge-base", &branch, &head])?.stdout)?;
+            let branch = resolve_commit(program, root, branch)?;
+            let head = resolve_commit(program, root, "HEAD")?;
+            let base = object_name(
+                &program
+                    .checked(root, ["merge-base", &branch, &head])?
+                    .stdout,
+            )?;
             (
                 args(vec!["diff".into(), base.clone(), head.clone()]),
                 Tree(base),
@@ -441,65 +455,195 @@ fn diff_sources(
     Ok((command, before, after))
 }
 
-pub(crate) fn git(
-    directory: &Path,
-    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
-) -> io::Result<Output> {
-    git_command(directory, args).output()
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) enum GitProgram {
+    #[default]
+    Path,
+    #[cfg(target_os = "macos")]
+    AppleTool(PathBuf),
 }
 
-fn git_command(directory: &Path, args: impl IntoIterator<Item = impl AsRef<OsStr>>) -> Command {
-    let mut command = Command::new("git");
-    command
-        .current_dir(directory)
-        .args(args)
-        .stdin(Stdio::null());
-    for (name, _) in std::env::vars_os() {
-        let key = name.to_string_lossy();
-        if key.starts_with("GIT_")
-            && !matches!(key.as_ref(), "GIT_EXEC_PATH" | "GIT_CONFIG_NOSYSTEM")
+impl GitProgram {
+    fn for_review() -> Self {
+        #[cfg(target_os = "macos")]
+        if let Some(path) = std::env::var_os("PATH") {
+            return select_apple_git(&path, find_apple_git);
+        }
+        Self::default()
+    }
+
+    pub(crate) fn run(
+        &self,
+        directory: &Path,
+        args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+    ) -> io::Result<Output> {
+        self.command(directory, args).output()
+    }
+
+    fn command(
+        &self,
+        directory: &Path,
+        args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+    ) -> Command {
+        let executable = match self {
+            Self::Path => OsStr::new("git"),
+            #[cfg(target_os = "macos")]
+            Self::AppleTool(path) => path.as_os_str(),
+        };
+        let mut command = Command::new(executable);
+        command
+            .current_dir(directory)
+            .args(args)
+            .stdin(Stdio::null());
+        for (name, _) in std::env::vars_os() {
+            let key = name.to_string_lossy();
+            if key.starts_with("GIT_")
+                && !matches!(key.as_ref(), "GIT_EXEC_PATH" | "GIT_CONFIG_NOSYSTEM")
+            {
+                command.env_remove(name);
+            }
+        }
+        command
+    }
+
+    fn bounded(
+        &self,
+        directory: &Path,
+        args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+        limit: usize,
+    ) -> io::Result<(Vec<u8>, Option<i32>)> {
+        let mut child = self
+            .command(directory, args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let mut bytes = Vec::new();
+        let read = child
+            .stdout
+            .take()
+            .expect("piped Git output")
+            .take((limit as u64).saturating_add(1))
+            .read_to_end(&mut bytes);
+        if read.is_err() || bytes.len() > limit {
+            let _ = child.kill();
+        }
+        let status = child.wait()?;
+        read?;
+        if bytes.len() > limit {
+            return Err(io::Error::new(
+                io::ErrorKind::FileTooLarge,
+                "Git lookup exceeded its output limit",
+            ));
+        }
+        Ok((bytes, status.code()))
+    }
+
+    fn checked(
+        &self,
+        directory: &Path,
+        args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+    ) -> io::Result<Output> {
+        check_git_output(self.run(directory, args)?)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn select_apple_git(path: &OsStr, lookup: impl FnOnce() -> Option<PathBuf>) -> GitProgram {
+    use std::os::unix::fs::PermissionsExt;
+
+    const APPLE_GIT: &str = "/usr/bin/git";
+    for directory in std::env::split_paths(path) {
+        if !directory.is_absolute() {
+            break;
+        }
+        let candidate = directory.join("git");
+        if candidate == Path::new(APPLE_GIT) {
+            if let Some(tool) = lookup()
+                && tool.is_absolute()
+                && tool != candidate
+                && tool.metadata().is_ok_and(|metadata| {
+                    metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
+                })
+            {
+                return GitProgram::AppleTool(tool);
+            }
+            break;
+        }
+        // Leave paths with a possible custom executable or a lookup error to the OS.
+        if !candidate
+            .symlink_metadata()
+            .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
         {
-            command.env_remove(name);
+            break;
         }
     }
-    command
+    GitProgram::Path
 }
 
-fn bounded_git(
-    directory: &Path,
-    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
-    limit: usize,
-) -> io::Result<(Vec<u8>, Option<i32>)> {
-    let mut child = git_command(directory, args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()?;
-    let mut bytes = Vec::new();
-    let read = child
-        .stdout
-        .take()
-        .expect("piped Git output")
-        .take((limit as u64).saturating_add(1))
-        .read_to_end(&mut bytes);
-    if read.is_err() || bytes.len() > limit {
-        let _ = child.kill();
+#[cfg(target_os = "macos")]
+fn find_apple_git() -> Option<PathBuf> {
+    if std::env::var_os("DEVELOPER_DIR")
+        .is_some_and(|directory| !Path::new(&directory).is_absolute())
+    {
+        return None;
     }
-    let status = child.wait()?;
-    read?;
-    if bytes.len() > limit {
-        return Err(io::Error::new(
-            io::ErrorKind::FileTooLarge,
-            "Git lookup exceeded its output limit",
-        ));
+    let output = Command::new("/usr/bin/xcrun")
+        .args(["--find", "git"])
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
     }
-    Ok((bytes, status.code()))
+    git_path(strip_line_ending(&output.stdout)).ok()
 }
 
-fn checked_git(
-    directory: &Path,
-    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
-) -> io::Result<Output> {
-    check_git_output(git(directory, args)?)
+#[cfg(all(test, target_os = "macos"))]
+mod apple_git_tests {
+    use super::{GitProgram, select_apple_git};
+    use std::env;
+    use std::ffi::OsStr;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn gb2_wqa9p2_defers_to_path_for_custom_and_relative_resolution() {
+        let fixture = tempfile::tempdir().unwrap();
+        fs::write(fixture.path().join("git"), b"fixture").unwrap();
+        let path = env::join_paths([fixture.path(), Path::new("/usr/bin")]).unwrap();
+        for path in [
+            &*path,
+            OsStr::new("../tools:/usr/bin"),
+            OsStr::new(":/usr/bin"),
+        ] {
+            let lookup = || panic!("Xcode lookup would bypass normal path selection");
+            assert_eq!(select_apple_git(path, lookup), GitProgram::Path);
+        }
+    }
+
+    #[test]
+    fn gb2_wqa9p2_uses_only_a_distinct_available_tool_for_stock_git() {
+        let fixture = tempfile::tempdir().unwrap();
+        let tool = fixture.path().join("git tool");
+        let path = env::join_paths([fixture.path(), Path::new("/usr/bin")]).unwrap();
+        fs::write(&tool, b"fixture").unwrap();
+
+        let stock = select_apple_git(&path, || Some(tool.clone()));
+        assert_eq!(stock, GitProgram::Path);
+        fs::set_permissions(&tool, fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(
+            select_apple_git(&path, || Some(tool.clone())),
+            GitProgram::AppleTool(tool)
+        );
+        for unavailable in [
+            None,
+            Some(PathBuf::from("/usr/bin/git")),
+            Some(PathBuf::from("bin/git")),
+        ] {
+            assert_eq!(select_apple_git(&path, || unavailable), GitProgram::Path);
+        }
+    }
 }
 
 fn check_git_output(output: Output) -> io::Result<Output> {
@@ -519,17 +663,20 @@ fn git_error(output: &Output) -> io::Error {
     ))
 }
 
-fn resolve_commit(root: &Path, revision: &str) -> io::Result<String> {
+fn resolve_commit(program: &GitProgram, root: &Path, revision: &str) -> io::Result<String> {
     let expression = format!("{revision}^{{commit}}");
-    let output = checked_git(
+    let output = program.checked(
         root,
         ["rev-parse", "--verify", "--end-of-options", &expression],
     )?;
     object_name(&output.stdout)
 }
 
-fn discover_root_and_head(directory: &Path) -> io::Result<(PathBuf, Option<String>)> {
-    let output = git(
+fn discover_root_and_head(
+    program: &GitProgram,
+    directory: &Path,
+) -> io::Result<(PathBuf, Option<String>)> {
+    let output = program.run(
         directory,
         [
             "rev-parse",
@@ -557,8 +704,12 @@ fn discover_root_and_head(directory: &Path) -> io::Result<(PathBuf, Option<Strin
     }
 }
 
-fn empty_tree(root: &Path) -> io::Result<String> {
-    object_name(&checked_git(root, ["hash-object", "-t", "tree", "--stdin"])?.stdout)
+fn empty_tree(program: &GitProgram, root: &Path) -> io::Result<String> {
+    object_name(
+        &program
+            .checked(root, ["hash-object", "-t", "tree", "--stdin"])?
+            .stdout,
+    )
 }
 
 fn object_name(bytes: &[u8]) -> io::Result<String> {
@@ -634,16 +785,17 @@ fn parse_raw_changes(raw: &[u8]) -> io::Result<Vec<GitFileChange>> {
     Ok(changes)
 }
 
-fn untracked_command(root: &Path, filters: &[&Path]) -> Command {
+fn untracked_command(program: &GitProgram, root: &Path, filters: &[&Path]) -> Command {
     let mut args = vec!["ls-files", "--others", "--exclude-standard", "-z", "--"]
         .into_iter()
         .map(OsString::from)
         .collect::<Vec<_>>();
     args.extend(filters.iter().map(|path| path.as_os_str().to_owned()));
-    git_command(root, &args)
+    program.command(root, &args)
 }
 
 fn append_untracked(
+    program: &GitProgram,
     root: &Path,
     untracked: &[u8],
     changes: &mut Vec<GitFileChange>,
@@ -672,7 +824,7 @@ fn append_untracked(
                 OsStr::new("/dev/null"),
                 relative.as_os_str(),
             ];
-            let output = git(root, args)?;
+            let output = program.run(root, args)?;
             if !matches!(output.status.code(), Some(0 | 1)) {
                 return Err(git_error(&output));
             }

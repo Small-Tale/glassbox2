@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Use the active Apple Git tool directly for local reviews when macOS would select its system launcher (`GB2-WQA9P2`).
 - Read tracked and untracked file lists together when loading local Git reviews (`GB2-HSS5FP`).
 - Shorten Git file selection by discovering the worktree root and HEAD together (`GB2-HGV8Q6`).
 - Load local Git comparisons faster when switching files, especially with untracked files (`GB2-GPZFM8`).

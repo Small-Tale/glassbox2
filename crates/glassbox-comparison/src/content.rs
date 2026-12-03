@@ -9,7 +9,7 @@ use glassbox_model::{
     UnavailableLfsObject,
 };
 
-use crate::git::{GitReview, git, read_local_entry};
+use crate::git::{GitProgram, GitReview, read_local_entry};
 use crate::lfs::{parse_pointer, read_object};
 
 struct FileSide<'a> {
@@ -60,6 +60,7 @@ pub fn compare_direct_content(entry: &ComparisonEntry) -> io::Result<ComparisonD
     compare_content(
         entry.before.as_ref().map(load_direct_side).transpose()?,
         entry.after.as_ref().map(load_direct_side).transpose()?,
+        &GitProgram::default(),
     )
 }
 
@@ -128,12 +129,13 @@ pub fn compare_git_content(review: &GitReview, index: usize) -> io::Result<Compa
             });
         }
     }
-    compare_content(before, after)
+    compare_content(before, after, &review.program)
 }
 
 fn compare_content(
     before: Option<FileSide<'_>>,
     after: Option<FileSide<'_>>,
+    program: &GitProgram,
 ) -> io::Result<ComparisonData> {
     if [&before, &after]
         .into_iter()
@@ -162,18 +164,26 @@ fn compare_content(
     {
         return Ok(ComparisonData::Binary);
     }
-    compare_text_bytes(before, after).map(ComparisonData::Text)
+    compare_text_bytes_with_git(before, after, program).map(ComparisonData::Text)
 }
 
 /// Compare UTF-8 source bytes from an already resolved pair.
 pub fn compare_text_bytes(before: &[u8], after: &[u8]) -> io::Result<Vec<TextHunk>> {
+    compare_text_bytes_with_git(before, after, &GitProgram::default())
+}
+
+fn compare_text_bytes_with_git(
+    before: &[u8],
+    after: &[u8],
+    program: &GitProgram,
+) -> io::Result<Vec<TextHunk>> {
     if before == after {
         return Ok(Vec::new());
     }
     let staging = tempfile::tempdir()?;
     fs::write(staging.path().join("before"), before)?;
     fs::write(staging.path().join("after"), after)?;
-    let output = git(
+    let output = program.run(
         staging.path(),
         [
             "diff",
@@ -369,6 +379,7 @@ mod tests {
                 Path::new("preview.png"),
                 pointer.into_bytes(),
             ))),
+            &GitProgram::default(),
         )
         .unwrap();
         assert_eq!(result, ComparisonData::Binary);
