@@ -662,6 +662,10 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, { o
     const compact = scene.viewport.width < 730;
     // GB2-Q71QW4: keep the capture compositor on the bundled software driver across CI machines.
     const args = ['--use-gl=angle', '--use-angle=swiftshader'];
+    if (scene.id === 'workbench-image-comment') {
+      // GB2-Q7WS1F: bypass Graphite for this scene's antialiased edges across browser launches.
+      args.push('--disable-skia-graphite');
+    }
     if (scene.frames.some((frame) => frame.ready === 'outline')) {
       // GB2-DYX90W: keep the outline's scrollable selector on the same paint path as its dialog.
       args.push('--disable-threaded-scrolling');

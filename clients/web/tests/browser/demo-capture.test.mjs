@@ -128,10 +128,11 @@ for (const id of ['workbench-image-comment', 'workbench-publish-feedback']) {
     await retainDivergentCaptures(runs, differing, { imageCommentCaptures });
     if (imageCommentCaptures !== undefined) {
       assert.equal(imageCommentCaptures.length, runs.length);
-      for (const { repeatPng, layout } of imageCommentCaptures) {
+      for (const { repeatPng, layout, renderer } of imageCommentCaptures) {
         assert(repeatPng.length > 0);
         assert(layout.row.width > 0 && layout.row.height > 0);
         assert(layout.tree.width > 0 && layout.pixelRatio > 0);
+        assert.match(renderer?.skia_graphite ?? '', /^disabled/u, 'the image-comment capture bypasses Skia Graphite');
       }
     }
     assert.deepEqual(differing, [], `${id} repeats byte for byte`);
