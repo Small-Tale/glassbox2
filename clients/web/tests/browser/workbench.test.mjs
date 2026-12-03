@@ -3776,6 +3776,54 @@ test(
       await port.evaluate((element) => (element.scrollTop = 0));
       await capture(page, 'GB2-B9XP5J-footer-overview-1440');
 
+      // GB2-XGBMB7: record delivery without changing the trusted pointer or the scroller's default behavior.
+      const wheelProbe = await port.evaluateHandle((scroller) => {
+        const controller = new AbortController();
+        const options = { capture: true, passive: true, signal: controller.signal };
+        let pointer = null;
+        const events = [];
+        const describe = (target) =>
+          target instanceof Element
+            ? {
+                tag: target.localName,
+                role: target.getAttribute('role'),
+                rail: target.closest('[data-workbench-rail]')?.getAttribute('data-workbench-rail') ?? null,
+                insideScroller: scroller.contains(target),
+              }
+            : null;
+        document.addEventListener(
+          'mousemove',
+          (event) => {
+            if (event.isTrusted) pointer = { x: event.clientX, y: event.clientY };
+          },
+          options,
+        );
+        document.addEventListener(
+          'wheel',
+          (event) => {
+            events.push({
+              trusted: event.isTrusted,
+              x: event.clientX,
+              y: event.clientY,
+              deltaY: event.deltaY,
+              deltaMode: event.deltaMode,
+              target: describe(event.target),
+              hitTarget: describe(document.elementFromPoint(event.clientX, event.clientY)),
+              throughScroller: event.composedPath().includes(scroller),
+            });
+          },
+          options,
+        );
+        return {
+          reset: () => (events.length = 0),
+          snapshot: () => ({
+            pointer,
+            hitTarget: pointer === null ? null : describe(document.elementFromPoint(pointer.x, pointer.y)),
+            events,
+          }),
+          stop: () => controller.abort(),
+        };
+      });
       const measure = () =>
         bar.evaluate((element) => {
           const rail = element.closest('[data-workbench-rail="left"]');
@@ -3791,6 +3839,7 @@ test(
           };
         });
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await wheelProbe.evaluate((probe) => probe.reset());
         await page.setViewportSize({ width, height: 900 });
         if (width === 390) {
           await rail.and(page.locator('[aria-hidden="true"]')).waitFor({ state: 'attached' });
@@ -3814,7 +3863,9 @@ test(
             return scroller !== undefined && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
           })
           .catch(async (cause) => {
-            throw new Error(`Changed Files did not scroll to the bottom: ${JSON.stringify(await measure())}`, {
+            const after = await measure();
+            const wheel = await wheelProbe.evaluate((probe) => probe.snapshot());
+            throw new Error(`Changed Files did not scroll to the bottom: ${JSON.stringify({ before, after, wheel })}`, {
               cause,
             });
           });
@@ -3834,6 +3885,8 @@ test(
           await page.waitForFunction(() => matchMedia('(prefers-color-scheme: light)').matches);
         }
       }
+      await wheelProbe.evaluate((probe) => probe.stop());
+      await wheelProbe.dispose();
     });
   },
 );
