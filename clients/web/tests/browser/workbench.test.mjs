@@ -2967,13 +2967,22 @@ test(
       for (const width of [1440, 940, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await dialog.getByText('Bundles stay on disk until you clear them.').waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await clearAll.click({ trial: true });
         assert.equal(await dialog.locator('footer').count(), 0);
-        const [summaryBox, clearAllBox] = await Promise.all([totals.first().boundingBox(), clearAll.boundingBox()]);
-        assert(summaryBox && clearAllBox);
-        assert(summaryBox.x + summaryBox.width < clearAllBox.x, 'Clear All follows the total');
+        // GB2-ZKBF9Y: sample both boxes in one layout after the responsive change has settled.
+        const boxes = await totals
+          .first()
+          .or(clearAll)
+          .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()));
+        assert.equal(boxes.length, 2);
+        const [summaryBox, clearAllBox] = boxes;
+        const geometry = `at ${width}px (${JSON.stringify(boxes)})`;
+        assert(summaryBox.width > 0 && clearAllBox.width > 0, `Both summary controls fit ${geometry}`);
+        assert(summaryBox.right < clearAllBox.left, `Clear All follows the total ${geometry}`);
         assert(
           Math.abs(summaryBox.y + summaryBox.height / 2 - clearAllBox.y - clearAllBox.height / 2) <= 1,
-          'GB2-807KF5: the total and its Clear All action share a row',
+          `GB2-807KF5: the total and its Clear All action share a row ${geometry}`,
         );
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         await capture(page, `GB2-807KF5-clear-all-summary-${width}`);
