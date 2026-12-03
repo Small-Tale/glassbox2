@@ -99,6 +99,7 @@ for (const scene of scenes) {
       assert.equal(outlineLayouts.length, runs.length);
       for (const layout of outlineLayouts) {
         assert(layout.rect.width > 0 && layout.rect.height > 0);
+        assert.match(layout.renderer?.skia_graphite ?? '', /^disabled/u, 'the Outline capture bypasses Skia Graphite');
         assert.deepEqual(
           layout.choices.map(({ label, pressed }) => [label, pressed]),
           [

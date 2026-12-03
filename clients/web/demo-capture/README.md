@@ -8,8 +8,8 @@ synthetic reviews. [`capture.mjs`](capture.mjs) drives Chromium and
 records PNG and SVG frames.
 
 [`run.mjs`](run.mjs) checks exact repeats before emitting artifacts.
-The image-comment scene bypasses Skia Graphite for stable edges across fresh
-Chromium launches (GB2-Q7WS1F).
+The image-comment and Outline scenes bypass Skia Graphite so exact comparisons
+use the same raster backend across fresh Chromium launches (GB2-Q7WS1F, GB2-01P7T9).
 [`archive.mjs`](archive.mjs) verifies stored digests,
 [`compare.mjs`](compare.mjs) compares versions, and
 [`coverage.mjs`](coverage.mjs) checks the declared inventory.

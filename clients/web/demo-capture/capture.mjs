@@ -515,7 +515,7 @@ async function afterPaint(page) {
   });
 }
 
-async function captureWorkbenchPng(page, scene, outlineLayouts) {
+async function captureWorkbenchPng(page, browser, scene, outlineLayouts) {
   const options = { animations: 'disabled', caret: 'hide' };
   if (scene.id === 'review-outline') {
     const selector = '[role="group"][aria-label="Show Symbols From"]';
@@ -545,17 +545,28 @@ async function captureWorkbenchPng(page, scene, outlineLayouts) {
       };
     }, outlineLayouts !== undefined);
     if (!fits) throw new Error('The outline side selector overflows in the capture viewport');
-    if (layout !== undefined) outlineLayouts.push(layout);
     // GB2-01P7T9: let Chromium paint without the scroll layer before taking the PNG.
     const style = await page.addStyleTag({ content: `${selector} { overflow: clip; }` });
     try {
       await afterPaint(page);
-      return await page.screenshot(options);
+      const png = await page.screenshot(options);
+      if (layout !== undefined) outlineLayouts.push({ ...layout, renderer: await captureRendererStatus(browser) });
+      return png;
     } finally {
       if (!page.isClosed()) await style.evaluate((element) => element.remove());
     }
   }
   return page.screenshot(options);
+}
+
+async function captureRendererStatus(browser) {
+  const session = await browser.newBrowserCDPSession();
+  try {
+    const { gpu } = await session.send('SystemInfo.getInfo');
+    return gpu.featureStatus ?? null;
+  } finally {
+    await session.detach();
+  }
 }
 
 async function measureImageCommentCapture(page, browser) {
@@ -573,13 +584,7 @@ async function measureImageCommentCapture(page, browser) {
       transform,
     };
   });
-  const session = await browser.newBrowserCDPSession();
-  try {
-    const { gpu } = await session.send('SystemInfo.getInfo');
-    return { layout, renderer: gpu.featureStatus ?? null };
-  } finally {
-    await session.detach();
-  }
+  return { layout, renderer: await captureRendererStatus(browser) };
 }
 
 async function catalogExampleClip(page, scene, frame) {
@@ -669,6 +674,8 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, { o
     if (scene.frames.some((frame) => frame.ready === 'outline')) {
       // GB2-DYX90W: keep the outline's scrollable selector on the same paint path as its dialog.
       args.push('--disable-threaded-scrolling');
+      // GB2-01P7T9: repeated hosted captures vary despite identical selector layout.
+      args.push('--disable-skia-graphite');
     }
     browser = await chromium.launch({ args });
     signal?.throwIfAborted();
@@ -743,10 +750,10 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, { o
         await waitForHost();
         await afterPaint(page);
       }
-      const png = await captureWorkbenchPng(page, scene, outlineLayouts);
+      const png = await captureWorkbenchPng(page, browser, scene, outlineLayouts);
       artifacts[scene.kind === 'still' ? `${scene.id}.png` : `${scene.id}-${frame.name}.png`] = png;
       if (imageCommentCaptures !== undefined) {
-        const repeatPng = await captureWorkbenchPng(page, scene);
+        const repeatPng = await captureWorkbenchPng(page, browser, scene);
         imageCommentCaptures.push({ repeatPng, ...(await measureImageCommentCapture(page, browser)) });
       }
       trees.push({ tree: await frameTree(page, scene.viewport), hold: frame.hold ?? 1600 });
