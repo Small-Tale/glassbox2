@@ -8,5 +8,5 @@ pub use content::{
     compare_direct_content, compare_git_content, compare_text_bytes, direct_after_bytes,
     direct_before_bytes, git_after_bytes, git_before_bytes, parse_hunks,
 };
-pub use git::{GitChange, GitFileChange, GitReview, GitReviewMode, review_git};
+pub use git::{GitChange, GitFileChange, GitReview, GitReviewMode, review_git, review_git_roster};
 pub use paths::{compare_difftool_paths, compare_paths};

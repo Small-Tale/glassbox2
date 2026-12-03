@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Load local Git comparisons faster when switching files, especially with untracked files (`GB2-GPZFM8`).
 - Give Filter Changed Files a pill shape (`GB2-QFKJXZ`).
 - Keep comparison toolbar controls in place while the next file loads (`GB2-FN6VPH`).
 - Show Mark Reviewed and Mark as Unreviewed as ordinary commands in File Actions (`GB2-TDFRCB`).

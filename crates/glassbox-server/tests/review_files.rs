@@ -247,6 +247,76 @@ async fn reads_git_path_and_difftool_sources_through_the_real_host() -> io::Resu
 }
 
 #[tokio::test]
+async fn gb2_gpzfm8_selection_reads_current_git_content_and_rejects_a_stale_path() -> io::Result<()>
+{
+    let repo = tempfile::tempdir()?;
+    let git = |args: &[&str]| -> io::Result<()> {
+        let output = Command::new("git")
+            .current_dir(repo.path())
+            .args([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()?;
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        Ok(())
+    };
+    git(&["init", "-q", "-b", "review"])?;
+    let original = "one\ntwo\nthree\nfour\nfive\nsix\nseven\n";
+    fs::write(repo.path().join("notes.txt"), original)?;
+    git(&["add", "notes.txt"])?;
+    git(&["commit", "-qm", "Fixture"])?;
+    fs::write(
+        repo.path().join("notes.txt"),
+        original.replace("three", "staged"),
+    )?;
+    git(&["add", "notes.txt"])?;
+    fs::write(
+        repo.path().join("notes.txt"),
+        original.replace("three", "working") + "eight\n",
+    )?;
+
+    let host = LocalHost::start(None).await?;
+    let source = |kind| json!({"kind":"git", "directory":repo.path(), "mode":{"kind":kind}});
+    let selection = |kind, path| json!({"source":source(kind), "index":0, "path":path});
+    for (mode, expected_text, expected_lines) in
+        [("staged", "staged", 7), ("working_tree", "working", 8)]
+    {
+        let (status, file) = post(&host, "file", selection(mode, "notes.txt")).await;
+        assert_eq!(status, "HTTP/1.1 200 OK");
+        assert_eq!(file["after_lines"], expected_lines);
+        assert!(
+            file["hunks"][0]["lines"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|line| line["text"] == expected_text)
+        );
+    }
+
+    git(&["mv", "notes.txt", "renamed.txt"])?;
+    let (status, _) = post(&host, "file", selection("working_tree", "notes.txt")).await;
+    assert_eq!(status, "HTTP/1.1 400 Bad Request");
+    let (status, files) = post(&host, "files", source("working_tree")).await;
+    assert_eq!(status, "HTTP/1.1 200 OK");
+    assert_eq!(files["branch"], "review");
+    assert_eq!(files["files"][0]["previous_path"], "notes.txt");
+    let (status, renamed) = post(&host, "file", selection("working_tree", "renamed.txt")).await;
+    assert_eq!(status, "HTTP/1.1 200 OK");
+    assert_eq!(renamed["after_lines"], 8);
+    host.stop().await
+}
+
+#[tokio::test]
 async fn serves_bounded_unchanged_lines_for_the_displayed_revision() -> io::Result<()> {
     // HS2-DZ8ZR6: context comes from the displayed side and only for the revision the client holds.
     let scratch = tempfile::tempdir()?;

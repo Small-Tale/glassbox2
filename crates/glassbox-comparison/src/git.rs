@@ -230,17 +230,27 @@ impl GitReview {
         Ok(git_directory.join(storage).join("objects"))
     }
 
-    pub(crate) fn read_change_sides(&self, index: usize) -> io::Result<GitFileBytes> {
+    pub(crate) fn read_change_side(
+        &self,
+        index: usize,
+        side: AnchorSide,
+    ) -> io::Result<Option<Vec<u8>>> {
         let change = self
             .changes
             .get(index)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Unknown changed file"))?;
-        let read = |path: Option<&Path>, source: &GitSource| {
-            path.map(|path| source.read(&self.root, path)).transpose()
+        let path = match side {
+            AnchorSide::Before => change.before_path.as_deref(),
+            AnchorSide::After => change.after_path.as_deref(),
         };
+        path.map(|path| self.source(side).read(&self.root, path))
+            .transpose()
+    }
+
+    pub(crate) fn read_change_sides(&self, index: usize) -> io::Result<GitFileBytes> {
         Ok(GitFileBytes {
-            before: read(change.before_path.as_deref(), &self.before)?,
-            after: read(change.after_path.as_deref(), &self.after)?,
+            before: self.read_change_side(index, AnchorSide::Before)?,
+            after: self.read_change_side(index, AnchorSide::After)?,
         })
     }
 }
@@ -277,23 +287,35 @@ pub(crate) fn read_local_entry(path: &Path) -> io::Result<Vec<u8>> {
 }
 
 pub fn review_git(directory: &Path, mode: GitReviewMode<'_>) -> io::Result<GitReview> {
+    load_review(directory, mode, true)
+}
+
+/// Read the current changes and their source revisions without constructing the full patch.
+pub fn review_git_roster(directory: &Path, mode: GitReviewMode<'_>) -> io::Result<GitReview> {
+    load_review(directory, mode, false)
+}
+
+fn load_review(
+    directory: &Path,
+    mode: GitReviewMode<'_>,
+    include_patch: bool,
+) -> io::Result<GitReview> {
     let root = git_path(strip_line_ending(
         &checked_git(directory, ["rev-parse", "--show-toplevel"])?.stdout,
     ))?;
     let (mut args, before, after) = diff_sources(&root, mode)?;
+    if include_patch {
+        args.extend(["--patch", "-U3", "--src-prefix=a/", "--dst-prefix=b/"].map(OsString::from));
+    }
     args.extend(
         [
             "--raw",
             "-z",
-            "--patch",
-            "-U3",
             "--find-renames",
             "--no-ext-diff",
             "--no-textconv",
             "--no-color",
             "--no-relative",
-            "--src-prefix=a/",
-            "--dst-prefix=b/",
             "--",
         ]
         .map(OsString::from),
@@ -303,13 +325,30 @@ pub fn review_git(directory: &Path, mode: GitReviewMode<'_>) -> io::Result<GitRe
     }
 
     let output = checked_git(&root, &args)?;
-    let (mut changes, mut patch) = parse_diff(output.stdout)?;
+    let (mut changes, mut patch) = if include_patch {
+        parse_diff(output.stdout)?
+    } else {
+        let raw = if output.stdout.is_empty() {
+            &[]
+        } else {
+            output
+                .stdout
+                .strip_suffix(b"\0")
+                .ok_or_else(|| invalid_output("missing Git raw path terminator"))?
+        };
+        (parse_raw_changes(raw)?, Vec::new())
+    };
     if matches!(mode, GitReviewMode::WorkingTree | GitReviewMode::Paths(_)) {
         let filters = match mode {
             GitReviewMode::Paths(paths) => paths,
             _ => &[],
         };
-        append_untracked(&root, filters, &mut changes, &mut patch)?;
+        append_untracked(
+            &root,
+            filters,
+            &mut changes,
+            include_patch.then_some(&mut patch),
+        )?;
     }
     Ok(GitReview {
         root,
@@ -504,9 +543,16 @@ fn parse_diff(mut output: Vec<u8>) -> io::Result<(Vec<GitFileChange>, Vec<u8>)> 
     let boundary = output
         .windows(2)
         .position(|pair| pair == b"\0\0")
+        .filter(|boundary| *boundary > 0)
         .ok_or_else(|| invalid_output("missing Git raw/patch separator"))?;
     let patch = output.split_off(boundary + 2);
-    let raw = &output[..boundary];
+    Ok((parse_raw_changes(&output[..boundary])?, patch))
+}
+
+fn parse_raw_changes(raw: &[u8]) -> io::Result<Vec<GitFileChange>> {
+    if raw.is_empty() {
+        return Ok(Vec::new());
+    }
     let mut fields = raw.split(|byte| *byte == 0);
     let mut changes = Vec::new();
     while let Some(header) = fields.next() {
@@ -547,14 +593,14 @@ fn parse_diff(mut output: Vec<u8>) -> io::Result<(Vec<GitFileChange>, Vec<u8>)> 
             after_path: after,
         });
     }
-    Ok((changes, patch))
+    Ok(changes)
 }
 
 fn append_untracked(
     root: &Path,
     filters: &[&Path],
     changes: &mut Vec<GitFileChange>,
-    patch: &mut Vec<u8>,
+    mut patch: Option<&mut Vec<u8>>,
 ) -> io::Result<()> {
     let mut args = vec!["ls-files", "--others", "--exclude-standard", "-z", "--"]
         .into_iter()
@@ -575,22 +621,24 @@ fn append_untracked(
         {
             continue;
         }
-        let args = [
-            OsStr::new("diff"),
-            OsStr::new("--no-index"),
-            OsStr::new("--no-ext-diff"),
-            OsStr::new("--no-textconv"),
-            OsStr::new("--no-color"),
-            OsStr::new("-U3"),
-            OsStr::new("--"),
-            OsStr::new("/dev/null"),
-            relative.as_os_str(),
-        ];
-        let output = git(root, args)?;
-        if !matches!(output.status.code(), Some(0 | 1)) {
-            return Err(git_error(&output));
+        if let Some(patch) = patch.as_mut() {
+            let args = [
+                OsStr::new("diff"),
+                OsStr::new("--no-index"),
+                OsStr::new("--no-ext-diff"),
+                OsStr::new("--no-textconv"),
+                OsStr::new("--no-color"),
+                OsStr::new("-U3"),
+                OsStr::new("--"),
+                OsStr::new("/dev/null"),
+                relative.as_os_str(),
+            ];
+            let output = git(root, args)?;
+            if !matches!(output.status.code(), Some(0 | 1)) {
+                return Err(git_error(&output));
+            }
+            patch.extend_from_slice(&output.stdout);
         }
-        patch.extend_from_slice(&output.stdout);
         changes.push(GitFileChange {
             change: GitChange::Added,
             before_path: None,

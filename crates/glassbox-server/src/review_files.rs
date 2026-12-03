@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Response};
 use glassbox_comparison::{
     GitChange, GitFileChange, GitReview, GitReviewMode, compare_difftool_paths,
     compare_direct_content, compare_git_content, compare_paths, compare_text_bytes,
-    direct_after_bytes, direct_before_bytes, git_after_bytes, git_before_bytes, review_git,
+    direct_after_bytes, direct_before_bytes, git_after_bytes, git_before_bytes, review_git_roster,
 };
 use glassbox_model::feedback::AnchorSide;
 use glassbox_model::{
@@ -131,7 +131,6 @@ enum Entries {
 pub(crate) struct Comparison {
     identity: String,
     comparison: String,
-    branch: Option<String>,
     entries: Entries,
 }
 
@@ -164,10 +163,15 @@ pub(crate) async fn list(input: ReviewSource, difftool: Option<DifftoolInput>) -
         let files = (0..result.entries.len())
             .filter_map(|index| result.entries.metadata(index))
             .collect();
+        let branch = result
+            .git()
+            .map(GitReview::branch_name)
+            .transpose()?
+            .flatten();
         Ok(ReviewFiles {
             identity: result.identity,
             comparison: result.comparison,
-            branch: result.branch,
+            branch,
             files,
         })
     })
@@ -188,7 +192,7 @@ pub(crate) async fn selected(
                 after_lines: match hunks.is_empty() {
                     true => None,
                     false => result
-                        .after_bytes(input.index)?
+                        .side_bytes(input.index, AnchorSide::After)?
                         .map(|bytes| line_count(&bytes)),
                 },
                 hunks,
@@ -274,12 +278,14 @@ pub(crate) async fn context(input: ContextRequest, difftool: Option<DifftoolInpu
         if text_revision(&result.text_hunks(input.file.index)?)? != input.revision {
             return Ok(None);
         }
-        let bytes = result.after_bytes(input.file.index)?.ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "The file has no displayed lines.",
-            )
-        })?;
+        let bytes = result
+            .side_bytes(input.file.index, AnchorSide::After)?
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "The file has no displayed lines.",
+                )
+            })?;
         context_lines(&bytes, input.start, input.end).map(Some)
     })
     .await;
@@ -380,14 +386,6 @@ impl Comparison {
             (Entries::Git(review), AnchorSide::After) => git_after_bytes(review, index),
             (Entries::Direct(entries), AnchorSide::Before) => direct_before_bytes(&entries[index]),
             (Entries::Direct(entries), AnchorSide::After) => direct_after_bytes(&entries[index]),
-        }
-    }
-
-    /// Bytes of the displayed side, `None` for a deleted file.
-    fn after_bytes(&self, index: usize) -> io::Result<Option<Vec<u8>>> {
-        match &self.entries {
-            Entries::Git(review) => git_after_bytes(review, index),
-            Entries::Direct(entries) => direct_after_bytes(&entries[index]),
         }
     }
 
@@ -675,7 +673,6 @@ pub(crate) fn load(input: ReviewSource, difftool: Option<DifftoolInput>) -> io::
         ReviewSource::Paths { before, after } => Ok(Comparison {
             identity: label(&after),
             comparison: "Direct comparison".into(),
-            branch: None,
             entries: Entries::Direct(compare_paths(&before, &after)?),
         }),
         ReviewSource::Difftool => {
@@ -685,13 +682,12 @@ pub(crate) fn load(input: ReviewSource, difftool: Option<DifftoolInput>) -> io::
             Ok(Comparison {
                 identity: "Git difftool".into(),
                 comparison: "Git difftool".into(),
-                branch: None,
                 entries: Entries::Direct(compare_difftool_paths(&input)?),
             })
         }
         ReviewSource::Git { directory, mode } => {
             let (mode, comparison) = mode.query();
-            let review = review_git(&directory, mode).map_err(|error| {
+            let review = review_git_roster(&directory, mode).map_err(|error| {
                 // Git startup reports different errors for a missing working directory across platforms.
                 if std::fs::metadata(&directory)
                     .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
@@ -707,7 +703,6 @@ pub(crate) fn load(input: ReviewSource, difftool: Option<DifftoolInput>) -> io::
             Ok(Comparison {
                 identity: label(&review.root),
                 comparison,
-                branch: review.branch_name()?,
                 entries: Entries::Git(review),
             })
         }

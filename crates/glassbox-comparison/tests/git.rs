@@ -3,7 +3,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use glassbox_comparison::{GitChange, GitReviewMode, review_git};
+use glassbox_comparison::{
+    GitChange, GitReviewMode, git_before_bytes, review_git, review_git_roster,
+};
 use glassbox_model::feedback::AnchorSide;
 use tempfile::{TempDir, tempdir};
 
@@ -116,6 +118,54 @@ fn separates_index_worktree_and_untracked_changes() {
     )
     .unwrap();
     assert_eq!(filtered.changes, [working.changes[1].clone()]);
+}
+
+#[test]
+fn gb2_gpzfm8_roster_matches_the_full_review_across_git_modes() {
+    let repo = Repository::new();
+    repo.write("old name.txt", "rename unchanged content\n");
+    repo.write("removed.txt", "removed content\n");
+    repo.write("tracked.txt", "original\n");
+    let before = repo.commit("Initial");
+    repo.git(["branch", "baseline"]);
+    repo.git(["mv", "old name.txt", "new name.txt"]);
+    fs::remove_file(repo.path().join("removed.txt")).unwrap();
+    let after = repo.commit("Rename and delete");
+    repo.write("tracked.txt", "staged\n");
+    repo.git(["add", "tracked.txt"]);
+    repo.write("tracked.txt", "working\n");
+    repo.write("untracked.txt", "untracked\n");
+
+    for mode in [
+        GitReviewMode::WorkingTree,
+        GitReviewMode::Staged,
+        GitReviewMode::Unstaged,
+        GitReviewMode::Commit(&before),
+        GitReviewMode::Commit(&after),
+        GitReviewMode::Range {
+            before: &before,
+            after: &after,
+        },
+        GitReviewMode::Branch("baseline"),
+        GitReviewMode::Paths(&[Path::new("untracked.txt")]),
+    ] {
+        let full = review_git(repo.path(), mode).unwrap();
+        let roster = review_git_roster(repo.path(), mode).unwrap();
+        assert_eq!(roster.changes, full.changes, "{mode:?}");
+        assert!(roster.patch.is_empty());
+    }
+
+    let review = review_git_roster(repo.path(), GitReviewMode::WorkingTree).unwrap();
+    let tracked = review
+        .changes
+        .iter()
+        .position(|file| file.before_path.as_deref() == Some(Path::new("tracked.txt")))
+        .unwrap();
+    fs::remove_file(repo.path().join("tracked.txt")).unwrap();
+    assert_eq!(
+        git_before_bytes(&review, tracked).unwrap().as_deref(),
+        Some(&b"original\n"[..])
+    );
 }
 
 #[test]

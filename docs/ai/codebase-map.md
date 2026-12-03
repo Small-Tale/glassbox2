@@ -18,6 +18,7 @@
 - `clients/web/src-tauri` owns the native window and embedded host lifecycle.
 - `crates/glassbox-settings` owns versioned per-user JSON settings and atomic file replacement.
 - `crates/glassbox-comparison` owns Git and direct path comparisons, selected-file text/media data, and real-repository and filesystem fixtures.
+- `crates/glassbox-server/src/review_files.rs` validates selections against a fresh Git file list from `review_git_roster`. It looks up the branch name for the file-list response and prepares only the selected file's contents for the file response (`GB2-GPZFM8`).
 - `clients/web/src/app` contains the web app entry point and Settings runtime. `clients/web/src/components` groups shared Kerf components by feature.
 - `clients/web/src/components/review/source-dialog.tsx` opens the Comparison Source dialog and connects the Source Form to the review state. `review-source.ts` retains the active comparison until a source request succeeds (GB2-J2XKG7).
 - `clients/web/src/components/diff/context-expansion.ts` holds the pure unchanged-line model and fetch state, `context-expander.tsx` the controls; `diff-find.ts` holds the Find model and `diff-find-controls.tsx` its toolbar field and wiring; `crates/glassbox-server/src/review_files.rs` serves `POST /api/v1/review/context`.

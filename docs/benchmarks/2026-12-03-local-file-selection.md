@@ -49,3 +49,31 @@ repository and built the review roster and full patch (`rev-parse` twice,
 `GB2-GPZFM8` tracks reducing Git work on selection while preserving checks
 for stale file selections and freshly edited content. `GB2-FN6VPH` tracks
 keeping the toolbar in place while the next file loads.
+
+## After reducing Git work
+
+`GB2-GPZFM8` uses Git's raw file list to validate the selected index and path.
+The host skips generating the full patch, looks up the branch name only for
+the file-list response, and reads just one side when counting displayed lines.
+The selected-file response still comes from the current Git source and the
+same content comparison path.
+
+Both debug hosts served the same rebuilt Workbench. Each tracked fixture used
+four fresh hosts per variant with ten selections each, alternating host
+versions before, after, after, before to reduce run-order bias. A separate
+sample added 20 untracked files to the four tracked changes and used one fresh
+host and six selections per variant. All values are medians in milliseconds.
+
+| Changed files           | Samples per host version | Request to first byte before | Request to first byte after | Click to frame before | Click to frame after |
+| ----------------------- | -----------------------: | ---------------------------: | --------------------------: | --------------------: | -------------------: |
+| 4 tracked               |                       40 |                          235 |                         146 |                   265 |                  173 |
+| 132 tracked             |                       40 |                          294 |                         222 |                   318 |                  254 |
+| 4 tracked, 20 untracked |                        6 |                          519 |                         143 |                   545 |                  182 |
+
+The separate process traces showed eight Git commands on the old path and six
+on the new path. One new sample overlapped a separate Git request and was
+excluded from the command count. The remaining commands resolve the repository
+and revision, list tracked and untracked changes, read the original content,
+and generate the selected text patch. These debug-host measurements still
+exceed a 100 ms median click-to-frame target. `GB2-SRCE0A` tracks a comparison
+with an optimized host build and measurement of the remaining Git work.

@@ -3,6 +3,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use glassbox_model::feedback::AnchorSide;
 use glassbox_model::{
     ComparisonData, ComparisonEntry, DiffLine, DiffLineKind, LfsObject, MediaAsset, TextHunk,
     UnavailableLfsObject,
@@ -78,7 +79,7 @@ pub fn direct_after_bytes(entry: &ComparisonEntry) -> io::Result<Option<Vec<u8>>
 
 /// Bytes of the displayed side of one Git change, or `None` when it was deleted.
 pub fn git_after_bytes(review: &GitReview, index: usize) -> io::Result<Option<Vec<u8>>> {
-    Ok(review.read_change_sides(index)?.after)
+    review.read_change_side(index, AnchorSide::After)
 }
 
 /// Bytes of the original side of one direct entry, or `None` when it was added.
@@ -92,7 +93,7 @@ pub fn direct_before_bytes(entry: &ComparisonEntry) -> io::Result<Option<Vec<u8>
 
 /// Bytes of the original side of one Git change, or `None` when it was added.
 pub fn git_before_bytes(review: &GitReview, index: usize) -> io::Result<Option<Vec<u8>>> {
-    Ok(review.read_change_sides(index)?.before)
+    review.read_change_side(index, AnchorSide::Before)
 }
 
 pub fn compare_git_content(review: &GitReview, index: usize) -> io::Result<ComparisonData> {
