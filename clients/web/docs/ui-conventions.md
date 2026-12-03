@@ -77,9 +77,8 @@ of the comparison toolbar whenever its trigger or field is visible (`GB2-WSVY2Y`
 While a file loads in the same comparison, the toolbar keeps the preceding
 control groups in place. File-dependent commands and their More Tools entries
 are disabled until the file is ready (`GB2-FN6VPH`).
-Find uses the public SearchField editor revision to switch between the editable
-query and its read-only loading snapshot until Kerf can update the mounted
-editor's disabled state directly (`KF-2E7BPX`).
+Find retains its mounted SearchField and query while the editor changes
+between disabled during loading and editable when ready (`KF-2E7BPX`).
 
 ### Narrow widths (`GB2-8T670B`, UX evaluation R2)
 

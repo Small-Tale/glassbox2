@@ -1498,6 +1498,7 @@ test('GB2-FN6VPH keeps comparison controls in place during delayed file switches
     await page.keyboard.press('Control+f');
     const find = toolbar.getByRole('searchbox', { name: 'Find in Diff' });
     await find.fill('revision');
+    const editor = await find.elementHandle();
     const nextFile = hold('long.txt');
     await row('long\\.txt').click();
     await nextFile.arrived.promise;
@@ -1508,13 +1509,29 @@ test('GB2-FN6VPH keeps comparison controls in place during delayed file switches
       assert.equal(await find.innerText(), 'revision');
       assert(await button('Previous Match').isDisabled());
       assert(await button('Next Match').isDisabled());
-      await capture(page, 'GB2-FN6VPH-loading-open-find-1440');
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        await find.waitFor();
+        assert(await find.isDisabled());
+        assert(
+          await find.evaluate((element, retained) => element === retained, editor),
+          'Search editor survives loading',
+        );
+        await capture(page, `GB2-X2CTPT-loading-open-find-${index}-${width}`);
+      }
     } finally {
       nextFile.release.resolve();
     }
     await page.locator('.text-diff').waitFor();
     assert(await find.isEditable());
     assert.equal(await find.innerText(), 'revision');
+    assert(
+      await find.evaluate((element, retained) => element === retained, editor),
+      'Search editor survives readiness',
+    );
+    await editor.dispose();
+    await find.fill('new');
+    await page.locator('.text-diff mark[data-find]').first().waitFor();
   });
 });
 

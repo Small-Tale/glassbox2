@@ -62,8 +62,7 @@ export function DiffFindControls({
         expanded={open}
         placeholder="Find in Shown Lines"
         query={state.query.value}
-        // Rebuild the editable surface from the saved query when switching between editing and a loading snapshot (KF-2E7BPX).
-        revision={`${state.revision.value}:${disabledReason === undefined ? 'ready' : 'loading'}`}
+        revision={state.revision.value}
         resultText={readout}
         disabled={disabledReason !== undefined}
         clearAction={`${id}:clear`}
