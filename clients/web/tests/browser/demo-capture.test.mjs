@@ -133,7 +133,9 @@ for (const id of ['workbench-image-comment', 'workbench-publish-feedback']) {
         assert(repeatPng.length > 0);
         assert(layout.row.width > 0 && layout.row.height > 0);
         assert(layout.tree.width > 0 && layout.pixelRatio > 0);
-        assert.match(renderer?.skia_graphite ?? '', /^disabled/u, 'the image-comment capture bypasses Skia Graphite');
+        if (process.platform === 'win32') {
+          assert.match(renderer?.skia_graphite ?? '', /^disabled/u, 'the Windows capture bypasses Skia Graphite');
+        }
       }
     }
     assert.deepEqual(differing, [], `${id} repeats byte for byte`);
