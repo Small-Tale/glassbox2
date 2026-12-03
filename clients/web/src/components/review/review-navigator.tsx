@@ -16,7 +16,18 @@ import { TextField } from '@kerfjs/ui/text-field';
 import { ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
 import { TreeList, type TreeListNode } from '@kerfjs/ui/tree-list';
 import { wireTreeList } from '@kerfjs/ui/wire-tree-list';
-import { ArrowLeftRight, Check, CircleAlert, Copy, Ellipsis, ExternalLink, Eye, FolderOpen, Link } from 'lucide';
+import {
+  ArrowLeftRight,
+  Check,
+  CircleAlert,
+  Copy,
+  Ellipsis,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  Link,
+} from 'lucide';
 
 import type { AnalysisState } from '../analysis/analysis-state.js';
 import { type FileOrder, orderFiles } from './file-order.js';
@@ -52,12 +63,12 @@ function fileActionItems(state: ReviewSourceState, progress: ReviewProgress | un
     icon: <LucideIcon icon={icon} name={name} />,
   }));
   if (progress !== undefined) {
+    const reviewed = file !== undefined && progress.files.value.get(file.path) === 'reviewed';
     items.unshift({
-      label: 'Mark Reviewed',
+      label: reviewed ? 'Mark as Unreviewed' : 'Mark Reviewed',
       value: 'toggle-reviewed',
-      checked: file !== undefined && progress.files.value.get(file.path) === 'reviewed',
       disabled: file === undefined || !progress.ready(),
-      icon: <LucideIcon icon={Eye} name="eye" />,
+      icon: reviewed ? <LucideIcon icon={EyeOff} name="eye-off" /> : <LucideIcon icon={Eye} name="eye" />,
     });
   }
   return items;

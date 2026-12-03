@@ -659,7 +659,8 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
     assert(await bar.evaluate((element) => element.closest('footer') !== null));
     const toolbar = example.getByRole('button', { name: 'File Actions', exact: true });
     const menu = example.getByRole('menu', { name: 'File Actions', exact: true }).and(page.locator(':popover-open'));
-    const mark = menu.getByRole('menuitemcheckbox', { name: 'Mark Reviewed', exact: true });
+    const mark = menu.getByRole('menuitem', { name: 'Mark Reviewed', exact: true });
+    const unmark = menu.getByRole('menuitem', { name: 'Mark as Unreviewed', exact: true });
     const selected = example.getByRole('treeitem', { selected: true });
     await selected.waitFor();
     for (const width of [1200, 900, 400, 1200]) {
@@ -672,12 +673,12 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
       await menu.waitFor({ state: 'hidden' });
     }
     await selected.click({ button: 'right' });
-    assert.equal(await mark.getAttribute('aria-checked'), 'false');
+    await mark.waitFor();
+    assert.equal(await menu.getByRole('menuitemcheckbox').count(), 0);
     await mark.click();
     await bar.and(page.locator('[aria-valuetext="2 of 4"]')).waitFor();
     await toolbar.click();
-    assert.equal(await mark.getAttribute('aria-checked'), 'true');
-    await mark.click();
+    await unmark.click();
     await bar.and(page.locator('[aria-valuetext="1 of 4"]')).waitFor();
   });
 });

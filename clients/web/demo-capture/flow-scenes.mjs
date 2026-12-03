@@ -67,7 +67,7 @@ export const flowScenes = [
     ]),
     evidence('reviewed', { role: 'img', name: 'Reviewed' }, [
       button('File Actions'),
-      control('menuitemcheckbox', 'Mark Reviewed'),
+      control('menuitem', 'Mark Reviewed'),
     ]),
     evidence('history', heading('review.ts'), [select('mark.svg'), button('Previous File Visit')]),
     evidence('find', matchText('1 of 1'), [

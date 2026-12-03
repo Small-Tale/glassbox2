@@ -66,7 +66,7 @@ async function openFileActions(page) {
 }
 
 function fileCommand(menu, name) {
-  return menu.getByRole(name === 'Mark Reviewed' ? 'menuitemcheckbox' : 'menuitem', { name, exact: true });
+  return menu.getByRole('menuitem', { name, exact: true });
 }
 
 async function enableTextClipboard(page, origin) {
@@ -1574,10 +1574,10 @@ test(
         await assertRow(longName, ['Medium Risk', 'Added'], 12);
         await row('bundle.ts').click();
         await bundleDiff.waitFor();
-        async function assertFileMenu(width, state) {
+        async function assertFileMenu(width, state, markLabel) {
           const menu = await openFileActions(page);
           const names = [
-            'Mark Reviewed',
+            markLabel,
             'Copy Relative Path',
             'Copy Absolute Path',
             'Reveal in File Manager',
@@ -1599,7 +1599,11 @@ test(
             });
             assert(reachable, name);
           }
-          const mark = fileCommand(menu, 'Mark Reviewed');
+          assert.equal(await menu.getByRole('menuitemcheckbox').count(), 0);
+          const mark = fileCommand(menu, markLabel);
+          const icon = markLabel === 'Mark Reviewed' ? 'eye' : 'eye-off';
+          assert.equal(await mark.locator(`[data-lucide="${icon}"]`).count(), 1);
+          await capture(page, `GB2-TDFRCB-file-menu-${state}-${width}`);
           await mark.focus();
           await page.keyboard.press('ArrowDown');
           assert(await fileCommand(menu, 'Copy Relative Path').evaluate((item) => item === document.activeElement));
@@ -1616,21 +1620,21 @@ test(
           }),
           'the default Changed Files rail fits the project heading with both toolbar controls',
         );
-        await assertFileMenu(1440, 'default-rail');
+        await assertFileMenu(1440, 'default-rail', 'Mark Reviewed');
         await capture(page, 'GB2-EAARSN-risk-1440-default');
 
         await rail.press('Home');
         assert.equal(await rail.getAttribute('aria-valuenow'), '180');
         await fileCommand(await openFileActions(page), 'Mark Reviewed').click();
         await assertRow('bundle.ts', ['Medium Risk', 'Reviewed', 'Modified']);
-        await assertFileMenu(1440, 'minimum-rail');
+        await assertFileMenu(1440, 'minimum-rail', 'Mark as Unreviewed');
         await assertRow(longName, ['Medium Risk', 'Added'], 10);
         await bundleDiff.waitFor();
         await capture(page, 'GB2-EAARSN-risk-1440-compact');
         if (browserType === chromium) {
           await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
           const menu = await openFileActions(page);
-          assert.equal(await fileCommand(menu, 'Mark Reviewed').getAttribute('aria-checked'), 'true');
+          await fileCommand(menu, 'Mark as Unreviewed').waitFor();
           await fileCommand(menu, 'Copy Relative Path').click();
           await page.getByRole('status').filter({ hasText: 'Relative path copied.' }).waitFor();
           assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'bundle.ts');
@@ -1652,13 +1656,16 @@ test(
           if (width === 390) await button('Show Files').click();
           await assertRow('bundle.ts', ['Step 1', 'Reviewed', 'Modified']);
           await bundleDiff.waitFor();
-          await assertFileMenu(width, state);
+          await assertFileMenu(width, state, 'Mark as Unreviewed');
           if (width === 390) {
             await row('bundle.ts').click({ button: 'right' });
             const menu = page
               .getByRole('menu', { name: 'File Actions', exact: true })
               .and(page.locator(':popover-open'));
             await menu.waitFor();
+            await fileCommand(menu, 'Mark as Unreviewed').waitFor();
+            assert.equal(await menu.getByRole('menuitemcheckbox').count(), 0);
+            await capture(page, 'GB2-TDFRCB-row-context-390');
             await capture(page, 'GB2-AYPW18-row-context-390');
             await page.keyboard.press('Escape');
             await menu.waitFor({ state: 'hidden' });
@@ -1668,7 +1675,7 @@ test(
         }
         await chooseDarkAppearance(page);
         await assertRow('bundle.ts', ['Step 1', 'Reviewed', 'Modified']);
-        await assertFileMenu(1440, 'dark');
+        await assertFileMenu(1440, 'dark', 'Mark as Unreviewed');
         await capture(page, 'GB2-EAARSN-narrative-1440-dark');
       },
       { provider: true },
@@ -3413,13 +3420,12 @@ test(
         await row(/a\.txt/).waitFor();
       };
       const summary = () => bar.getAttribute('aria-valuetext');
-      const mark = async () => fileCommand(await openFileActions(page), 'Mark Reviewed').click();
-      const checked = async () => {
+      const mark = async (name = 'Mark Reviewed') => fileCommand(await openFileActions(page), name).click();
+      const expectMarkCommand = async (name) => {
         const menu = await openFileActions(page);
-        const value = await fileCommand(menu, 'Mark Reviewed').getAttribute('aria-checked');
+        await fileCommand(menu, name).waitFor();
         await page.keyboard.press('Escape');
         await menu.waitFor({ state: 'hidden' });
-        return value;
       };
       const saved = () => page.waitForResponse((reply) => reply.url().endsWith('/api/v1/review/progress/mark'));
       await page.goto(url);
@@ -3430,14 +3436,14 @@ test(
       assert.equal(await summary(), '0 of 2');
       await row(/a\.txt/).click();
       await page.locator('.text-diff').waitFor();
-      assert.equal(await checked(), 'false');
+      await expectMarkCommand('Mark Reviewed');
 
       // Marking a file shows it on its row and in the count.
       const marking = saved();
       await mark();
       assert((await marking).ok());
       await bar.and(page.locator('[aria-valuetext="1 of 2"]')).waitFor();
-      assert.equal(await checked(), 'true');
+      await expectMarkCommand('Mark as Unreviewed');
       assert.equal(await summary(), '1 of 2');
       assert.equal(await bar.getAttribute('value'), '1');
       assert.equal(await bar.getAttribute('max'), '2');
@@ -3489,7 +3495,7 @@ test(
       );
       await row(/a\.txt/).click();
       await page.locator('.text-diff').waitFor();
-      assert.equal(await checked(), 'false', 'the changed file is not shown as reviewed');
+      await expectMarkCommand('Mark Reviewed');
       await capture(page, 'progress-changed-1440');
 
       // Reviewing the new content marks it again; pressing again clears it.
@@ -3504,10 +3510,10 @@ test(
         1,
       );
       const clearing = saved();
-      await mark();
+      await mark('Mark as Unreviewed');
       assert((await clearing).ok());
       await page.waitForFunction(() => /Files Reviewed\s+0 of 2/u.test(document.body.innerText));
-      assert.equal(await checked(), 'false');
+      await expectMarkCommand('Mark Reviewed');
 
       // Another comparison of the same repository starts with its own, empty progress.
       const marked = saved();

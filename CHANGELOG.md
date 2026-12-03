@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Show Mark Reviewed and Mark as Unreviewed as ordinary commands in File Actions (`GB2-TDFRCB`).
 - Give Share Feedback a visible label and blue primary treatment at the right end of the footer (`GB2-EDHX7F`).
 - Open Appearance, AI Settings, Diagram Renderers, and Feedback Storage from one Settings view (`GB2-JKAS6E`).
 - Remove the separate sort description below the Changed Files order control (`GB2-D9QA41`).
