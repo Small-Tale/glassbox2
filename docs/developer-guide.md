@@ -24,6 +24,9 @@ cover fixture-only folders, placeholder modules, HTML entry points, and
 assets. Tool metadata, generated output, and dependency directories are
 outside the source guide inventory.
 
+See the [local file-selection baseline](benchmarks/2026-12-03-local-file-selection.md)
+for measured Workbench and Git host timings.
+
 ## Run a commit-range review
 
 From the checkout root, install the web dependencies once, then rebuild and
