@@ -5,8 +5,16 @@ import { ListTree } from 'lucide';
 import { toolsCollapseBelow } from '../diff/toolbar-collapse.js';
 import { outlineUnavailable } from './symbol-outline-body.js';
 
-export function SymbolOutlineAction({ id, enabled }: { id: string; enabled: boolean }) {
-  const title = enabled ? 'Symbol Outline' : outlineUnavailable;
+export function SymbolOutlineAction({
+  id,
+  enabled,
+  disabledReason = outlineUnavailable,
+}: {
+  id: string;
+  enabled: boolean;
+  disabledReason?: string;
+}) {
+  const title = enabled ? 'Symbol Outline' : disabledReason;
   return (
     <ToolbarControlGroup label="Symbol Outline" content="icon" hideBelow={toolsCollapseBelow}>
       <ToolbarButton

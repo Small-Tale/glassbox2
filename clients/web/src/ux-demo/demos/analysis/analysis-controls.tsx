@@ -37,6 +37,13 @@ const fixtures = [
   { id, label: 'Independent Review Controls', start: available, enabled: true },
   { id: `${id}-empty`, label: 'No Analysis Requested', start: available, enabled: false },
   {
+    id: `${id}-file-loading`,
+    label: 'Loading Comparison',
+    start: available,
+    enabled: false,
+    disabledReason: 'Loading comparison',
+  },
+  {
     id: `${id}-loading`,
     label: 'Starting Analysis',
     start: () => new Promise<Awaited<ReturnType<AnalysisOptions['start']>>>(() => undefined),
@@ -95,7 +102,7 @@ export function AnalysisControlsDemo() {
         <CatalogExample label={fixture.label} viewport={{ width: 'compact' }}>
           <List gap="m">
             <Row gap="xs" rootAttributes={{ 'data-analysis-specimen-controls': '' }}>
-              <AnalysisControls id={fixture.id} state={fixture.state} />
+              <AnalysisControls id={fixture.id} state={fixture.state} disabledReason={fixture.disabledReason} />
             </Row>
             <AnalysisContext id={fixture.id} state={fixture.state} selection={selection} />
           </List>

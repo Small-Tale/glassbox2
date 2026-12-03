@@ -74,6 +74,55 @@ function turn() {
   return setImmediate();
 }
 
+test('GB2-FN6VPH remembers the last toolbar only during same-comparison file loads', async () => {
+  const requests = [];
+  const state = createReviewSourceState(undefined, async () => ({
+    identity: 'comparison',
+    branch: null,
+    comparison: 'Direct comparison',
+    files: ['one.dot', 'two.txt', 'three.txt'].map((path) => ({ path, status: 'modified', previous_path: null })),
+  }));
+  await state.open({ kind: 'paths', before: '/a', after: '/b' });
+  const reader = selectedDiff(state, () => {
+    const request = Promise.withResolvers();
+    requests.push(request);
+    return request.promise;
+  });
+  try {
+    state.selected.value = 0;
+    await turn();
+    assert.equal(reader.pendingToolbar.value, null);
+    requests[0].resolve({ kind: 'text', hunks: [], diagram: true });
+    await turn();
+
+    state.selected.value = 1;
+    await turn();
+    assert.deepEqual(reader.pendingToolbar.value, { kind: 'text', diagramAvailable: true });
+    state.selected.value = 2;
+    await turn();
+    requests[1].resolve({ kind: 'binary' });
+    await turn();
+    assert.equal(reader.result.value.kind, 'loading');
+    assert.deepEqual(reader.pendingToolbar.value, { kind: 'text', diagramAvailable: true });
+    requests[2].reject(new Error('Synthetic read failure'));
+    await turn();
+    assert.equal(reader.result.value.kind, 'error');
+    assert.equal(reader.pendingToolbar.value, null);
+
+    state.selected.value = 0;
+    await turn();
+    requests[3].resolve({ kind: 'text', hunks: [], diagram: true });
+    await turn();
+    await state.open({ kind: 'paths', before: '/c', after: '/d' });
+    state.selected.value = 1;
+    await turn();
+    assert.equal(reader.result.value.kind, 'loading');
+    assert.equal(reader.pendingToolbar.value, null);
+  } finally {
+    reader.stop();
+  }
+});
+
 test('HS2-RVP90A keeps normal-size Lucide layout actions and Wrap in separate groups', async () => {
   const source = await readFile(new URL('../src/components/diff/text-diff-toolbar.tsx', import.meta.url), 'utf8');
   const groups = [...source.matchAll(/<ToolbarControlGroup[^>]*>([\s\S]*?)<\/ToolbarControlGroup>/g)];

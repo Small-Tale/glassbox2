@@ -13,12 +13,14 @@ export function DiffFindControls({
   state,
   readout,
   matches,
+  disabledReason,
   fieldPlacement = 'start',
 }: {
   id: string;
   state: FindState;
   readout: string;
   matches: number;
+  disabledReason?: string;
   fieldPlacement?: 'start' | 'end';
 }) {
   const open = state.open.value;
@@ -26,16 +28,16 @@ export function DiffFindControls({
     <ToolbarControlGroup label="Find Matches" content="icon" rootAttributes={{ 'data-key': `${id}-matches` }}>
       <ToolbarButton
         action={`${id}:previous`}
-        disabled={matches === 0}
+        disabled={disabledReason !== undefined || matches === 0}
         ariaLabel="Previous Match"
-        title="Previous Match (Shift+Enter)"
+        title={disabledReason ?? 'Previous Match (Shift+Enter)'}
         icon={<LucideIcon icon={ChevronUp} name="chevron-up" />}
       />
       <ToolbarButton
         action={`${id}:next`}
-        disabled={matches === 0}
+        disabled={disabledReason !== undefined || matches === 0}
         ariaLabel="Next Match"
-        title="Next Match (Enter)"
+        title={disabledReason ?? 'Next Match (Enter)'}
         icon={<LucideIcon icon={ChevronDown} name="chevron-down" />}
       />
     </ToolbarControlGroup>
@@ -60,8 +62,10 @@ export function DiffFindControls({
         expanded={open}
         placeholder="Find in Shown Lines"
         query={state.query.value}
-        revision={state.revision.value}
+        // Rebuild the editable surface from the saved query when switching between editing and a loading snapshot (KF-2E7BPX).
+        revision={`${state.revision.value}:${disabledReason === undefined ? 'ready' : 'loading'}`}
         resultText={readout}
+        disabled={disabledReason !== undefined}
         clearAction={`${id}:clear`}
       />
     </ToolbarControlGroup>
@@ -73,7 +77,13 @@ export function DiffFindControls({
  * Wires the field, the step buttons and Ctrl/Cmd+F. `count` reads the matches in the lines now shown, so stepping
  * wraps over exactly what the readout counts.
  */
-export function wireDiffFind(root: HTMLElement, id: string, state: FindState, count: () => number) {
+export function wireDiffFind(
+  root: HTMLElement,
+  id: string,
+  state: FindState,
+  count: () => number,
+  available = () => true,
+) {
   const fieldId = `${id}-field`;
   const fieldSelector = `[data-component="search-field"][data-search-field-id="${fieldId}"]`;
   const controller = new AbortController();
@@ -129,7 +139,7 @@ export function wireDiffFind(root: HTMLElement, id: string, state: FindState, co
   document.addEventListener(
     'keydown',
     (event) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f' || !available()) return;
       const field = root.querySelector(fieldSelector);
       if (field === null || field.closest('[hidden]') !== null || root.querySelector('dialog:modal') !== null) return;
       event.preventDefault();

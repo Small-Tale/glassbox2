@@ -10,6 +10,8 @@ type Result =
   | Exclude<FileContent, { kind: 'media' }>
   | ({ kind: 'media' } & MediaSides<MediaImage>);
 type Selection = { source: ReviewSource; index: number; path: string };
+type PendingToolbar =
+  { kind: 'text'; diagramAvailable: boolean } | { kind: 'media'; images: MediaSides<MediaImage>; diagram: boolean };
 
 function svgDataUrl(bytes: Uint8Array): string {
   const chunkSize = 32_768;
@@ -33,15 +35,29 @@ async function fetchContent(selection: Selection, abort: AbortSignal): Promise<F
 
 export function selectedDiff(state: ReviewSourceState, load = fetchContent) {
   const result = signal<Result | null>(null);
+  const pendingToolbar = signal<PendingToolbar | null>(null);
   const diagram = signal<MediaSides<MediaImage> | null>(null);
   const showDiagram = signal(false);
   const diagramPending = signal(false);
   const diagramError = signal('');
   let renderCurrent: (() => Promise<void>) | undefined;
+  let lastSource: ReviewSource | null = null;
   const stop = effect(() => {
     const source = state.activeSource.value;
     const index = state.selected.value;
     const file = index === undefined ? undefined : state.review.value?.files[index];
+    const previous = result.peek();
+    if (source !== lastSource || file === undefined) pendingToolbar.value = null;
+    else if (previous?.kind === 'text') {
+      const rendered = showDiagram.peek() ? diagram.peek() : null;
+      pendingToolbar.value =
+        rendered === null
+          ? { kind: 'text', diagramAvailable: previous.diagram === true }
+          : { kind: 'media', images: rendered, diagram: true };
+    } else if (previous?.kind === 'media') {
+      pendingToolbar.value = { kind: 'media', images: previous, diagram: false };
+    }
+    lastSource = source;
     diagram.value = null;
     showDiagram.value = false;
     diagramPending.value = false;
@@ -117,7 +133,10 @@ export function selectedDiff(state: ReviewSourceState, load = fetchContent) {
       })
       .then(
         (content) => {
-          if (!abort.aborted) result.value = content;
+          if (!abort.aborted) {
+            result.value = content;
+            pendingToolbar.value = null;
+          }
         },
         (failure: unknown) => {
           if (!abort.aborted) {
@@ -125,6 +144,7 @@ export function selectedDiff(state: ReviewSourceState, load = fetchContent) {
               kind: 'error',
               message: failure instanceof Error ? failure.message : 'Could not load the selected file.',
             };
+            pendingToolbar.value = null;
           }
         },
       );
@@ -137,5 +157,5 @@ export function selectedDiff(state: ReviewSourceState, load = fetchContent) {
     if (diagram.value !== null) showDiagram.value = !showDiagram.value;
     else if (!diagramPending.value) await renderCurrent?.();
   }
-  return { result, stop, diagram, showDiagram, diagramPending, diagramError, toggleDiagram };
+  return { result, pendingToolbar, stop, diagram, showDiagram, diagramPending, diagramError, toggleDiagram };
 }

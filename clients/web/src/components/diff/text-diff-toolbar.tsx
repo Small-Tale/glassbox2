@@ -6,22 +6,34 @@ import { Columns2, Rows2, WrapText } from 'lucide';
 import { effectiveLayout, type TextDiffState } from './text-diff.js';
 import { toolsCollapseBelow } from './toolbar-collapse.js';
 
-export function TextDiffToolbar({ id, state, settings }: { id: string; state: TextDiffState; settings?: SafeHtml }) {
+export function TextDiffToolbar({
+  id,
+  state,
+  settings,
+  disabledReason,
+}: {
+  id: string;
+  state: TextDiffState;
+  settings?: SafeHtml;
+  disabledReason?: string;
+}) {
   return (
     <>
       <ToolbarControlGroup label="Diff Layout" content="icon" hideBelow={toolsCollapseBelow}>
         <ToolbarButton
           action={`${id}:split`}
           pressed={effectiveLayout(state) === 'split'}
+          disabled={disabledReason !== undefined}
           ariaLabel="Side by Side"
-          title="Side by Side"
+          title={disabledReason ?? 'Side by Side'}
           icon={<LucideIcon icon={Columns2} name="columns-2" />}
         />
         <ToolbarButton
           action={`${id}:inline`}
           pressed={effectiveLayout(state) === 'inline'}
+          disabled={disabledReason !== undefined}
           ariaLabel="Inline"
-          title="Inline"
+          title={disabledReason ?? 'Inline'}
           icon={<LucideIcon icon={Rows2} name="rows-2" />}
         />
         {settings}
@@ -30,8 +42,9 @@ export function TextDiffToolbar({ id, state, settings }: { id: string; state: Te
         <ToolbarButton
           action={`${id}:wrap`}
           pressed={state.wrap.value}
+          disabled={disabledReason !== undefined}
           ariaLabel="Wrap"
-          title="Wrap"
+          title={disabledReason ?? 'Wrap'}
           icon={<LucideIcon icon={WrapText} name="wrap-text" />}
         />
       </ToolbarControlGroup>

@@ -2,51 +2,22 @@ import '@kerfjs/ui/document.css';
 import '@kerfjs/ui/layout.css';
 import './style.css';
 
-import { Button } from '@kerfjs/ui/button';
-import { EmptyState } from '@kerfjs/ui/empty-state';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
 import { wireToolbarVisibility } from '@kerfjs/ui/wire-toolbar-visibility';
 import { effect, mount, signal } from 'kerfjs';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Code,
-  Columns2,
-  Compass,
-  GitCompareArrows,
-  ListTree,
-  Rows2,
-  Search,
-  Settings,
-  ShieldAlert,
-  Workflow,
-  WrapText,
-} from 'lucide';
+import { ChevronLeft, ChevronRight } from 'lucide';
 
 import { AnalysisContext } from '../components/analysis/analysis-context.js';
-import { AnalysisControls, wireAnalysisControls } from '../components/analysis/analysis-controls.js';
 import { createAnalysisState } from '../components/analysis/analysis-state.js';
-import { ComparisonToolsMenu, wireComparisonToolsMenu } from '../components/diff/comparison-tools-menu.js';
 import { createContextExpansion, diffBlocks, resetContextOnChange } from '../components/diff/context-expansion.js';
-import {
-  createFindState,
-  findMatches,
-  findReadout,
-  findResult,
-  resetFindOnChange,
-} from '../components/diff/diff-find.js';
-import { DiffFindControls, wireDiffFind } from '../components/diff/diff-find-controls.js';
-import { createMediaDiffState, MediaDiff, mediaModeLabel, wireMediaDiff } from '../components/diff/media-diff.js';
-import { MediaDiffToolbar } from '../components/diff/media-diff-toolbar.js';
+import { createFindState, findMatches, resetFindOnChange } from '../components/diff/diff-find.js';
+import { createMediaDiffState, mediaModeLabel } from '../components/diff/media-diff.js';
 import { modeForImages } from '../components/diff/media-mode.js';
 import { selectedDiff } from '../components/diff/selected-diff.js';
-import { createTextDiffState, effectiveLayout, TextDiff, wireContextExpander } from '../components/diff/text-diff.js';
-import { TextDiffToolbar, wireTextDiffToolbar } from '../components/diff/text-diff-toolbar.js';
+import { createTextDiffState } from '../components/diff/text-diff.js';
 import { DiscussionInspector, wireDiscussion } from '../components/discussion/discussion-inspector.js';
 import { createDiscussionState } from '../components/discussion/discussion-state.js';
-import { LineCommentAction } from '../components/discussion/line-comment-action.js';
-import { LineDiscussion } from '../components/discussion/line-discussion.js';
 import {
   createSavedReviewState,
   SavedReviewDialog,
@@ -60,8 +31,6 @@ import { ShareStatus } from '../components/handoff/share-status.js';
 import {
   createDefinitionLookup,
   type Definition,
-  includesDefinition,
-  supportsDefinitions,
   wireDefinitionNavigation,
 } from '../components/review/definition-navigation.js';
 import type { FileOrder } from '../components/review/file-order.js';
@@ -88,9 +57,9 @@ import {
 } from '../components/review/review-workbench.js';
 import { SourceDialog, wireSourceDialog } from '../components/review/source-dialog.js';
 import { createSymbolOutline } from '../components/review/symbol-outline.js';
-import { SymbolOutlineAction } from '../components/review/symbol-outline-action.js';
 import { SymbolOutlineDialog, wireSymbolOutline } from '../components/review/symbol-outline-dialog.js';
-import { settingsActions } from '../components/settings/settings-view-state.js';
+import { createComparisonToolbar } from './comparison-toolbar.js';
+import { createComparisonView } from './comparison-view.js';
 import { createSettingsRuntime } from './settings.js';
 
 const root = document.getElementById('app');
@@ -167,6 +136,28 @@ const shareId = 'glassbox-share';
 const exportId = 'glassbox-export';
 const outlineId = 'glassbox-symbol-outline';
 const toolsId = 'glassbox-comparison-tools';
+const comparisonToolbar = createComparisonToolbar({
+  text: { id: diffToolbarId, state: textDiff },
+  media: { id: mediaId, state: mediaDiff },
+  find: { id: findId, state: find },
+  analysis: { id: analysisId, state: analysis },
+  outlineId,
+  toolsId,
+  settings: settings.button,
+});
+const comparisonView = createComparisonView({
+  source,
+  sourceDialogId,
+  diff,
+  textDiff,
+  mediaDiff,
+  mediaId,
+  diffContext,
+  contextId,
+  find,
+  discussion,
+  analysis,
+});
 const outline = createSymbolOutline();
 const delivery = createExportState();
 mount(root, () => {
@@ -175,227 +166,8 @@ mount(root, () => {
   const file = index === undefined ? undefined : review?.files[index];
   const result = diff.result.value;
   const definition = history.active()?.definition;
-  const snapshot =
-    definition !== undefined &&
-    (definition.index === null ||
-      definition.index !== index ||
-      result?.kind !== 'text' ||
-      result.revision !== definition.diff_revision ||
-      !includesDefinition(result.hunks, definition));
-  const threads =
-    result?.kind === 'text'
-      ? discussion.threads.value.filter(
-          ({ anchor }) => anchor.path === file?.path && anchor.revision === result.revision,
-        )
-      : [];
-  const threadMap = new Map<string, typeof threads>();
-  for (const thread of threads) {
-    if (thread.anchor.target.kind !== 'line') continue;
-    const key = `${thread.anchor.side}:${thread.anchor.target.start}`;
-    const existing = threadMap.get(key);
-    if (existing === undefined) threadMap.set(key, [thread]);
-    else existing.push(thread);
-  }
-  let comparison = (
-    <EmptyState
-      title={review === null ? 'No Review Open' : 'No File Selected'}
-      // GB2-WYTJSX: an empty comparison says how to start; a notice from a followed link keeps priority.
-      detail={
-        review === null
-          ? 'Open a Git repository or compare two files to start.'
-          : source.fileActionStatus.value === ''
-            ? 'Choose a changed file in the list.'
-            : source.fileActionStatus.value
-      }
-      icon={<LucideIcon icon={GitCompareArrows} name="git-compare-arrows" />}
-      action={
-        review === null ? (
-          <Button tone="brand" action={`${sourceDialogId}:open`} ariaHasPopup="dialog">
-            Choose Comparison
-          </Button>
-        ) : null
-      }
-    />
-  );
-  let comparisonToolbar;
-  let comparisonToolbarEnd;
-  let comparisonOutline;
-  if (snapshot) {
-    comparison = <TextDiff hunks={[]} path={definition.path} state={textDiff} definition={definition} snapshot />;
-  } else if (file !== undefined) {
-    switch (result?.kind) {
-      case 'text': {
-        const diagram = diff.showDiagram.value ? diff.diagram.value : null;
-        const diagramControl =
-          result.diagram === true ? (
-            <ToolbarControlGroup label="Diagram View" content="icon">
-              <ToolbarButton
-                action="toggle-diagram"
-                disabled={diff.diagramPending.value}
-                pressed={diagram !== null}
-                ariaLabel={diagram === null ? 'Render Diagram' : 'Show Diagram Source'}
-                title={diagram === null ? 'Render Diagram' : 'Show Diagram Source'}
-                icon={
-                  diagram === null ? (
-                    <LucideIcon icon={Workflow} name="workflow" />
-                  ) : (
-                    <LucideIcon icon={Code} name="code" />
-                  )
-                }
-              />
-            </ToolbarControlGroup>
-          ) : null;
-        if (diagram !== null) {
-          comparison = <MediaDiff id={mediaId} images={diagram} state={mediaDiff} />;
-          comparisonToolbar = (
-            <>
-              <MediaDiffToolbar
-                id={mediaId}
-                images={diagram}
-                state={mediaDiff}
-                allowRegions={false}
-                settings={settings.button}
-              />
-              {diagramControl}
-            </>
-          );
-          break;
-        }
-        const symbolsAvailable = source.activeSource.value?.kind === 'git' && supportsDefinitions(file.path);
-        comparisonOutline = <SymbolOutlineAction id={outlineId} enabled={symbolsAvailable} />;
-        const shown = diffBlocks(result.hunks, result.after_lines, diffContext.expansion.value);
-        const found = findResult(shown, find.query.value, find.current.value);
-        comparison =
-          result.hunks.length > 0 ? (
-            <TextDiff
-              hunks={result.hunks}
-              path={file.path}
-              state={textDiff}
-              context={{ id: contextId, total: result.after_lines, expansion: diffContext.expansion.value }}
-              find={found}
-              definition={definition}
-              symbols={symbolsAvailable}
-              lineControl={(side, line) => <LineCommentAction side={side} line={line} />}
-              rowContent={(before, after) => (
-                <LineDiscussion
-                  threads={[...(threadMap.get(`before:${before}`) ?? []), ...(threadMap.get(`after:${after}`) ?? [])]}
-                  active={discussion.threadId.value}
-                  highlightRisk={analysis.modes.risk.enabled.value}
-                />
-              )}
-            />
-          ) : (
-            <EmptyState title="No Text Changes" />
-          );
-        comparisonToolbarEnd = (
-          <DiffFindControls
-            id={findId}
-            state={find}
-            readout={findReadout(found)}
-            matches={found.matches.length}
-            fieldPlacement="end"
-          />
-        );
-        comparisonToolbar = (
-          <>
-            <TextDiffToolbar id={diffToolbarId} state={textDiff} settings={settings.button} />
-            <ComparisonToolsMenu
-              id={toolsId}
-              tools={[
-                { action: `${findId}:open`, label: 'Find in Diff', icon: Search, iconName: 'search' },
-                {
-                  action: `${diffToolbarId}:split`,
-                  label: 'Side by Side',
-                  icon: Columns2,
-                  iconName: 'columns-2',
-                  checked: effectiveLayout(textDiff) === 'split',
-                },
-                {
-                  action: `${diffToolbarId}:inline`,
-                  label: 'Inline',
-                  icon: Rows2,
-                  iconName: 'rows-2',
-                  checked: effectiveLayout(textDiff) === 'inline',
-                },
-                { action: settingsActions.open, label: 'Settings', icon: Settings, iconName: 'settings' },
-                {
-                  action: `${diffToolbarId}:wrap`,
-                  label: 'Wrap',
-                  icon: WrapText,
-                  iconName: 'wrap-text',
-                  checked: textDiff.wrap.value,
-                },
-                {
-                  action: `${outlineId}:open`,
-                  label: 'Symbol Outline',
-                  icon: ListTree,
-                  iconName: 'list-tree',
-                  disabled: !symbolsAvailable,
-                },
-                {
-                  action: `${analysisId}:risk`,
-                  label: 'Risk Analysis',
-                  icon: ShieldAlert,
-                  iconName: 'shield-alert',
-                  checked: analysis.modes.risk.enabled.value,
-                },
-                {
-                  action: `${analysisId}:guidance`,
-                  label: 'Code Guidance',
-                  icon: Compass,
-                  iconName: 'compass',
-                  checked: analysis.modes.guidance.enabled.value,
-                },
-              ]}
-            />
-            <AnalysisControls id={analysisId} state={analysis} />
-            {diagramControl}
-          </>
-        );
-        if (diff.diagramPending.value || diff.diagramError.value !== '') {
-          comparison = (
-            <>
-              <p role="status">{diff.diagramPending.value ? 'Rendering diagram…' : diff.diagramError.value}</p>
-              {comparison}
-            </>
-          );
-        }
-        break;
-      }
-      case 'media': {
-        const regions = discussion.threads.value.flatMap(({ anchor, id }) =>
-          anchor.target.kind === 'image_region' &&
-          anchor.path === file.path &&
-          anchor.revision === result[anchor.side]?.revision
-            ? [{ side: anchor.side, target: anchor.target, id }]
-            : [],
-        );
-        comparison = <MediaDiff id={mediaId} images={result} state={mediaDiff} regions={regions} />;
-        comparisonToolbar = (
-          <MediaDiffToolbar id={mediaId} images={result} state={mediaDiff} settings={settings.button} />
-        );
-        break;
-      }
-      case 'unavailable_lfs':
-        comparison = (
-          <EmptyState
-            title="Git LFS Media Unavailable"
-            detail="The original object is unavailable in the local cache."
-          />
-        );
-        break;
-      case 'binary':
-        comparison = <EmptyState title="Binary File Changed" />;
-        break;
-      case 'error':
-        comparison = <EmptyState title="Could Not Open File" detail={result.message} />;
-        break;
-      case 'loading':
-      case undefined:
-        comparison = <EmptyState title="Loading Comparison" />;
-        break;
-    }
-  }
+  const { comparison, toolbarContent, snapshot } = comparisonView.render(file, index, definition);
+  const toolbar = comparisonToolbar.render(toolbarContent, result?.kind === 'loading', diff.diagramPending.value);
   const selected = snapshot ? undefined : selectedAnalysis();
   return (
     <>
@@ -428,8 +200,8 @@ mount(root, () => {
         navigatorToolbar={renderReviewFileActions('glassbox-review-navigator', source, progress)}
         navigatorFooter={renderReviewProgressFooter(progress, review?.files.length ?? 0)}
         comparison={comparison}
-        comparisonToolbar={comparisonToolbar ?? settings.group}
-        comparisonToolbarEnd={comparisonToolbarEnd}
+        comparisonToolbar={toolbar.controls ?? settings.group}
+        comparisonToolbarEnd={toolbar.end}
         comparisonNavigation={
           review === null ? undefined : (
             <>
@@ -449,7 +221,7 @@ mount(root, () => {
                   icon={<LucideIcon icon={ChevronRight} name="chevron-right" />}
                 />
               </ToolbarControlGroup>
-              {comparisonOutline}
+              {toolbar.outline}
             </>
           )
         }
@@ -551,21 +323,19 @@ void wireSymbolOutline(
   },
   historyNavigation.reveal,
 );
-void wireTextDiffToolbar(root, diffToolbarId, textDiff);
 void wireToolbarVisibility(root);
-void wireComparisonToolsMenu(root, toolsId, {
-  [`${findId}:open`]: () => {
-    find.open.value = true;
+void comparisonToolbar.wire(
+  root,
+  () => {
+    const content = diff.result.value;
+    return content?.kind === 'text'
+      ? findMatches(diffBlocks(content.hunks, content.after_lines, diffContext.expansion.peek()), find.query.peek())
+          .length
+      : 0;
   },
-});
-void wireDiffFind(root, findId, find, () => {
-  const content = diff.result.value;
-  return content?.kind === 'text'
-    ? findMatches(diffBlocks(content.hunks, content.after_lines, diffContext.expansion.peek()), find.query.peek())
-        .length
-    : 0;
-});
-void wireContextExpander(root, contextId, (gap, direction) => void diffContext.expand(gap, direction));
+  () => diff.result.peek()?.kind === 'text' && !diff.showDiagram.peek(),
+  selectedAnalysis,
+);
 root.addEventListener('click', (event) => {
   if (event.target instanceof Element && event.target.closest('button[data-action="toggle-diagram"]') !== null) {
     event.stopImmediatePropagation();
@@ -576,7 +346,7 @@ function startRegionDraft(seed: NonNullable<ReturnType<typeof discussion.regionS
   mediaDiff.drawing.value = true;
   mediaDiff.keyboardRegion.value = seed;
 }
-void wireMediaDiff(root, mediaId, mediaDiff, (side, target) => {
+void comparisonView.wire(root, (side, target) => {
   const index = source.selected.value;
   const file = index === undefined ? undefined : source.review.value?.files[index];
   const content = diff.result.value;
@@ -594,7 +364,6 @@ void wireMediaDiff(root, mediaId, mediaDiff, (side, target) => {
   void discussion.showAdd({ path: file.path, side, revision, target });
   workbench.inspector.collapsed.value = false;
 });
-void wireAnalysisControls(root, analysisId, analysis, selectedAnalysis);
 const exportDialog = wireExportDialog(root, exportId, delivery);
 const savedReviewDialog = wireSavedReviewDialog(
   root,

@@ -15,6 +15,7 @@ export type ComparisonTool = {
   iconName: string;
   checked?: boolean;
   disabled?: boolean;
+  disabledReason?: string;
 };
 
 /**
@@ -37,11 +38,12 @@ export function ComparisonToolsMenu({ id, tools }: { id: string; tools: readonly
         icon={<LucideIcon icon={Ellipsis} name="ellipsis" />}
         caret={false}
         placement="bottom-end"
-        items={tools.map(({ action, label, icon, iconName, checked, disabled }) => ({
+        items={tools.map(({ action, label, icon, iconName, checked, disabled, disabledReason }) => ({
           label,
           value: action,
           checked,
           disabled,
+          disabledReason,
           icon: <LucideIcon icon={icon} name={iconName} />,
         }))}
         rootAttributes={{ 'data-comparison-tools': id }}

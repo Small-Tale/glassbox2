@@ -13,6 +13,12 @@ export function TextDiffToolbarDemo() {
     <CatalogExampleStack rootAttributes={{ 'data-demo': 'text-diff-toolbar' }}>
       {focusedExamples({
         populated: <Toolbar label="Text Diff" trailing={<TextDiffToolbar id={id} state={state} />} />,
+        loading: (
+          <Toolbar
+            label="Text Diff"
+            trailing={<TextDiffToolbar id={id} state={state} disabledReason="Loading comparison" />}
+          />
+        ),
         overflow: <Toolbar label="Text Diff" trailing={<TextDiffToolbar id={id} state={state} />} />,
         viewport: { width: 'full' },
       })}

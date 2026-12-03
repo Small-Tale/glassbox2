@@ -25,6 +25,14 @@ export function MediaDiffToolbarDemo() {
             trailing={<MediaDiffToolbar id={id} images={fixtureImages} state={state} allowRegions={false} />}
           />
         ),
+        loading: (
+          <Toolbar
+            label="Media Diff"
+            trailing={
+              <MediaDiffToolbar id={id} images={fixtureImages} state={state} disabledReason="Loading comparison" />
+            }
+          />
+        ),
         viewport: { width: 'full' },
       })}
       {resetDemo(id)}

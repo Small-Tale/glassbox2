@@ -1341,6 +1341,136 @@ test('GB2-1VSZDE the Inspector confirms a settled autosave', { timeout: 60_000 }
   });
 });
 
+test('GB2-FN6VPH keeps comparison controls in place during delayed file switches', { timeout: 90_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const toolbar = page.locator('header[aria-label="Comparison"]');
+    const button = (name) => toolbar.getByRole('button', { name, exact: true });
+    const row = (name) => page.getByRole('treeitem', { name: new RegExp(name, 'u') });
+    const loading = page.getByText('Loading Comparison', { exact: true });
+    const waits = new Map();
+    await page.route('**/api/v1/review/file', async (route) => {
+      const gate = waits.get(route.request().postDataJSON().path);
+      if (gate === undefined) return route.continue();
+      const response = await route.fetch();
+      gate.arrived.resolve();
+      await gate.release.promise;
+      if (gate.superseded) {
+        await route.abort().catch(() => {});
+      } else {
+        await route.fulfill({ response });
+      }
+    });
+    const hold = (name) => {
+      const gate = { arrived: Promise.withResolvers(), release: Promise.withResolvers(), superseded: false };
+      waits.set(name, gate);
+      return gate;
+    };
+    const controls = ['Symbol Outline', 'Side by Side', 'Inline', 'Wrap', 'Risk Analysis', 'Code Guidance'];
+    await page.setViewportSize({ width: 2048, height: 1128 });
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await row('bundle\\.ts').click();
+    await page.locator('.text-diff').waitFor();
+    await button('Find in Diff').waitFor();
+    const outline = await button('Symbol Outline').elementHandle();
+    const layout = await button('Side by Side').elementHandle();
+    const left = await outline.boundingBox();
+    const right = await layout.boundingBox();
+    await capture(page, 'GB2-FN6VPH-ready-2048');
+
+    const text = hold('long.txt');
+    await row('long\\.txt').click();
+    await text.arrived.promise;
+    try {
+      await loading.waitFor();
+      await toolbar.getByRole('heading', { name: 'long.txt', exact: true }).waitFor();
+      assert.deepEqual(await button('Symbol Outline').boundingBox(), left);
+      assert.deepEqual(await button('Side by Side').boundingBox(), right);
+      assert(await button('Side by Side').evaluate((control, previous) => control === previous, layout));
+      for (const width of [2048, 940, 390, 1440]) {
+        await page.setViewportSize({ width, height: width === 2048 ? 1128 : 900 });
+        if (width === 390) {
+          await button('More Tools').click();
+          const menu = page.getByRole('menu', { name: 'More Tools', exact: true }).and(page.locator(':popover-open'));
+          for (const name of [...controls, 'Find in Diff']) {
+            const role = ['Side by Side', 'Inline', 'Wrap', 'Risk Analysis', 'Code Guidance'].includes(name)
+              ? 'menuitemcheckbox'
+              : 'menuitem';
+            assert(await menu.getByRole(role, { name, exact: true }).isDisabled(), name);
+          }
+          assert(await menu.getByRole('menuitem', { name: 'Settings', exact: true }).isEnabled());
+          await capture(page, 'GB2-FN6VPH-loading-more-tools-390');
+          await page.keyboard.press('Escape');
+          await menu.waitFor({ state: 'hidden' });
+        } else {
+          for (const name of [...controls, 'Find in Diff']) {
+            await button(name).waitFor();
+            assert(await button(name).isDisabled(), name);
+          }
+          assert(await button('Settings').isEnabled());
+        }
+        assert(await button('Previous File Visit').isEnabled());
+        await page.keyboard.press('Control+f');
+        assert.equal(await toolbar.getByRole('searchbox', { name: 'Find in Diff' }).count(), 0);
+        await capture(page, `GB2-FN6VPH-loading-text-${width}`);
+      }
+
+      // An intervening selection keeps the same retained controls until the image is ready.
+      const image = hold('mark.svg');
+      await row('mark\\.svg').click();
+      await image.arrived.promise;
+      try {
+        assert(await button('Side by Side').isDisabled());
+      } finally {
+        image.release.resolve();
+      }
+      await toolbar.getByRole('group', { name: 'Image Comparison', exact: true }).waitFor();
+      assert(await button('Add Region Comment').isEnabled());
+      text.superseded = true;
+    } finally {
+      text.release.resolve();
+    }
+
+    const back = hold('bundle.ts');
+    await row('bundle\\.ts').click();
+    await back.arrived.promise;
+    try {
+      await loading.waitFor();
+      assert(await button('Add Region Comment').isDisabled());
+      assert(await button('Zoom In').isDisabled());
+      assert(await button('Settings').isEnabled());
+      await capture(page, 'GB2-FN6VPH-loading-image-controls-1440');
+    } finally {
+      back.release.resolve();
+    }
+    await page.locator('.text-diff').waitFor();
+    assert(await button('Symbol Outline').isEnabled());
+    await button('Inline').click();
+    await page.locator('.text-diff[data-layout="inline"]').waitFor();
+    await page.keyboard.press('Control+f');
+    const find = toolbar.getByRole('searchbox', { name: 'Find in Diff' });
+    await find.fill('revision');
+    const nextFile = hold('long.txt');
+    await row('long\\.txt').click();
+    await nextFile.arrived.promise;
+    try {
+      await loading.waitFor();
+      assert(await find.isDisabled());
+      assert.equal(await find.getAttribute('contenteditable'), 'false');
+      assert.equal(await find.innerText(), 'revision');
+      assert(await button('Previous Match').isDisabled());
+      assert(await button('Next Match').isDisabled());
+      await capture(page, 'GB2-FN6VPH-loading-open-find-1440');
+    } finally {
+      nextFile.release.resolve();
+    }
+    await page.locator('.text-diff').waitFor();
+    assert(await find.isEditable());
+    assert.equal(await find.innerText(), 'revision');
+  });
+});
+
 // GB2-8T670B: narrow widths keep one toolbar row, put the secondary tools in More Tools and start inline.
 test('GB2-8T670B narrow widths collapse the secondary tools and default to inline', { timeout: 90_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
@@ -4719,9 +4849,8 @@ test(
       await target.waitFor();
       assert.equal(await target.getAttribute('data-before-line'), '1');
       await page.getByRole('treeitem', { name: /notes\.md/u }).click();
-      await outlineButton.waitFor();
+      await outlineButton.and(page.locator('[title*="Rust, TypeScript, JavaScript and Python"]')).waitFor();
       assert.equal(await outlineButton.isDisabled(), true);
-      assert.match((await outlineButton.getAttribute('title')) ?? '', /Rust, TypeScript, JavaScript and Python/u);
     });
   },
 );

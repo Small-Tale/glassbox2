@@ -193,6 +193,10 @@ Progress is tracked per file.
 Previous File Visit and Next File Visit sit before the filename in the comparison toolbar (`GB2-PN1BAW`).
 Symbol Outline follows those controls and sits immediately before the filename when shown (`GB2-ECR1PB`).
 On compact widths, open Symbol Outline from More Tools.
+While another file loads in the same review, its filename replaces the previous
+one and the previous comparison controls stay in place. Settings and file
+history remain available. Controls that depend on the file stay disabled until
+Glassbox knows what the new file supports (`GB2-FN6VPH`).
 Use Command-`[` or Command-`]` on macOS, or Alt-Left and Alt-Right
 on Windows and Linux. Each visit remembers its vertical comparison
 scroll and horizontal text scroll. Visiting another file after moving

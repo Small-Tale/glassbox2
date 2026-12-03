@@ -21,6 +21,7 @@ export function SymbolOutlineActionDemo() {
         ),
         overflow: <Toolbar label="Symbol Outline" trailing={<SymbolOutlineAction id={id} enabled />} />,
         empty: <SymbolOutlineAction id="outline-disabled" enabled={false} />,
+        loading: <SymbolOutlineAction id="outline-loading" enabled={false} disabledReason="Loading comparison" />,
         viewport: { width: 'compact' },
       })}
       {resetDemo(id)}

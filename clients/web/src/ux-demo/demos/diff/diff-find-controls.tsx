@@ -51,6 +51,15 @@ export function DiffFindControlsDemo() {
           <TextDiff hunks={hunks} path="src/lookup.ts" state={diffState} find={found} />
         </List>
       </CatalogExample>
+      <CatalogExample label="Loading Comparison" viewport={{ width: 'medium' }}>
+        <DiffFindControls
+          id={`${id}-loading`}
+          state={find}
+          readout=""
+          matches={0}
+          disabledReason="Loading comparison"
+        />
+      </CatalogExample>
       {comparisonContentExamples({ empty: false })}
     </CatalogExampleStack>
   );

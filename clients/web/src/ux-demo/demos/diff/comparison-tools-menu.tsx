@@ -31,6 +31,7 @@ export function ComparisonToolsMenuDemo() {
                   icon: ListTree,
                   iconName: 'list-tree',
                   disabled: true,
+                  disabledReason: 'Symbol Outline is unavailable for this file.',
                 },
               ]}
             />

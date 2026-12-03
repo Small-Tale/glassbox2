@@ -11,7 +11,15 @@ const actions = [
   { mode: 'guidance', icon: Compass, name: 'compass' },
 ] as const;
 
-export function AnalysisControls({ id, state }: { id: string; state: AnalysisState }) {
+export function AnalysisControls({
+  id,
+  state,
+  disabledReason,
+}: {
+  id: string;
+  state: AnalysisState;
+  disabledReason?: string;
+}) {
   return (
     <>
       {actions.map(({ mode, icon, name }) => (
@@ -19,7 +27,8 @@ export function AnalysisControls({ id, state }: { id: string; state: AnalysisSta
           <ToolbarButton
             action={`${id}:${mode}`}
             ariaLabel={labels[mode]}
-            title={labels[mode]}
+            title={disabledReason ?? labels[mode]}
+            disabled={disabledReason !== undefined}
             pressed={state.modes[mode].enabled.value}
             icon={<LucideIcon icon={icon} name={name} />}
           />

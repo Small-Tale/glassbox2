@@ -13,12 +13,14 @@ export function MediaDiffToolbar({
   state,
   allowRegions = true,
   settings,
+  disabledReason,
 }: {
   id: string;
   images: MediaDiffImages;
   state: MediaDiffState;
   allowRegions?: boolean;
   settings?: SafeHtml;
+  disabledReason?: string;
 }) {
   return (
     <>
@@ -29,8 +31,9 @@ export function MediaDiffToolbar({
             <ToolbarButton
               action={`${id}:${key}`}
               pressed={state.mode.value === key}
+              disabled={disabledReason !== undefined}
               ariaLabel={label}
-              title={label}
+              title={disabledReason ?? label}
               icon={<LucideIcon icon={icon} name={name} />}
             />
           ))}
@@ -40,24 +43,29 @@ export function MediaDiffToolbar({
         <ToolbarControlGroup label="Image Tools" content="icon">
           <ToolbarButton
             action={`${id}:out`}
-            disabled={state.zoom.value <= 100}
+            disabled={disabledReason !== undefined || state.zoom.value <= 100}
             ariaLabel="Zoom Out"
-            title="Zoom Out"
+            title={disabledReason ?? 'Zoom Out'}
             icon={<LucideIcon icon={ZoomOut} name="zoom-out" />}
           />
           <ToolbarButton
             action={`${id}:in`}
-            disabled={state.zoom.value >= 400}
+            disabled={disabledReason !== undefined || state.zoom.value >= 400}
             ariaLabel="Zoom In"
-            title="Zoom In"
+            title={disabledReason ?? 'Zoom In'}
             icon={<LucideIcon icon={ZoomIn} name="zoom-in" />}
           />
           <ToolbarButton
             action={`${id}:region`}
             pressed={state.drawing.value}
             ariaLabel="Add Region Comment"
-            title="Add Region Comment"
-            disabled={!allowRegions || state.mode.value === 'difference' || state.mode.value === 'slice'}
+            title={disabledReason ?? 'Add Region Comment'}
+            disabled={
+              disabledReason !== undefined ||
+              !allowRegions ||
+              state.mode.value === 'difference' ||
+              state.mode.value === 'slice'
+            }
             icon={<LucideIcon icon={Scan} name="scan" />}
           />
         </ToolbarControlGroup>

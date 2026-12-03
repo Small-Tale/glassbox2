@@ -1,0 +1,203 @@
+import { Button } from '@kerfjs/ui/button';
+import { EmptyState } from '@kerfjs/ui/empty-state';
+import { LucideIcon } from '@kerfjs/ui/lucide-icon';
+import { GitCompareArrows } from 'lucide';
+
+import type { AnalysisState } from '../components/analysis/analysis-state.js';
+import { type createContextExpansion, diffBlocks } from '../components/diff/context-expansion.js';
+import { findReadout, findResult, type FindState } from '../components/diff/diff-find.js';
+import { MediaDiff, type MediaDiffState, wireMediaDiff } from '../components/diff/media-diff.js';
+import type { selectedDiff } from '../components/diff/selected-diff.js';
+import { TextDiff, type TextDiffState, wireContextExpander } from '../components/diff/text-diff.js';
+import type { createDiscussionState } from '../components/discussion/discussion-state.js';
+import { LineCommentAction } from '../components/discussion/line-comment-action.js';
+import { LineDiscussion } from '../components/discussion/line-discussion.js';
+import {
+  type Definition,
+  includesDefinition,
+  supportsDefinitions,
+} from '../components/review/definition-navigation.js';
+import type { ReviewFile, ReviewSourceState } from '../components/review/review-source.js';
+import type { ComparisonToolbarContent } from './comparison-toolbar.js';
+
+type ComparisonViewOptions = {
+  source: ReviewSourceState;
+  sourceDialogId: string;
+  diff: ReturnType<typeof selectedDiff>;
+  textDiff: TextDiffState;
+  mediaDiff: MediaDiffState;
+  mediaId: string;
+  diffContext: ReturnType<typeof createContextExpansion>;
+  contextId: string;
+  find: FindState;
+  discussion: ReturnType<typeof createDiscussionState>;
+  analysis: AnalysisState;
+};
+
+export function createComparisonView({
+  source,
+  sourceDialogId,
+  diff,
+  textDiff,
+  mediaDiff,
+  mediaId,
+  diffContext,
+  contextId,
+  find,
+  discussion,
+  analysis,
+}: ComparisonViewOptions) {
+  function render(file: ReviewFile | undefined, index: number | undefined, definition: Definition | undefined) {
+    const result = diff.result.value;
+    const review = source.review.value;
+    const snapshot =
+      definition !== undefined &&
+      (definition.index === null ||
+        definition.index !== index ||
+        result?.kind !== 'text' ||
+        result.revision !== definition.diff_revision ||
+        !includesDefinition(result.hunks, definition));
+    const threads =
+      result?.kind === 'text'
+        ? discussion.threads.value.filter(
+            ({ anchor }) => anchor.path === file?.path && anchor.revision === result.revision,
+          )
+        : [];
+    const threadMap = new Map<string, typeof threads>();
+    for (const thread of threads) {
+      if (thread.anchor.target.kind !== 'line') continue;
+      const key = `${thread.anchor.side}:${thread.anchor.target.start}`;
+      const existing = threadMap.get(key);
+      if (existing === undefined) threadMap.set(key, [thread]);
+      else existing.push(thread);
+    }
+    let comparison = (
+      <EmptyState
+        title={review === null ? 'No Review Open' : 'No File Selected'}
+        // GB2-WYTJSX: an empty comparison says how to start; a notice from a followed link keeps priority.
+        detail={
+          review === null
+            ? 'Open a Git repository or compare two files to start.'
+            : source.fileActionStatus.value === ''
+              ? 'Choose a changed file in the list.'
+              : source.fileActionStatus.value
+        }
+        icon={<LucideIcon icon={GitCompareArrows} name="git-compare-arrows" />}
+        action={
+          review === null ? (
+            <Button tone="brand" action={`${sourceDialogId}:open`} ariaHasPopup="dialog">
+              Choose Comparison
+            </Button>
+          ) : null
+        }
+      />
+    );
+    let toolbarContent: ComparisonToolbarContent | undefined;
+    if (snapshot) {
+      comparison = <TextDiff hunks={[]} path={definition.path} state={textDiff} definition={definition} snapshot />;
+    } else if (file !== undefined) {
+      switch (result?.kind) {
+        case 'text': {
+          const diagram = diff.showDiagram.value ? diff.diagram.value : null;
+          if (diagram !== null) {
+            comparison = <MediaDiff id={mediaId} images={diagram} state={mediaDiff} />;
+            toolbarContent = { kind: 'media', images: diagram, diagram: true };
+            break;
+          }
+          const symbolsAvailable = source.activeSource.value?.kind === 'git' && supportsDefinitions(file.path);
+          const shown = diffBlocks(result.hunks, result.after_lines, diffContext.expansion.value);
+          const found = findResult(shown, find.query.value, find.current.value);
+          comparison =
+            result.hunks.length > 0 ? (
+              <TextDiff
+                hunks={result.hunks}
+                path={file.path}
+                state={textDiff}
+                context={{ id: contextId, total: result.after_lines, expansion: diffContext.expansion.value }}
+                find={found}
+                definition={definition}
+                symbols={symbolsAvailable}
+                lineControl={(side, line) => <LineCommentAction side={side} line={line} />}
+                rowContent={(before, after) => (
+                  <LineDiscussion
+                    threads={[...(threadMap.get(`before:${before}`) ?? []), ...(threadMap.get(`after:${after}`) ?? [])]}
+                    active={discussion.threadId.value}
+                    highlightRisk={analysis.modes.risk.enabled.value}
+                  />
+                )}
+              />
+            ) : (
+              <EmptyState title="No Text Changes" />
+            );
+          toolbarContent = {
+            kind: 'text',
+            diagramAvailable: result.diagram === true,
+            symbolsAvailable,
+            readout: findReadout(found),
+            matches: found.matches.length,
+          };
+          if (diff.diagramPending.value || diff.diagramError.value !== '') {
+            comparison = (
+              <>
+                <p role="status">{diff.diagramPending.value ? 'Rendering diagram…' : diff.diagramError.value}</p>
+                {comparison}
+              </>
+            );
+          }
+          break;
+        }
+        case 'media': {
+          const regions = discussion.threads.value.flatMap(({ anchor, id }) =>
+            anchor.target.kind === 'image_region' &&
+            anchor.path === file.path &&
+            anchor.revision === result[anchor.side]?.revision
+              ? [{ side: anchor.side, target: anchor.target, id }]
+              : [],
+          );
+          comparison = <MediaDiff id={mediaId} images={result} state={mediaDiff} regions={regions} />;
+          toolbarContent = { kind: 'media', images: result, diagram: false };
+          break;
+        }
+        case 'unavailable_lfs':
+          comparison = (
+            <EmptyState
+              title="Git LFS Media Unavailable"
+              detail="The original object is unavailable in the local cache."
+            />
+          );
+          break;
+        case 'binary':
+          comparison = <EmptyState title="Binary File Changed" />;
+          break;
+        case 'error':
+          comparison = <EmptyState title="Could Not Open File" detail={result.message} />;
+          break;
+        case 'loading':
+        case undefined:
+          {
+            comparison = <EmptyState title="Loading Comparison" />;
+            const pending = diff.pendingToolbar.value;
+            if (pending?.kind === 'text') {
+              toolbarContent = { ...pending, symbolsAvailable: false, readout: '', matches: 0 };
+            } else if (pending !== null) {
+              toolbarContent = pending;
+            }
+            break;
+          }
+          break;
+      }
+    }
+    return { comparison, toolbarContent, snapshot };
+  }
+
+  function wire(root: HTMLElement, onRegion: Parameters<typeof wireMediaDiff>[3]) {
+    const context = wireContextExpander(root, contextId, (gap, direction) => void diffContext.expand(gap, direction));
+    const media = wireMediaDiff(root, mediaId, mediaDiff, onRegion);
+    return () => {
+      media();
+      context();
+    };
+  }
+
+  return { render, wire };
+}

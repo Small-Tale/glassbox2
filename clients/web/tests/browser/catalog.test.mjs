@@ -429,15 +429,18 @@ test('HS2-30ZEFE GB2-J6MY0M the spaced Diff Find Controls demo searches its diff
         await specimen.screenshot({ path: join(output, `GB2-J6MY0M-find-${width}.png`), animations: 'disabled' });
       }
     }
-    const next = demo.getByRole('button', { name: 'Next Match', exact: true });
+    const next = specimen.getByRole('button', { name: 'Next Match', exact: true });
     assert.equal(await next.count(), 0);
     await page.keyboard.press('Control+f');
-    const field = demo.getByRole('searchbox', { name: 'Find in Diff' });
+    const field = specimen.getByRole('searchbox', { name: 'Find in Diff' });
     await field.waitFor();
     assert.equal(await next.isDisabled(), true);
     await assertSpacing(3);
     await page.keyboard.type('needle');
     await demo.getByText('1 of 6', { exact: true }).first().waitFor();
+    const pending = demo.getByRole('region', { name: 'Loading Comparison', exact: true });
+    const pendingField = pending.getByRole('searchbox', { name: 'Find in Diff' });
+    assert(await pendingField.isDisabled());
     // Six matches; the two context lines show on both sides of the split layout, so eight marks.
     assert.equal(await marks.count(), 8);
     assert.equal(await demo.locator('mark[data-find="current"]').count(), 2, 'the first match is on a context line');
