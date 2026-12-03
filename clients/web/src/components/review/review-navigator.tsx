@@ -315,6 +315,7 @@ export function ReviewNavigator({
             <TextField
               type="search"
               size="compact"
+              shape="pill"
               ariaLabel="Filter Changed Files"
               name="review-filter"
               placeholder="Filter Changed Files"

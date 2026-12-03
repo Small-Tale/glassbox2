@@ -680,6 +680,53 @@ test(
   },
 );
 
+test('GB2-QFKJXZ the pill-shaped Changed Files search keeps its filter behavior', async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    const field = page.getByRole('searchbox', { name: 'Filter Changed Files', exact: true });
+    const row = (name) => page.getByRole('treeitem', { name });
+    await page.setViewportSize({ width: 2048, height: 1128 });
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await button('Open Comparison').click();
+    await row(/bundle\.ts/u).click();
+    await page.locator('.text-diff').waitFor();
+    await capture(page, 'GB2-QFKJXZ-filter-idle-2048');
+
+    for (const width of [2048, 940, 390, 1440]) {
+      await page.setViewportSize({ width, height: width === 2048 ? 1128 : 900 });
+      if (width === 390) await button('Show Files').click();
+      await field.fill('bundle');
+      await row(/bundle\.ts/u).waitFor();
+      await row(/long\.txt/u).waitFor({ state: 'hidden' });
+      assert.equal(await field.inputValue(), 'bundle');
+      assert(
+        await field.evaluate((input) => {
+          const box = input.parentElement;
+          const style = getComputedStyle(box);
+          return (
+            input.type === 'search' &&
+            document.activeElement === input &&
+            box.clientWidth > box.clientHeight &&
+            Number.parseFloat(style.borderTopLeftRadius) >= box.getBoundingClientRect().height / 2 &&
+            Number.parseFloat(style.outlineWidth) > 0
+          );
+        }),
+        `the compact search keeps a fitted pill and focus outline at ${width}px`,
+      );
+      await capture(page, `GB2-QFKJXZ-filter-focused-${width}`);
+      await field.fill('missing-file');
+      await page.getByText('No Matching Files', { exact: true }).waitFor();
+      await field.fill('');
+      await row(/long\.txt/u).waitFor();
+      assert.equal(await field.inputValue(), '');
+    }
+    await chooseDarkAppearance(page);
+    await field.focus();
+    await capture(page, 'GB2-QFKJXZ-filter-dark-1440');
+  });
+});
+
 test('changed-file clipboard preserves spaces and paths for deleted Git entries', { timeout: 60_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
     const live = 'source with spaces.txt';

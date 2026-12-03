@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Give Filter Changed Files a pill shape (`GB2-QFKJXZ`).
 - Keep comparison toolbar controls in place while the next file loads (`GB2-FN6VPH`).
 - Show Mark Reviewed and Mark as Unreviewed as ordinary commands in File Actions (`GB2-TDFRCB`).
 - Give Share Feedback a visible label and blue primary treatment at the right end of the footer (`GB2-EDHX7F`).
