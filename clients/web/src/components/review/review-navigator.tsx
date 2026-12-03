@@ -1,20 +1,22 @@
 import '@kerfjs/ui/list-item.css';
+import '@kerfjs/ui/popup-menu/register';
 import './review-navigator.css';
 
 import { Badge } from '@kerfjs/ui/badge';
 import { Button } from '@kerfjs/ui/button';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
+import { openPopupMenuAt, PopupMenu, type PopupMenuEntry } from '@kerfjs/ui/popup-menu';
 import { ProgressBar } from '@kerfjs/ui/progress-bar';
 import { Row } from '@kerfjs/ui/row';
 import { SegmentedControl } from '@kerfjs/ui/segmented-control';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { Text } from '@kerfjs/ui/text';
 import { TextField } from '@kerfjs/ui/text-field';
-import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
+import { ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
 import { TreeList, type TreeListNode } from '@kerfjs/ui/tree-list';
 import { wireTreeList } from '@kerfjs/ui/wire-tree-list';
-import { ArrowLeftRight, Check, CircleAlert, Copy, ExternalLink, FolderOpen, Link } from 'lucide';
+import { ArrowLeftRight, Check, CircleAlert, Copy, Ellipsis, ExternalLink, Eye, FolderOpen, Link } from 'lucide';
 
 import type { AnalysisState } from '../analysis/analysis-state.js';
 import { type FileOrder, orderFiles } from './file-order.js';
@@ -38,6 +40,45 @@ const fileActions = [
   { action: 'reveal', label: 'Reveal in File Manager', icon: FolderOpen, name: 'folder-open' },
   { action: 'open', label: 'Open in Default Editor', icon: ExternalLink, name: 'external-link' },
 ] satisfies readonly { action: FileAction; label: string; icon: typeof Link; name: string }[];
+
+function fileActionItems(state: ReviewSourceState, progress: ReviewProgress | undefined): PopupMenuEntry[] {
+  const source = state.activeSource.value;
+  const selected = state.selected.value;
+  const file = selected === undefined ? undefined : state.review.value?.files[selected];
+  const items: PopupMenuEntry[] = fileActions.map(({ action, label, icon, name }) => ({
+    label,
+    value: action,
+    disabled: file === undefined || source === null || (source.kind === 'difftool' && action !== 'copy_relative'),
+    icon: <LucideIcon icon={icon} name={name} />,
+  }));
+  if (progress !== undefined) {
+    items.unshift({
+      label: 'Mark Reviewed',
+      value: 'toggle-reviewed',
+      checked: file !== undefined && progress.files.value.get(file.path) === 'reviewed',
+      disabled: file === undefined || !progress.ready(),
+      icon: <LucideIcon icon={Eye} name="eye" />,
+    });
+  }
+  return items;
+}
+
+export function renderReviewFileActions(id: string, state: ReviewSourceState, progress?: ReviewProgress) {
+  if (state.review.value === null || state.review.value.files.length === 0) return null;
+  return (
+    <ToolbarControlGroup label="File Actions" appearance="borderless" content="icon" single nestedDropdown>
+      <PopupMenu
+        label="File Actions"
+        icon={<LucideIcon icon={Ellipsis} name="ellipsis" />}
+        caret={false}
+        placement="bottom-end"
+        disabled={state.selected.value === undefined}
+        items={fileActionItems(state, progress)}
+        rootAttributes={{ 'data-review-file-actions': id }}
+      />
+    </ToolbarControlGroup>
+  );
+}
 
 type Folder = { folders: Map<string, Folder>; files: TreeListNode[] };
 
@@ -296,36 +337,6 @@ export function ReviewNavigator({
           ) : null}
           {selection === undefined ? null : (
             <>
-              <ToolbarControlGroup
-                label="Selected File Actions"
-                content="icon"
-                overflow="wrap"
-                sizing="fill"
-                placement="center"
-              >
-                {progress === undefined ? null : (
-                  <ToolbarButton
-                    action="review-progress-toggle"
-                    pressed={marks.get(review.files[selection]?.path ?? '') === 'reviewed'}
-                    disabled={!progress.ready()}
-                    ariaLabel="Mark Reviewed"
-                    title="Mark Reviewed"
-                    icon={<LucideIcon icon={Check} name="check" />}
-                  />
-                )}
-                {fileActions.map(({ action, label, icon, name }) => (
-                  <ToolbarButton
-                    action={`review-file-action:${action}`}
-                    ariaLabel={label}
-                    title={label}
-                    disabled={
-                      state.activeSource.value === null ||
-                      (state.activeSource.value.kind === 'difftool' && action !== 'copy_relative')
-                    }
-                    icon={<LucideIcon icon={icon} name={name} />}
-                  />
-                ))}
-              </ToolbarControlGroup>
               {state.activeSource.value?.kind === 'difftool' ? (
                 <Text flush>Git difftool inputs do not identify a live file.</Text>
               ) : null}
@@ -340,6 +351,14 @@ export function ReviewNavigator({
         </div>
       )}
       {fileList}
+      {fileList === null ? null : (
+        <PopupMenu
+          context
+          label="File Actions"
+          items={fileActionItems(state, progress)}
+          rootAttributes={{ 'data-review-file-actions': id, 'data-review-file-context': id }}
+        />
+      )}
     </div>
   );
 }
@@ -368,6 +387,57 @@ export function wireReviewNavigator(
   const { signal } = controller;
   const scope = (target: EventTarget | null): target is HTMLElement =>
     target instanceof HTMLElement && target.closest('.review-navigator')?.id === id;
+  const contextRow = (target: EventTarget | null) => {
+    const row =
+      target instanceof Element ? target.closest<HTMLElement>('[role="treeitem"][data-item-id^="file:"]') : null;
+    return scope(row) ? row : null;
+  };
+  const openFileContext = (row: HTMLElement, x: number, y: number) => {
+    const index = Number(row.dataset.itemId?.slice('file:'.length));
+    if (state.review.value?.files[index] === undefined) return;
+    if (state.selected.value !== index) {
+      state.fileActionStatus.value = '';
+      state.selected.value = index;
+    }
+    const menu = root.querySelector<HTMLElement>(`[data-review-file-context="${CSS.escape(id)}"]`);
+    if (menu !== null) openPopupMenuAt(menu, x, y, { opener: row });
+  };
+
+  root.addEventListener(
+    'contextmenu',
+    (event) => {
+      const row = contextRow(event.target);
+      if (row === null) return;
+      event.preventDefault();
+      openFileContext(row, event.clientX, event.clientY);
+    },
+    { signal },
+  );
+  root.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+      const row = contextRow(event.target);
+      if (row === null) return;
+      event.preventDefault();
+      const { left, bottom } = row.getBoundingClientRect();
+      openFileContext(row, left, bottom);
+    },
+    { signal },
+  );
+  root.addEventListener(
+    'kui-menu-select',
+    (event) => {
+      if (!(event.target instanceof HTMLElement) || event.target.dataset.reviewFileActions !== id) return;
+      if (!(event instanceof CustomEvent)) return;
+      const detail: unknown = event.detail;
+      if (typeof detail !== 'object' || detail === null || !('value' in detail)) return;
+      if (detail.value === 'toggle-reviewed') onToggleReviewed?.();
+      const fileAction = fileActions.find((item) => item.action === detail.value);
+      if (fileAction !== undefined) void state.runFileAction(fileAction.action);
+    },
+    { signal },
+  );
 
   root.addEventListener(
     'input',
@@ -386,13 +456,10 @@ export function wireReviewNavigator(
       const control = event.target.closest<HTMLElement>('[data-action]');
       if (!scope(control)) return;
       const action = control.dataset.action;
-      if (action === 'review-progress-toggle') onToggleReviewed?.();
       if (action === 'review-file-order') {
         const value = control.dataset.segmentValue;
         if (value === 'path' || value === 'risk' || value === 'narrative') onOrder?.(value);
       }
-      const fileAction = fileActions.find((item) => action === `review-file-action:${item.action}`);
-      if (fileAction !== undefined) void state.runFileAction(fileAction.action);
       const rowId = control.dataset.itemId ?? control.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
       if (rowId === undefined) return;
       if (action === 'review-file-select' && rowId.startsWith('file:')) {

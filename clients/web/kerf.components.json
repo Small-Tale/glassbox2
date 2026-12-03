@@ -230,6 +230,9 @@
           "name": "ReviewNavigator"
         },
         {
+          "name": "renderReviewFileActions"
+        },
+        {
           "name": "renderReviewProgressFooter"
         },
         {
@@ -260,7 +263,7 @@
               "returnsDisposer": true
             }
           ],
-          "obligations": ["Wire filtering, file selection, and keyboard navigation."]
+          "obligations": ["Wire filtering, file selection, keyboard navigation, and both file action menus."]
         },
         "responsive": {
           "owner": "component",
@@ -299,6 +302,7 @@
           "button",
           "empty-state",
           "lucide-icon",
+          "popup-menu",
           "progress-bar",
           "row",
           "segmented-control",

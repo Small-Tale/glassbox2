@@ -14,7 +14,7 @@
 - Put Symbol Outline between the file-visit controls and filename (`GB2-ECR1PB`).
 - Dismiss Symbol Outline with its header Close button or Escape (`GB2-G9DS96`).
 - Copy the analysis provider path from the icon beside it in AI Settings (`GB2-Q4G2JE`).
-- Align the selected file highlight with the Selected File Actions bar (`GB2-XQW0B6`).
+- Open changed-file commands from a row’s context menu or the sidebar toolbar’s File Actions menu (`GB2-AYPW18`).
 - Give Path, Risk and Narrative equal space in the file-order control (`GB2-BVA182`).
 - Find an existing Hot Sheet ticket from Recent, by ID, or by text when exporting review feedback (`GB2-EZ11TB`).
 - Dismiss Saved Reviews with its header Close button or Escape (`GB2-JBF9HY`).

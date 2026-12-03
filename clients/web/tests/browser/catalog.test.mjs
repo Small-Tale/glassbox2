@@ -7,7 +7,6 @@ import { resolveUxReviewProject } from '@kerfjs/ui/vite-ux-review';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-import { assertCenteredFileActions } from './selected-file-actions.mjs';
 import { assertSourceFormAlignment } from './source-form-alignment.mjs';
 
 let server;
@@ -658,37 +657,26 @@ test('HS2-FTEQVQ the Review Navigator demo shows marks and counts only reviewed 
     assert.equal(await rows('Changed Since Reviewed').count(), 1);
     assert.equal(await bar.getAttribute('aria-valuetext'), '1 of 4');
     assert(await bar.evaluate((element) => element.closest('footer') !== null));
-    const mark = example.getByRole('button', { name: 'Mark Reviewed', exact: true });
-    await mark.waitFor();
-    const fileActions = example.getByRole('group', { name: 'Selected File Actions', exact: true });
-    // GB2-XQW0B6: the nested selected file and its toolbar use one shared inline gutter.
+    const toolbar = example.getByRole('button', { name: 'File Actions', exact: true });
+    const menu = example.getByRole('menu', { name: 'File Actions', exact: true }).and(page.locator(':popover-open'));
+    const mark = menu.getByRole('menuitemcheckbox', { name: 'Mark Reviewed', exact: true });
     const selected = example.getByRole('treeitem', { selected: true });
     await selected.waitFor();
-    const row = await selected.boundingBox();
-    const toolbar = await fileActions.boundingBox();
-    assert(row && toolbar && row.width > 0);
-    assert(Math.abs(row.x - toolbar.x) <= 1);
-    assert(Math.abs(row.x + row.width - toolbar.x - toolbar.width) <= 1);
-    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
-    if (output !== undefined) {
-      await mkdir(output, { recursive: true });
-      await example.screenshot({ path: join(output, 'GB2-XQW0B6-selected-catalog-1200.png'), animations: 'disabled' });
-    }
     for (const width of [1200, 900, 400, 1200]) {
       await page.setViewportSize({ width, height: 800 });
-      await page.waitForFunction((expected) => window.innerWidth === expected, width);
-      await assertCenteredFileActions(fileActions, 1);
-      if (output !== undefined) {
-        await example.screenshot({
-          path: join(output, `GB2-6B3RH6-selected-catalog-${width}.png`),
-          animations: 'disabled',
-        });
-      }
+      await toolbar.click();
+      await mark.waitFor();
+      const bounds = await menu.boundingBox();
+      assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'hidden' });
     }
-    assert.equal(await mark.getAttribute('aria-pressed'), 'false');
+    await selected.click({ button: 'right' });
+    assert.equal(await mark.getAttribute('aria-checked'), 'false');
     await mark.click();
     await bar.and(page.locator('[aria-valuetext="2 of 4"]')).waitFor();
-    assert.equal(await mark.getAttribute('aria-pressed'), 'true');
+    await toolbar.click();
+    assert.equal(await mark.getAttribute('aria-checked'), 'true');
     await mark.click();
     await bar.and(page.locator('[aria-valuetext="1 of 4"]')).waitFor();
   });

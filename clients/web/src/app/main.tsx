@@ -74,6 +74,7 @@ import {
   reviewLinkUrl,
 } from '../components/review/review-link.js';
 import {
+  renderReviewFileActions,
   renderReviewProgressFooter,
   ReviewNavigator,
   wireReviewNavigator,
@@ -424,6 +425,7 @@ mount(root, () => {
             ordering={{ order: fileOrder, analysis }}
           />
         }
+        navigatorToolbar={renderReviewFileActions('glassbox-review-navigator', source, progress)}
         navigatorFooter={renderReviewProgressFooter(progress, review?.files.length ?? 0)}
         comparison={comparison}
         comparisonToolbar={comparisonToolbar ?? settings.group}

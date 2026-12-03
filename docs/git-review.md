@@ -137,9 +137,11 @@ supplies exactly one changed file (`HS2-Y8769S`).
 
 ## Changed-file actions
 
-Selecting a changed file exposes actions to copy its relative or absolute
-path, reveal it in the file manager, or open it in the system’s default
-application. The web and Tauri clients resolve absolute paths and desktop
+Open **File Actions** from the Changed Files toolbar for the selected file.
+Right-clicking a file or pressing Shift+F10 on its focused row selects that
+file and opens the same commands (`GB2-AYPW18`). Copy its relative or absolute
+path, reveal it in the file manager, or open it in the system’s default application.
+The web and Tauri clients resolve absolute paths and desktop
 actions through the shared local host. Git comparisons resolve the selected
 path under the repository’s working tree. Direct comparisons use the selected
 entry’s after side, falling back to the before side for deletions. The host
@@ -164,15 +166,14 @@ No file is hidden by an order: files the analysis did not reach stay listed afte
 with the reason, and an unavailable or failed analysis shows its message with every file under the unreached
 heading. Path returns to the folder tree. Selecting, filtering, reviewed marks and file actions work the same in
 every order. Risk and Narrative rows give the filename its own line, with the risk or step badge and detail beneath it.
-The selected file’s highlight shares the left and right edges of Selected File Actions in each order (`GB2-XQW0B6`).
 Hover over a filename to see its full path when the rail truncates it (`GB2-EAARSN`).
 
 ## Review progress
 
-Select a changed file and press Mark Reviewed (a check in the selected-file actions) to record that
+Select a changed file and choose **Mark Reviewed** from File Actions to record that
 you have reviewed it (`HS2-FTEQVQ`). A reviewed file shows a check beside its status badge, and the
 navigator's fixed footer shows Files Reviewed with a count such as "1 of 12" while the list scrolls
-(`GB2-B9XP5J`). Pressing the button again
+(`GB2-B9XP5J`). Choosing Mark Reviewed again
 clears the mark. Only per-file progress is tracked; there is no review-complete state.
 
 - A mark belongs to the comparison it was made in, identified the way saved reviews identify it, and

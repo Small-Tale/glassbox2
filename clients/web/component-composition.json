@@ -1434,6 +1434,9 @@
           "name": "ReviewNavigator"
         },
         {
+          "name": "renderReviewFileActions"
+        },
+        {
           "name": "renderReviewProgressFooter"
         },
         {
@@ -1471,7 +1474,7 @@
           }
         ],
         "obligations": [
-          "Wire filtering, file selection, and keyboard navigation."
+          "Wire filtering, file selection, keyboard navigation, and both file action menus."
         ]
       },
       "responsive": {

@@ -24,6 +24,7 @@ interface ReviewWorkbenchProps {
   comparisonTitle: string;
   inspectorTitle: string;
   navigator: SafeHtml;
+  navigatorToolbar?: SafeHtml | null;
   navigatorFooter?: SafeHtml | null;
   comparison: SafeHtml;
   comparisonNavigation?: SafeHtml;
@@ -43,6 +44,7 @@ export function ReviewWorkbench({
   comparisonTitle,
   inspectorTitle,
   navigator,
+  navigatorToolbar,
   navigatorFooter,
   comparison,
   comparisonNavigation,
@@ -91,6 +93,7 @@ export function ReviewWorkbench({
           toolbar: {
             label: 'Changed Files',
             title: <ToolbarText text={projectTitle} size="xlarge-fixed" headingLevel={2} />,
+            trailing: navigatorToolbar,
             toggle: { name: 'Files', action: `${id}:files` },
           },
           content: navigator,

@@ -1,10 +1,12 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 import { Pane } from '@kerfjs/ui/pane';
+import { Toolbar } from '@kerfjs/ui/toolbar';
 import { signal } from 'kerfjs';
 
 import { createAnalysisState } from '../../../components/analysis/analysis-state.js';
 import type { FileOrder } from '../../../components/review/file-order.js';
 import {
+  renderReviewFileActions,
   renderReviewProgressFooter,
   ReviewNavigator,
   wireReviewNavigator,
@@ -80,11 +82,19 @@ export function ReviewNavigatorDemo() {
   return (
     <CatalogExampleStack label="Review Navigator" rootAttributes={{ 'data-demo': 'review-navigator' }}>
       <CatalogExample label="Git Changed Files" viewport={{ width: 'sidebar' }}>
-        <ReviewNavigator id={id} sourceDialogId={`${id}-source`} state={state} />
+        <Pane header={<Toolbar label="Changed Files" trailing={renderReviewFileActions(id, state)} />}>
+          <ReviewNavigator id={id} sourceDialogId={`${id}-source`} state={state} />
+        </Pane>
         <SourceDialog id={`${id}-source`} state={state} />
       </CatalogExample>
       <CatalogExample label="Review Progress" viewport={{ width: 'sidebar', height: 'medium' }}>
-        <Pane fill footer={renderReviewProgressFooter(progress, progressState.review.value?.files.length ?? 0)}>
+        <Pane
+          fill
+          header={
+            <Toolbar label="Changed Files" trailing={renderReviewFileActions(progressId, progressState, progress)} />
+          }
+          footer={renderReviewProgressFooter(progress, progressState.review.value?.files.length ?? 0)}
+        >
           <ReviewNavigator
             id={progressId}
             sourceDialogId={`${progressId}-source`}
@@ -95,7 +105,12 @@ export function ReviewNavigatorDemo() {
         <SourceDialog id={`${progressId}-source`} state={progressState} />
       </CatalogExample>
       <CatalogExample label="Risk and Narrative Order" viewport={{ width: 'sidebar' }}>
-        <Pane footer={renderReviewProgressFooter(orderProgress, orderState.review.value?.files.length ?? 0)}>
+        <Pane
+          header={
+            <Toolbar label="Changed Files" trailing={renderReviewFileActions(orderId, orderState, orderProgress)} />
+          }
+          footer={renderReviewProgressFooter(orderProgress, orderState.review.value?.files.length ?? 0)}
+        >
           <ReviewNavigator
             id={orderId}
             sourceDialogId={`${orderId}-source`}

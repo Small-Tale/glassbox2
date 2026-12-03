@@ -60,6 +60,7 @@ const flowRoles = [
   'heading',
   'img',
   'menuitem',
+  'menuitemcheckbox',
   'combobox',
   'option',
 ];
