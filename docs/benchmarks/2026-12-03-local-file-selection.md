@@ -77,3 +77,59 @@ and revision, list tracked and untracked changes, read the original content,
 and generate the selected text patch. These debug-host measurements still
 exceed a 100 ms median click-to-frame target. `GB2-SRCE0A` tracks a comparison
 with an optimized host build and measurement of the remaining Git work.
+
+## Debug and optimized host comparison
+
+`GB2-SRCE0A` compared the debug and Cargo release builds of the same host
+sources (`c93de9d`) using the same Workbench assets on arm64 macOS 27.2.1
+with Apple Git 2.54.0. For each tracked fixture, four fresh hosts per build
+served ten file selections each. The builds alternated in debug, release,
+release, debug order. Click-to-frame measures the first animation-frame
+callback after the selected file appears in the DOM. Each timing is in
+milliseconds.
+
+| Changed files | Host build | Samples | Request to first byte, median | Response to diff DOM, median | Click to frame, median | Click to frame, p90 |
+| ------------- | ---------- | ------: | ----------------------------: | ---------------------------: | ---------------------: | ------------------: |
+| 4 tracked     | Debug      |      40 |                          90.0 |                          5.7 |                  113.1 |               132.3 |
+| 4 tracked     | Release    |      40 |                          88.9 |                          5.8 |                  110.2 |               122.1 |
+| 132 tracked   | Debug      |      40 |                         100.2 |                          9.0 |                  127.3 |               146.0 |
+| 132 tracked   | Release    |      40 |                          99.8 |                          9.1 |                  127.0 |               162.0 |
+
+The near-equal paired medians indicate that optimizing the Rust host alone
+does little for these fixtures. Both release medians exceed 100 ms. Compare
+builds within this run since the earlier debug baseline ran under different
+machine load.
+
+Separate sequential loopback requests avoided concurrent Workbench activity.
+Two fresh hosts per build and fixture served eight requests each, first with
+ordinary Git and again with a temporary timing shim. Across 128 requests,
+each fixture and file pair returned byte-identical bodies. The shim recorded elapsed time
+from immediately before launching Git to its exit. The remainder includes
+shim startup and logging, server work, HTTP handling, and scheduling. It is
+an upper bound for time outside the measured Git subprocesses.
+
+| Changed files | Host build | Plain HTTP, median | Traced HTTP, median | Git time per request, median | Remainder, median |
+| ------------- | ---------- | -----------------: | ------------------: | ---------------------------: | ----------------: |
+| 4 tracked     | Debug      |               92.0 |               103.0 |                         85.1 |              18.0 |
+| 4 tracked     | Release    |               88.6 |               104.0 |                         87.5 |              16.3 |
+| 132 tracked   | Debug      |               85.5 |               107.0 |                         89.1 |              18.1 |
+| 132 tracked   | Release    |               87.5 |               105.5 |                         89.5 |              16.2 |
+
+Every traced request made six Git calls in the same order. Git accounted
+for about 84–85% of the traced release request median.
+
+| Git operation                    | 4 tracked, release median | 132 tracked, release median |
+| -------------------------------- | ------------------------: | --------------------------: |
+| Resolve repository root          |                      13.6 |                        13.3 |
+| Resolve HEAD                     |                      13.9 |                        13.8 |
+| List tracked changes             |                      16.2 |                        19.4 |
+| List untracked files             |                      14.8 |                        14.0 |
+| Read original content            |                      14.6 |                        14.4 |
+| Generate the selected text patch |                      13.9 |                        13.3 |
+
+In a separate command-level probe, reading the root and HEAD in one
+`rev-parse` invocation took 14.1 ms median, versus 28.7 ms for two invocations
+(40 samples each). The probe exercised nested directories, an unborn root,
+a detached HEAD, a path containing a newline, and bare and non-repository
+paths. `GB2-HGV8Q6` tracks prototyping the combined lookup and measuring it
+end to end before changing the host.
