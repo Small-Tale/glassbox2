@@ -519,14 +519,17 @@ async function captureWorkbenchPng(page, browser, scene, outlineLayouts) {
   const options = { animations: 'disabled', caret: 'hide' };
   if (scene.id === 'review-outline') {
     const selector = '[role="group"][aria-label="Show Symbols From"]';
-    const { fits, layout } = await page.locator(selector).evaluate((element, recordLayout) => {
+    const outline = page.locator(selector);
+    const { fits, top, layout } = await outline.evaluate((element, recordLayout) => {
       const fits = element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight;
-      if (!recordLayout) return { fits };
+      const rect = element.getBoundingClientRect();
+      if (!recordLayout) return { fits, top: rect.top };
       const { overflowX, overflowY } = getComputedStyle(element);
       return {
         fits,
+        top: rect.top,
         layout: {
-          rect: element.getBoundingClientRect().toJSON(),
+          rect: rect.toJSON(),
           overflowX,
           overflowY,
           scrollLeft: element.scrollLeft,
@@ -545,12 +548,18 @@ async function captureWorkbenchPng(page, browser, scene, outlineLayouts) {
       };
     }, outlineLayouts !== undefined);
     if (!fits) throw new Error('The outline side selector overflows in the capture viewport');
-    // GB2-01P7T9: let Chromium paint without the scroll layer before taking the PNG.
-    const style = await page.addStyleTag({ content: `${selector} { overflow: clip; }` });
+    // GB2-01P7T9: the selector raster shifts with a fractional origin on hosted macOS.
+    const pixelOffset = Math.round(top) - top;
+    const style = await page.addStyleTag({
+      content: `${selector} { overflow: clip; position: relative; top: ${pixelOffset}px; }`,
+    });
     try {
       await afterPaint(page);
       const png = await page.screenshot(options);
-      if (layout !== undefined) outlineLayouts.push({ ...layout, renderer: await captureRendererStatus(browser) });
+      if (layout !== undefined) {
+        const capturedTop = await outline.evaluate((element) => element.getBoundingClientRect().top);
+        outlineLayouts.push({ ...layout, capturedTop, renderer: await captureRendererStatus(browser) });
+      }
       return png;
     } finally {
       if (!page.isClosed()) await style.evaluate((element) => element.remove());
