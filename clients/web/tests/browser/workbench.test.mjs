@@ -4552,20 +4552,20 @@ test(
         } else {
           await outlineButton.waitFor();
           assert.equal(await outlineButton.isEnabled(), true);
-          // GB2-ECR1PB: sample the rendered order in one live browser layout.
-          const layout = await page.evaluate(() => {
+          // GB2-BFDT87: wait for measurable controls and sample their order in the same frame.
+          const sample = await page.waitForFunction(() => {
             const toolbar = document.querySelector('header[aria-label="Comparison"]');
+            if (!toolbar) return null;
             const parts = ['Previous File Visit', 'Next File Visit', 'Symbol Outline'].map((label) =>
               toolbar.querySelector(`button[aria-label="${label}"]`),
             );
             parts.push(toolbar.querySelector('[role="heading"][aria-level="1"]'));
-            return parts.map((element) => element?.getBoundingClientRect().toJSON() ?? null);
+            const boxes = parts.map((element) => element?.getBoundingClientRect().toJSON());
+            return boxes.every((box) => box?.width > 0 && box.height > 0) ? boxes : null;
           });
+          const layout = await sample.jsonValue();
+          await sample.dispose();
           const observed = JSON.stringify(layout);
-          assert(
-            layout.every((box) => box?.width > 0 && box.height > 0),
-            observed,
-          );
           for (let index = 1; index < layout.length; index += 1) {
             const previous = layout[index - 1];
             const current = layout[index];
