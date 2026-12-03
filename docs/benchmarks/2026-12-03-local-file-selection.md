@@ -186,3 +186,36 @@ because the baseline shifts between runs on the same machine.
 Separate loopback tracing confirmed 15.0–16.2 ms median overlap between
 the Git listings. All 192 selected-file responses matched byte for byte.
 `GB2-0ZWWQ4` follows up on the remaining Git blob and patch costs.
+
+## Apple Git launcher and selected-file costs
+
+`GB2-0ZWWQ4` ran the same optimized host and Chromium Workbench while changing
+only the host's `PATH`. One path resolved to the system Apple Git launcher. The
+other resolved directly to the binary returned by `xcrun --find git`. Both
+reported Apple Git 2.54.0 (Apple Git-157). The four fresh hosts and 40 samples per
+variant used the same alternating order as the earlier comparisons.
+
+| Changed files           | Click to frame, launcher median | Click to frame, direct median | Launcher p90 | Direct p90 |
+| ----------------------- | ------------------------------: | ----------------------------: | -----------: | ---------: |
+| 4 tracked               |                         82.0 ms |                       55.8 ms |     102.4 ms |    75.7 ms |
+| 132 tracked             |                         86.9 ms |                       62.6 ms |     103.6 ms |    77.0 ms |
+| 4 tracked, 20 untracked |                         86.8 ms |                       57.8 ms |     101.8 ms |    65.8 ms |
+
+Separate loopback tracing measured the elapsed time and child user plus system
+CPU per command with `wait4`. Each tracked fixture produced 16 traced selections
+per variant. The launcher added about 6–8 ms of wall time to each blob and patch
+call, including about 5 ms of child CPU. The gap between measured wall time and
+child CPU includes scheduling, I/O and instrumentation overhead.
+
+| Changed files | Git operation  | Launcher wall / CPU median | Direct wall / CPU median |
+| ------------- | -------------- | -------------------------: | -----------------------: |
+| 4 tracked     | Original blob  |           13.15 / 10.44 ms |           7.20 / 5.73 ms |
+| 4 tracked     | Selected patch |            12.86 / 9.94 ms |           6.50 / 5.11 ms |
+| 132 tracked   | Original blob  |           13.95 / 10.92 ms |           7.29 / 5.92 ms |
+| 132 tracked   | Selected patch |           14.05 / 10.39 ms |           6.23 / 5.12 ms |
+
+All 128 sampled API responses matched. In a separate 40-sample command control,
+`git --version` took 16.59 ms median with the launcher and 7.35 ms direct.
+`xcrun --find git` took 9.47 ms median. The browser experiment used a prepared
+`PATH` and excludes that lookup. `GB2-WQA9P2` tracks measuring one lookup per
+review with the app's actual Git selection and fallback rules.
