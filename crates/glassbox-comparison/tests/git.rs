@@ -13,7 +13,11 @@ struct Repository(TempDir);
 
 impl Repository {
     fn new() -> Self {
-        let repository = Self(tempdir().unwrap());
+        Self::in_directory(tempdir().unwrap())
+    }
+
+    fn in_directory(directory: TempDir) -> Self {
+        let repository = Self(directory);
         repository.git(["init", "-q", "-b", "main"]);
         repository.git(["config", "user.name", "Glassbox Test"]);
         repository.git(["config", "user.email", "glassbox@example.test"]);
@@ -240,6 +244,77 @@ fn nested_launch_discovers_the_root_and_keeps_relative_paths() {
         review.changes[0].after_path,
         Some(Path::new("sub folder").join("file.txt"))
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn gb2_hgv8q6_root_keeps_raw_bytes_and_newlines_with_or_without_head() {
+    #[cfg(target_os = "linux")]
+    use std::os::unix::ffi::OsStrExt;
+
+    #[cfg(target_os = "linux")]
+    let prefix = OsStr::from_bytes(b"git-\xff\n");
+    #[cfg(not(target_os = "linux"))]
+    let prefix = OsStr::new("git-\n");
+    let directory = tempfile::Builder::new()
+        .prefix(prefix)
+        .suffix("\n")
+        .tempdir()
+        .unwrap();
+    let repo = Repository::in_directory(directory);
+    let nested = repo.path().join("nested");
+    fs::create_dir(&nested).unwrap();
+    repo.write("nested/file.txt", "initial\n");
+    repo.git(["add", "nested/file.txt"]);
+
+    let unborn = review_git_roster(&nested, GitReviewMode::Staged).unwrap();
+    assert_eq!(unborn.root, repo.path().canonicalize().unwrap());
+    assert_eq!(unborn.changes[0].change, GitChange::Added);
+
+    repo.commit("Initial");
+    repo.write("nested/file.txt", "working\n");
+    let committed = review_git_roster(&nested, GitReviewMode::WorkingTree).unwrap();
+    assert_eq!(committed.root, unborn.root);
+    assert_eq!(
+        git_before_bytes(&committed, 0).unwrap().as_deref(),
+        Some(&b"initial\n"[..])
+    );
+}
+
+#[test]
+fn gb2_hgv8q6_each_review_resolves_the_current_detached_head() {
+    let repo = Repository::new();
+    repo.write("file.txt", "first\n");
+    let first = repo.commit("First");
+    repo.write("file.txt", "second\n");
+    let second = repo.commit("Second");
+    let paths = [Path::new("file.txt")];
+    let mode = GitReviewMode::Paths(&paths);
+
+    for (revision, original) in [(first, &b"first\n"[..]), (second, &b"second\n"[..])] {
+        repo.git(["checkout", "--quiet", "--detach", "--force", &revision]);
+        repo.write("file.txt", "modified\n");
+        let review = review_git_roster(repo.path(), mode).unwrap();
+        assert_eq!(review.branch_name().unwrap(), None);
+        assert_eq!(
+            git_before_bytes(&review, 0).unwrap().as_deref(),
+            Some(original)
+        );
+    }
+}
+
+#[test]
+fn gb2_hgv8q6_head_discovery_rejects_locations_without_worktrees() {
+    let directory = tempdir().unwrap();
+    let bare = directory.path().join("bare.git");
+    let output = Command::new("git")
+        .args([OsStr::new("init"), OsStr::new("--bare"), bare.as_os_str()])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    for invalid in [directory.path(), &bare, &directory.path().join("missing")] {
+        assert!(review_git_roster(invalid, GitReviewMode::WorkingTree).is_err());
+    }
 }
 
 #[test]

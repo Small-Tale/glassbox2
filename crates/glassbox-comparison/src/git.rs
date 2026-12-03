@@ -300,10 +300,16 @@ fn load_review(
     mode: GitReviewMode<'_>,
     include_patch: bool,
 ) -> io::Result<GitReview> {
-    let root = git_path(strip_line_ending(
-        &checked_git(directory, ["rev-parse", "--show-toplevel"])?.stdout,
-    ))?;
-    let (mut args, before, after) = diff_sources(&root, mode)?;
+    let (root, head) = match mode {
+        GitReviewMode::WorkingTree | GitReviewMode::Staged | GitReviewMode::Paths(_) => {
+            discover_root_and_head(directory)?
+        }
+        _ => {
+            let output = checked_git(directory, ["rev-parse", "--show-toplevel"])?;
+            (git_path(strip_line_ending(&output.stdout))?, None)
+        }
+    };
+    let (mut args, before, after) = diff_sources(&root, mode, head)?;
     if include_patch {
         args.extend(["--patch", "-U3", "--src-prefix=a/", "--dst-prefix=b/"].map(OsString::from));
     }
@@ -362,12 +368,13 @@ fn load_review(
 fn diff_sources(
     root: &Path,
     mode: GitReviewMode<'_>,
+    head: Option<String>,
 ) -> io::Result<(Vec<OsString>, GitSource, GitSource)> {
     use GitSource::{Index, Tree, Worktree};
     let args = |values: Vec<String>| values.into_iter().map(OsString::from).collect();
     let (command, before, after) = match mode {
         GitReviewMode::WorkingTree | GitReviewMode::Paths(_) => {
-            let head = head_or_empty_tree(root)?;
+            let head = head.map_or_else(|| empty_tree(root), Ok)?;
             (
                 args(vec!["diff".into(), head.clone()]),
                 Tree(head),
@@ -375,7 +382,7 @@ fn diff_sources(
             )
         }
         GitReviewMode::Staged => {
-            let head = head_or_empty_tree(root)?;
+            let head = head.map_or_else(|| empty_tree(root), Ok)?;
             (
                 args(vec!["diff".into(), "--cached".into(), head.clone()]),
                 Tree(head),
@@ -409,7 +416,7 @@ fn diff_sources(
         GitReviewMode::Branch(branch) => {
             let branch = resolve_commit(root, branch)?;
             let head = resolve_commit(root, "HEAD")?;
-            let base = object_name(&checked_git(root, ["merge-base", &branch, &head])?)?;
+            let base = object_name(&checked_git(root, ["merge-base", &branch, &head])?.stdout)?;
             (
                 args(vec!["diff".into(), base.clone(), head.clone()]),
                 Tree(base),
@@ -501,30 +508,44 @@ fn resolve_commit(root: &Path, revision: &str) -> io::Result<String> {
         root,
         ["rev-parse", "--verify", "--end-of-options", &expression],
     )?;
-    object_name(&output)
+    object_name(&output.stdout)
 }
 
-fn head_or_empty_tree(root: &Path) -> io::Result<String> {
-    let output = git(root, ["rev-parse", "--verify", "--quiet", "HEAD"])?;
+fn discover_root_and_head(directory: &Path) -> io::Result<(PathBuf, Option<String>)> {
+    let output = git(
+        directory,
+        [
+            "rev-parse",
+            "--show-toplevel",
+            "--verify",
+            "--quiet",
+            "HEAD",
+        ],
+    )?;
+    let bytes = strip_line_ending(&output.stdout);
     match output.status.code() {
-        Some(0) => object_name(&output),
-        Some(1) => object_name(&checked_git(
-            root,
-            ["hash-object", "-t", "tree", "--stdin"],
-        )?),
+        Some(0) => {
+            // The root can contain newlines. The final line is the verified object name.
+            let separator = bytes
+                .iter()
+                .rposition(|byte| *byte == b'\n')
+                .ok_or_else(|| invalid_output("missing Git root and HEAD separator"))?;
+            let root = git_path(&bytes[..separator])?;
+            let head = object_name(&bytes[separator + 1..])?;
+            Ok((root, Some(head)))
+        }
+        // rev-parse still prints the worktree root when its HEAD is unborn.
+        Some(1) if !bytes.is_empty() => Ok((git_path(bytes)?, None)),
         _ => Err(git_error(&output)),
     }
 }
 
 fn empty_tree(root: &Path) -> io::Result<String> {
-    object_name(&checked_git(
-        root,
-        ["hash-object", "-t", "tree", "--stdin"],
-    )?)
+    object_name(&checked_git(root, ["hash-object", "-t", "tree", "--stdin"])?.stdout)
 }
 
-fn object_name(output: &Output) -> io::Result<String> {
-    let name = strip_line_ending(&output.stdout);
+fn object_name(bytes: &[u8]) -> io::Result<String> {
+    let name = strip_line_ending(bytes);
     if matches!(name.len(), 40 | 64) && name.iter().all(u8::is_ascii_hexdigit) {
         Ok(String::from_utf8_lossy(name).into_owned())
     } else {

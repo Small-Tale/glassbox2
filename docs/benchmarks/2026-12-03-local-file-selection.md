@@ -133,3 +133,29 @@ In a separate command-level probe, reading the root and HEAD in one
 a detached HEAD, a path containing a newline, and bare and non-repository
 paths. `GB2-HGV8Q6` tracks prototyping the combined lookup and measuring it
 end to end before changing the host.
+
+## Combined worktree root and HEAD lookup
+
+`GB2-HGV8Q6` combines root and HEAD discovery for Working Tree, Staged, and
+Paths reviews. It resolves HEAD on every request and still computes the
+repository's empty tree when HEAD is unborn.
+
+Both Cargo release hosts served the same rebuilt client on the same machine
+as the earlier comparison. Four fresh hosts per variant served ten selections
+each, alternating baseline, combined, combined, baseline. The measurements use
+the same click, response, DOM, and animation-frame markers in Chromium.
+All times are in milliseconds.
+
+| Changed files | Root and HEAD lookup | Samples | Request to first byte, median | Response to diff DOM, median | Click to frame, median | Click to frame, p90 |
+| ------------- | -------------------- | ------: | ----------------------------: | ---------------------------: | ---------------------: | ------------------: |
+| 4 tracked     | Separate             |      40 |                          92.0 |                          5.9 |                  117.5 |               140.6 |
+| 4 tracked     | Combined             |      40 |                          78.2 |                          5.9 |                  104.1 |               118.6 |
+| 132 tracked   | Separate             |      40 |                          98.9 |                          9.2 |                  128.6 |               152.0 |
+| 132 tracked   | Combined             |      40 |                          86.5 |                          9.0 |                  114.4 |               141.9 |
+
+Median click-to-frame improved by 13.4 and 14.2 ms. Separate loopback
+requests checked Git command counts and response parity. The traced selections
+used five Git calls with the combined lookup and six with the baseline.
+The file responses matched byte for byte across all 128 requests. The median
+still exceeds the 100 ms target in both fixtures. `GB2-HSS5FP` tracks the
+remaining latency.
