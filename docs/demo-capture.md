@@ -26,8 +26,10 @@ npm --prefix clients/web run demo:capture -- --suite comparison --runs 3
 | `--showcase` | Public suite only. Write one PNG per still and one animated SVG for the hero.   |
 
 Each run starts its own host and uses Playwright's pinned Chromium with ANGLE's SwiftShader software driver
-(`GB2-Q71QW4`). The command exits non-zero and names the differing artifacts when runs disagree, and otherwise
-writes the artifacts of the last run.
+(`GB2-Q71QW4`). When runs disagree, the command exits nonzero and reports a unique directory under
+`demo-output/demo-repeat-failures`. Each available differing PNG or SVG keeps its original bytes and a `run-N-`
+prefix. Set `GLASSBOX_BROWSER_CAPTURES` to put `demo-repeat-failures` under that directory. Matching repeats write one
+copy of each requested artifact. Version captures publish only after every selected scene matches (`GB2-CT3WNN`).
 
 Set `GLASSBOX_BROWSER_CAPTURES` to retain failure evidence from the synthetic
 Workbench. Source submit and Symbol Outline toolbar timeouts keep a screenshot

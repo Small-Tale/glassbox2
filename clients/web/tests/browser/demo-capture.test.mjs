@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { writeDifferingArtifacts } from '../../demo-capture/capture-output.mjs';
 import { runRepeatedScene } from '../../demo-capture/capture.mjs';
 import { catalogScenes } from '../../demo-capture/catalog-scenes.mjs';
 import { comparisonScenes } from '../../demo-capture/comparison-scenes.mjs';
@@ -41,11 +42,7 @@ async function retainDivergentCaptures(runs, differing, { outlineLayouts, imageC
   if (captureDirectory === undefined || differing.length === 0) return;
   const directory = join(captureDirectory, 'demo-repeat-failures');
   await mkdir(directory, { recursive: true });
-  for (const [index, artifacts] of runs.entries()) {
-    for (const name of differing) {
-      if (artifacts[name] !== undefined) await writeFile(join(directory, `run-${index + 1}-${name}`), artifacts[name]);
-    }
-  }
+  await writeDifferingArtifacts(directory, runs, differing);
   if (outlineLayouts !== undefined) {
     await writeFile(join(directory, 'review-outline-layout.json'), JSON.stringify(outlineLayouts, null, 2));
   }

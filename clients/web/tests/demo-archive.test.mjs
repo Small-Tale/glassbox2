@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { archivePath, compareArchives, recordArchive } from '../demo-capture/archive.mjs';
+import { writeSceneCapture } from '../demo-capture/capture-output.mjs';
 import { comparisonScenes } from '../demo-capture/comparison-scenes.mjs';
 import { suiteScenes } from '../demo-capture/scene.mjs';
 
@@ -58,6 +59,44 @@ test('HS2-5TFS63 preserves an existing archive and discards a failed repeat', as
   });
   assert.equal(result, false);
   assert.deepEqual(await readdir(root), ['version-one']);
+});
+
+test('GB2-CT3WNN retains the different bytes outside a rejected version archive', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'glassbox-repeat-output-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const failureRoot = join(root, 'diagnostics');
+  const scene = { id: 'fixture', kind: 'still' };
+  const first = { 'fixture.png': Buffer.from([0, 10, 255]), 'stable.svg': Buffer.from('<svg/>') };
+  const second = {
+    'fixture.png': Buffer.from([0, 13, 255]),
+    'stable.svg': first['stable.svg'],
+    'new.svg': Buffer.from('<svg/>'),
+  };
+  await recordArchive(root, 'matching', source, async (out) => {
+    assert.deepEqual(await writeSceneCapture({ out, failureRoot, scene, runs: [first, first] }), { count: 2 });
+    return [scene.id];
+  });
+  assert.deepEqual(await readdir(root), ['matching']);
+  assert.deepEqual(await readFile(join(root, 'matching', 'fixture.png')), first['fixture.png']);
+
+  const recordMismatch = (version) =>
+    recordArchive(root, version, source, async (out) => {
+      const output = await writeSceneCapture({ out, failureRoot, scene, runs: [first, second] });
+      assert.deepEqual(output.differing, ['fixture.png', 'new.svg']);
+      assert.deepEqual((await readdir(output.directory)).sort(), [
+        'run-1-fixture.png',
+        'run-2-fixture.png',
+        'run-2-new.svg',
+      ]);
+      assert.deepEqual(await readFile(join(output.directory, 'run-1-fixture.png')), first['fixture.png']);
+      assert.deepEqual(await readFile(join(output.directory, 'run-2-fixture.png')), second['fixture.png']);
+      assert.deepEqual(await readFile(join(output.directory, 'run-2-new.svg')), second['new.svg']);
+      assert.deepEqual(await readdir(out), []);
+      return null;
+    });
+  assert.deepEqual(await Promise.all([recordMismatch('mismatch-one'), recordMismatch('mismatch-two')]), [false, false]);
+  assert.deepEqual((await readdir(root)).sort(), ['diagnostics', 'matching']);
+  assert.equal((await readdir(failureRoot)).length, 2);
 });
 
 test('HS2-5TFS63 maps the capture inventory and keeps internal scenes out of the showcase', async () => {

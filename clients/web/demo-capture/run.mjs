@@ -1,18 +1,19 @@
 // HS2-5HS40W: `npm run demo:capture -- --suite comparison --runs 3`
 //
 // Runs each scene of a suite N times on fresh hosts and browsers, fails when any artifact differs between runs, and
-// otherwise writes the artifacts to the output folder (default `demo-output/<suite>`, which is never committed).
+// retains disagreements separately from the output folder (default `demo-output/<suite>`).
 
 import { execFileSync } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { defaultArchiveRoot, recordArchive } from './archive.mjs';
+import { writeSceneCapture } from './capture-output.mjs';
 import { runRepeatedScene } from './capture.mjs';
 import { comparisonScenes } from './comparison-scenes.mjs';
 import { root } from './host.mjs';
-import { differingArtifacts, showcaseArtifact, suiteNames, suiteScenes } from './scene.mjs';
+import { suiteNames, suiteScenes } from './scene.mjs';
 import { scenes } from './scenes.mjs';
 
 const { values } = parseArgs({
@@ -41,20 +42,21 @@ if (values.scene) selected = selected.filter((scene) => scene.id === values.scen
 if (selected.length === 0) {
   throw new Error(`no scene ${values.scene ?? ''} in suite ${values.suite}; suites are ${suiteNames.join(' and ')}`);
 }
+const failureRoot = resolve(process.env.GLASSBOX_BROWSER_CAPTURES ?? 'demo-output', 'demo-repeat-failures');
+
 async function capture(out) {
   await mkdir(out, { recursive: true });
   let failed = false;
   for (const scene of selected) {
     const results = await runRepeatedScene(scene, runs);
-    const differing = differingArtifacts(results);
-    if (differing.length > 0) {
+    const output = await writeSceneCapture({ out, failureRoot, scene, runs: results, showcase: values.showcase });
+    if (output.differing) {
       failed = true;
-      console.error(`${scene.id}: not deterministic across ${runs} runs: ${differing.join(', ')}`);
+      console.error(`${scene.id}: not deterministic across ${runs} runs: ${output.differing.join(', ')}`);
+      console.error(`Retained differing captures in ${output.directory}`);
       continue;
     }
-    const names = values.showcase ? [showcaseArtifact(scene)] : Object.keys(results[0]);
-    for (const name of names) await writeFile(join(out, name), results[0][name]);
-    console.log(`${scene.id}: ${runs} identical runs, ${names.length} artifacts`);
+    console.log(`${scene.id}: ${runs} identical runs, ${output.count} artifacts`);
   }
   return failed ? null : selected.map(({ id }) => id);
 }
