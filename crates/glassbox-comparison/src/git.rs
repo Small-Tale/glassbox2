@@ -1,7 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::{fs, io};
 
 use glassbox_model::feedback::AnchorSide;
@@ -330,7 +330,24 @@ fn load_review(
         args.extend(paths.iter().map(|path| path.as_os_str().to_owned()));
     }
 
-    let output = checked_git(&root, &args)?;
+    let untracked = match mode {
+        GitReviewMode::WorkingTree => Some(untracked_command(&root, &[])),
+        GitReviewMode::Paths(paths) => Some(untracked_command(&root, paths)),
+        _ => None,
+    };
+    // The tracked and untracked listings are independent. Reap the untracked
+    // child even when the tracked command fails.
+    let untracked = untracked
+        .map(|mut command| {
+            command
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+        })
+        .transpose()?;
+    let output = checked_git(&root, &args);
+    let untracked = untracked.map(Child::wait_with_output).transpose();
+    let output = output?;
     let (mut changes, mut patch) = if include_patch {
         parse_diff(output.stdout)?
     } else {
@@ -344,14 +361,11 @@ fn load_review(
         };
         (parse_raw_changes(raw)?, Vec::new())
     };
-    if matches!(mode, GitReviewMode::WorkingTree | GitReviewMode::Paths(_)) {
-        let filters = match mode {
-            GitReviewMode::Paths(paths) => paths,
-            _ => &[],
-        };
+    if let Some(untracked) = untracked? {
+        let untracked = check_git_output(untracked)?;
         append_untracked(
             &root,
-            filters,
+            &untracked.stdout,
             &mut changes,
             include_patch.then_some(&mut patch),
         )?;
@@ -485,7 +499,10 @@ fn checked_git(
     directory: &Path,
     args: impl IntoIterator<Item = impl AsRef<OsStr>>,
 ) -> io::Result<Output> {
-    let output = git(directory, args)?;
+    check_git_output(git(directory, args)?)
+}
+
+fn check_git_output(output: Output) -> io::Result<Output> {
     if output.status.success() {
         Ok(output)
     } else {
@@ -617,21 +634,22 @@ fn parse_raw_changes(raw: &[u8]) -> io::Result<Vec<GitFileChange>> {
     Ok(changes)
 }
 
-fn append_untracked(
-    root: &Path,
-    filters: &[&Path],
-    changes: &mut Vec<GitFileChange>,
-    mut patch: Option<&mut Vec<u8>>,
-) -> io::Result<()> {
+fn untracked_command(root: &Path, filters: &[&Path]) -> Command {
     let mut args = vec!["ls-files", "--others", "--exclude-standard", "-z", "--"]
         .into_iter()
         .map(OsString::from)
         .collect::<Vec<_>>();
     args.extend(filters.iter().map(|path| path.as_os_str().to_owned()));
-    let untracked = checked_git(root, &args)?;
+    git_command(root, &args)
+}
 
+fn append_untracked(
+    root: &Path,
+    untracked: &[u8],
+    changes: &mut Vec<GitFileChange>,
+    mut patch: Option<&mut Vec<u8>>,
+) -> io::Result<()> {
     for path in untracked
-        .stdout
         .split(|byte| *byte == 0)
         .filter(|name| !name.is_empty())
     {

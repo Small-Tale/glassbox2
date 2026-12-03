@@ -159,3 +159,30 @@ used five Git calls with the combined lookup and six with the baseline.
 The file responses matched byte for byte across all 128 requests. The median
 still exceeds the 100 ms target in both fixtures. `GB2-HSS5FP` tracks the
 remaining latency.
+
+## Overlapping the tracked and untracked file lists
+
+`GB2-HSS5FP` overlaps the raw tracked diff with the untracked listing. The
+host still emits the tracked entries first and validates a selection against
+the resulting current list. It retains the existing Git patch command.
+
+The matched optimized hosts used the same browser assets and four fresh
+hosts per variant, with ten selections each. The third fixture adds 20
+untracked files to the four tracked changes. Values are in milliseconds.
+
+| Changed files           | File lists | Samples | Request to first byte, median | Click to frame, median | Click to frame, p90 |
+| ----------------------- | ---------- | ------: | ----------------------------: | ---------------------: | ------------------: |
+| 4 tracked               | Serial     |      40 |                          99.0 |                  124.8 |               150.1 |
+| 4 tracked               | Overlapped |      40 |                          83.8 |                  105.6 |               136.9 |
+| 132 tracked             | Serial     |      40 |                         108.7 |                  135.4 |               164.5 |
+| 132 tracked             | Overlapped |      40 |                          95.8 |                  122.7 |               136.8 |
+| 4 tracked, 20 untracked | Serial     |      40 |                         123.1 |                  146.7 |               168.8 |
+| 4 tracked, 20 untracked | Overlapped |      40 |                          95.2 |                  120.8 |               146.5 |
+
+The paired median gains were 19.2, 12.7, and 25.9 ms. The median remains
+above 100 ms in these fixtures. Compare variants within each paired run
+because the baseline shifts between runs on the same machine.
+
+Separate loopback tracing confirmed 15.0–16.2 ms median overlap between
+the Git listings. All 192 selected-file responses matched byte for byte.
+`GB2-0ZWWQ4` follows up on the remaining Git blob and patch costs.

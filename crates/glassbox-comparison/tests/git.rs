@@ -173,6 +173,37 @@ fn gb2_gpzfm8_roster_matches_the_full_review_across_git_modes() {
 }
 
 #[test]
+fn gb2_hss5fp_roster_keeps_tracked_order_and_drains_a_large_untracked_listing() {
+    let repo = Repository::new();
+    repo.write(".gitignore", "*.ignored\n");
+    repo.write("z-tracked.txt", "first\n");
+    repo.commit("Initial");
+    repo.write("z-tracked.txt", "updated\n");
+    repo.write("sample.ignored", "excluded\n");
+
+    let names = (0..600)
+        .map(|index| format!("{index:03}-{}.txt", "a".repeat(120)))
+        .collect::<Vec<_>>();
+    for name in names.iter().rev() {
+        repo.write(name, "untracked\n");
+    }
+
+    let review = review_git_roster(repo.path(), GitReviewMode::WorkingTree).unwrap();
+    let (tracked, untracked) = review.changes.split_first().unwrap();
+    assert_eq!(tracked.change, GitChange::Modified);
+    assert_eq!(
+        tracked.after_path.as_deref(),
+        Some(Path::new("z-tracked.txt"))
+    );
+    assert_eq!(untracked.len(), names.len());
+    for (change, name) in untracked.iter().zip(&names) {
+        assert_eq!(change.change, GitChange::Added);
+        assert_eq!(change.before_path, None);
+        assert_eq!(change.after_path.as_deref(), Some(Path::new(name)));
+    }
+}
+
+#[test]
 fn root_commit_range_and_branch_reviews_preserve_rename_sides() {
     let repo = Repository::new();
     repo.write("old name.txt", "rename unchanged content\n");
