@@ -3786,9 +3786,16 @@ test(
       await button('Open Comparison').click();
       await bar.and(page.locator(`[aria-valuetext="0 of ${total}"]`)).waitFor();
       await navigator.getByRole('treeitem', { name: /bundle\.ts/u }).click();
-      const marked = page.waitForResponse((reply) => reply.url().endsWith('/api/v1/review/progress/mark'));
-      await fileCommand(await openFileActions(page), 'Mark Reviewed').click();
-      assert((await marked).ok());
+      // GB2-1NX9F5: the selected content revision enables Mark Reviewed.
+      await page.locator('.text-diff').waitFor();
+      const mark = fileCommand(await openFileActions(page), 'Mark Reviewed');
+      await mark.click({ trial: true });
+      const [marked] = await Promise.all([
+        page.waitForResponse((reply) => reply.url().endsWith('/api/v1/review/progress/mark')),
+        mark.click(),
+      ]);
+      assert(marked.ok());
+      assert.equal(marked.request().postDataJSON().path, 'bundle.ts');
       await bar.and(page.locator(`[aria-valuetext="1 of ${total}"]`)).waitFor();
       await port.evaluate((element) => (element.scrollTop = 0));
       await capture(page, 'GB2-B9XP5J-footer-overview-1440');
