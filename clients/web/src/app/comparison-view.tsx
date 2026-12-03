@@ -173,18 +173,16 @@ export function createComparisonView({
           comparison = <EmptyState title="Could Not Open File" detail={result.message} />;
           break;
         case 'loading':
-        case undefined:
-          {
-            comparison = <EmptyState title="Loading Comparison" />;
-            const pending = diff.pendingToolbar.value;
-            if (pending?.kind === 'text') {
-              toolbarContent = { ...pending, symbolsAvailable: false, readout: '', matches: 0 };
-            } else if (pending !== null) {
-              toolbarContent = pending;
-            }
-            break;
+        case undefined: {
+          comparison = <EmptyState title="Loading Comparison" />;
+          const pending = diff.pendingToolbar.value;
+          if (pending?.kind === 'text') {
+            toolbarContent = { ...pending, symbolsAvailable: false, readout: '', matches: 0 };
+          } else if (pending !== null) {
+            toolbarContent = pending;
           }
           break;
+        }
       }
     }
     return { comparison, toolbarContent, snapshot };
