@@ -9,8 +9,8 @@ records PNG and SVG frames.
 
 [`run.mjs`](run.mjs) checks exact repeats before emitting artifacts.
 The Outline scene bypasses Skia Graphite for exact comparisons across fresh
-Chromium launches (GB2-01P7T9). The image-comment scene uses that override on
-Windows (GB2-Q7WS1F).
+Chromium launches (GB2-01P7T9). The image-comment and review-tour scenes use
+that override on Windows (GB2-Q7WS1F, GB2-NPZYV9).
 [`archive.mjs`](archive.mjs) verifies stored digests,
 [`compare.mjs`](compare.mjs) compares versions, and
 [`coverage.mjs`](coverage.mjs) checks the declared inventory.

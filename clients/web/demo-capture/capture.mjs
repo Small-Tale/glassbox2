@@ -667,8 +667,8 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, { o
     const compact = scene.viewport.width < 730;
     // GB2-Q71QW4: keep the capture compositor on the bundled software driver across CI machines.
     const args = ['--use-gl=angle', '--use-angle=swiftshader'];
-    if (process.platform === 'win32' && scene.id === 'workbench-image-comment') {
-      // GB2-Q7WS1F: keep the Windows capture edges stable across browser launches.
+    if (process.platform === 'win32' && (scene.id === 'workbench-image-comment' || scene.id === 'review-tour')) {
+      // GB2-Q7WS1F and GB2-NPZYV9: stabilize comment edges across Windows launches.
       args.push('--disable-skia-graphite');
     }
     if (scene.frames.some((frame) => frame.ready === 'outline')) {
