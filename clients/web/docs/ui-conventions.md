@@ -63,6 +63,8 @@ as a segmented field switch (`GB2-EF1RN3`). The branch and comparison descriptio
 use a compact gap and share the Filter Changed Files text guide (`GB2-Y0TYF5`, `GB2-1ARCKX`).
 The navigator shows the path hierarchy, file statuses, and a path filter. Keyboard navigation
 follows Kerf Tree List. Selection drives the central filename heading.
+The Changed Files toolbar uses Kerf's large secondary heading size to fit the project name
+beside File Actions and the rail toggle at the default rail width (`GB2-AYPW18`).
 
 ## Text diff toolbar
 

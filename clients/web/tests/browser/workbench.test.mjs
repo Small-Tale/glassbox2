@@ -1608,6 +1608,14 @@ test(
           await menu.waitFor({ state: 'hidden' });
           assert(await button('File Actions').evaluate((control) => control === document.activeElement));
         }
+        const projectTitle = page.getByRole('heading', { name: 'Fieldnotes', exact: true });
+        assert(
+          await projectTitle.evaluate((heading) => {
+            const label = heading.firstElementChild;
+            return label instanceof HTMLElement && label.clientWidth > 0 && label.scrollWidth <= label.clientWidth;
+          }),
+          'the default Changed Files rail fits the project heading with both toolbar controls',
+        );
         await assertFileMenu(1440, 'default-rail');
         await capture(page, 'GB2-EAARSN-risk-1440-default');
 

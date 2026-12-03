@@ -92,7 +92,7 @@ export function ReviewWorkbench({
           resizable: { min: 180, max: 420 },
           toolbar: {
             label: 'Changed Files',
-            title: <ToolbarText text={projectTitle} size="xlarge-fixed" headingLevel={2} />,
+            title: <ToolbarText text={projectTitle} size="large" headingLevel={2} />,
             trailing: navigatorToolbar,
             toggle: { name: 'Files', action: `${id}:files` },
           },
