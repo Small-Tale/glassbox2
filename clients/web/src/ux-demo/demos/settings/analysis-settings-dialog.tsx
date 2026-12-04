@@ -12,16 +12,21 @@ import {
 const id = 'demo-analysis-settings';
 const provider = { id: 'desktop', name: 'Desktop Adapter', executable: '/opt/glassbox/desktop-adapter' };
 type ReadSettings = NonNullable<Parameters<typeof createAnalysisSettingsState>[0]>;
-function fixtureRead(providers: (typeof provider)[]): ReadSettings {
+function fixtureRead(
+  providers: (typeof provider)[],
+  providerSetup: Awaited<ReturnType<ReadSettings>>['provider_setup'] = 'available',
+): ReadSettings {
   return () =>
     Promise.resolve({
       preferences: { provider: providers[0]?.id ?? null, model: null, guidance_topics: ['testing'] },
+      provider_setup: providerSetup,
       providers,
     });
 }
 const fixtures = [
   { id, label: 'Provider and Guidance Preferences', read: fixtureRead([provider]) },
-  { id: `${id}-empty`, label: 'No Available Providers', read: fixtureRead([]) },
+  { id: `${id}-empty`, label: 'No Available Providers', read: fixtureRead([], 'unconfigured') },
+  { id: `${id}-missing`, label: 'Configured Provider Missing', read: fixtureRead([], 'not_found') },
   {
     id: `${id}-loading`,
     label: 'Reading AI Settings',

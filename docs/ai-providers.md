@@ -121,6 +121,15 @@ calls only the approved adapter's model listing and sends no review data.
 The dialog identifies the executable that receives text diffs when the user
 starts analysis. Each adapter controls any onward transmission.
 
+If AI Settings offers only Disabled, check how the Glassbox host was
+launched. With no provider ID configured, it reports that the host has no
+configured AI provider. If the host has approval IDs but discovers none,
+it asks you to check the provider installation and launch settings.
+An unreadable or invalid provider registry shows an AI Settings Error.
+Disabling analysis with an available provider leaves that provider in the
+selector. The Settings response reports these discovery states separately
+from the saved selection (`GB2-VKSE5E`).
+
 Send the active comparison source and `mode` (`risk`, `narrative`, or
 `guidance`) to `POST /api/v1/review/analysis`. The response identifies the
 analysis job. `GET /api/v1/review/analysis/{id}` reports progress and results,

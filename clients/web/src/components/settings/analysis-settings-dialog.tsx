@@ -65,9 +65,15 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
               ]}
             />
           </ListInsetControl>
-          {view.providers.length === 0 ? (
+          {view.provider_setup === 'unconfigured' ? (
             <Text tone="quiet" controlMargins="rl">
-              No provider has been approved by the host.
+              No AI provider is configured for this Glassbox host.
+            </Text>
+          ) : null}
+          {view.provider_setup === 'not_found' ? (
+            <Text tone="quiet" controlMargins="rl">
+              The host could not find a configured AI provider. Check the provider installation and host launch
+              settings.
             </Text>
           ) : null}
           {approved === undefined ? null : (

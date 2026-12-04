@@ -22,7 +22,11 @@ test('each dialog clears its copy status when it refreshes', async () => {
   );
   const storage = createStorageState(() => Promise.resolve({ bytes: 0, bundles: 0, projects: [] }));
   const analysis = createAnalysisSettingsState(() =>
-    Promise.resolve({ providers: [], preferences: { provider: null, model: null, guidance_topics: [] } }),
+    Promise.resolve({
+      providers: [],
+      provider_setup: 'unconfigured',
+      preferences: { provider: null, model: null, guidance_topics: [] },
+    }),
   );
   for (const state of [renderer, storage, analysis]) {
     state.copied.value = 'Path copied.';

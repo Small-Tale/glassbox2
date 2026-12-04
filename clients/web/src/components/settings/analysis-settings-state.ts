@@ -11,7 +11,11 @@ export const guidanceTopics = [
 type Topic = (typeof guidanceTopics)[number]['value'];
 type Provider = { id: string; name: string; executable: string };
 export type AnalysisPreferences = { provider: string | null; model: string | null; guidance_topics: Topic[] };
-type View = { preferences: AnalysisPreferences; providers: Provider[] };
+type View = {
+  preferences: AnalysisPreferences;
+  provider_setup: 'unconfigured' | 'not_found' | 'available';
+  providers: Provider[];
+};
 const route = '/api/v1/settings/analysis';
 
 async function checked(response: Response) {

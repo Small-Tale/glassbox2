@@ -1006,6 +1006,7 @@ fn analysis_uses_provider_jobs_with_progress_results_cancellation_stale_and_unav
     let route = "/api/v1/settings/analysis";
     let view = call(address, "GET", route, Value::Null);
     assert_eq!(view["preferences"]["provider"], "fixture");
+    assert_eq!(view["provider_setup"], "available");
     assert_eq!(view["providers"].as_array().unwrap().len(), 1);
     let send = |method, endpoint: &str, input: Value| {
         exchange(
@@ -1053,10 +1054,53 @@ fn analysis_uses_provider_jobs_with_progress_results_cancellation_stale_and_unav
         preferences
     );
     assert!(send("PUT", route, json!({"provider":null,"model":null})).starts_with("HTTP/1.1 204"));
+    let disabled = call(address, "GET", route, Value::Null);
+    assert!(disabled["preferences"]["provider"].is_null());
+    assert_eq!(disabled["provider_setup"], "available");
+    assert_eq!(disabled["providers"].as_array().unwrap().len(), 1);
     assert_eq!(
         wait_for(address, &start(address, "risk"), done)["status"],
         "unavailable"
     );
+}
+
+#[test]
+fn analysis_settings_distinguish_unconfigured_hosts_from_missing_providers_and_registry_errors() {
+    let fixture = tempfile::tempdir().unwrap();
+    let route = "/api/v1/settings/analysis";
+    let missing_registry = fixture.path().join("missing-registry");
+    for (environment, expected) in [
+        (vec![], Some("unconfigured")),
+        (
+            vec![("GLASSBOX_AI_TRUSTED_PROVIDERS", OsStr::new("missing"))],
+            Some("not_found"),
+        ),
+        (
+            vec![
+                ("GLASSBOX_AI_TRUSTED_PROVIDERS", OsStr::new("missing")),
+                (
+                    "GLASSBOX_AI_PROVIDER_DIRECTORY",
+                    missing_registry.as_os_str(),
+                ),
+            ],
+            None,
+        ),
+    ] {
+        let (_host, address) =
+            RunningServer::start_in_environment(None, &[], Some(fixture.path()), &environment);
+        let response = get(address, route);
+        if let Some(expected) = expected {
+            assert!(response.starts_with("HTTP/1.1 200"));
+            let body: serde_json::Value =
+                serde_json::from_str(response.split_once("\r\n\r\n").unwrap().1).unwrap();
+            assert_eq!(body["provider_setup"], expected);
+            assert_eq!(body["providers"], serde_json::json!([]));
+            assert!(body["preferences"]["provider"].is_null());
+        } else {
+            assert!(response.starts_with("HTTP/1.1 500"));
+            assert!(response.contains("Could not read the provider registry"));
+        }
+    }
 }
 
 #[test]

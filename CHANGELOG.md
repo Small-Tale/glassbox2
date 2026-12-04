@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Explain why AI provider options are missing in Settings (`GB2-VKSE5E`).
 - Preview System, Light, and Dark using the Glassbox Workbench (`GB2-JFHNMS`).
 - Put Appearance under General in Settings (`GB2-8S6WPV`).
 - Keep the Changed Files warning and file order control within the sidebar (`GB2-HDQVDB`).

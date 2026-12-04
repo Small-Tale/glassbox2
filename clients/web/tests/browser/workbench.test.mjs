@@ -2488,6 +2488,77 @@ test('GB2-JKAS6E an earlier AI save cannot close a new Settings visit', async ()
   });
 });
 
+test('GB2-VKSE5E AI Settings explains why provider choices are unavailable', { timeout: 45_000 }, async () => {
+  const cases = [
+    {
+      status: 'unconfigured',
+      environment: () => ({}),
+      message: 'No AI provider is configured for this Glassbox host.',
+    },
+    {
+      status: 'not-found',
+      environment: () => ({ GLASSBOX_AI_TRUSTED_PROVIDERS: 'missing-provider' }),
+      message:
+        'The host could not find a configured AI provider. Check the provider installation and host launch settings.',
+    },
+    {
+      status: 'registry-error',
+      environment: ({ scratch }) => ({
+        GLASSBOX_AI_TRUSTED_PROVIDERS: 'missing-provider',
+        GLASSBOX_AI_PROVIDER_DIRECTORY: join(scratch, 'missing-provider-registry'),
+      }),
+      message: 'AI Settings Error',
+    },
+  ];
+  for (const { status, environment, message } of cases) {
+    await withWorkbench(
+      async (page, url) => {
+        await page.goto(url);
+        await cancelInitialSource(page);
+        const view = await openSetting(page, 'AI Settings');
+        const condition = view.getByText(message, { exact: true });
+        await condition.waitFor();
+        const selector = view.getByRole('combobox', { name: 'Provider', exact: true });
+        if (status === 'registry-error') {
+          assert.equal(await selector.count(), 0);
+          await view
+            .getByRole('alert')
+            .getByText(/Could not read the provider registry/)
+            .waitFor();
+          return;
+        }
+
+        await selector.waitFor();
+        await selector.click();
+        const options = view.getByRole('option');
+        await options.first().waitFor();
+        assert.deepEqual(await options.allTextContents(), ['Disabled']);
+        if (captures && status === 'unconfigured') await capture(page, 'GB2-VKSE5E-provider-picker-1440');
+        await page.keyboard.press('Escape');
+        for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+          await page.setViewportSize({ width, height: 900 });
+          await condition.waitFor();
+          await selector.click({ trial: true });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await capture(page, `GB2-VKSE5E-${status}-${index}-${width}`);
+        }
+        if (captures && status === 'unconfigured') {
+          await page.setViewportSize({ width: 2048, height: 1128 });
+          await selector.click({ trial: true });
+          await capture(page, 'GB2-VKSE5E-unconfigured-2048');
+        }
+        if (captures && status === 'not-found') {
+          await page.emulateMedia({ colorScheme: 'dark' });
+          await page.setViewportSize({ width: 940, height: 900 });
+          await selector.click({ trial: true });
+          await capture(page, 'GB2-VKSE5E-not-found-dark-940');
+        }
+      },
+      { environment },
+    );
+  }
+});
+
 test('AI settings select an approved model and keep analysis opt-in', { timeout: 60_000 }, async () => {
   await withWorkbench(
     async (page, url, { repo }, settings) => {

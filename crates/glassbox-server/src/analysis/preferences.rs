@@ -17,7 +17,16 @@ pub(super) const PROVIDER_TIMEOUT: Duration = Duration::from_secs(90);
 #[derive(Serialize)]
 struct PreferencesView {
     preferences: AnalysisPreferences,
+    provider_setup: ProviderSetup,
     providers: Vec<Choice>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum ProviderSetup {
+    Unconfigured,
+    NotFound,
+    Available,
 }
 
 #[derive(Serialize)]
@@ -75,7 +84,16 @@ fn storage_error(error: impl std::fmt::Display) -> Response {
 
 fn view() -> Result<PreferencesView, String> {
     let preferences = active()?;
-    let providers = registry()?
+    let approved = approved_ids();
+    let registry = resolve_registry(&approved)?;
+    let provider_setup = if approved.is_empty() {
+        ProviderSetup::Unconfigured
+    } else if registry.is_empty() {
+        ProviderSetup::NotFound
+    } else {
+        ProviderSetup::Available
+    };
+    let providers = registry
         .into_values()
         .map(|provider| Choice {
             id: provider.id,
@@ -85,6 +103,7 @@ fn view() -> Result<PreferencesView, String> {
         .collect();
     Ok(PreferencesView {
         preferences,
+        provider_setup,
         providers,
     })
 }
@@ -140,15 +159,22 @@ fn launch_provider() -> Option<String> {
         .filter(|id| !id.trim().is_empty())
 }
 
-pub(super) fn registry() -> Result<BTreeMap<String, Provider>, String> {
+fn approved_ids() -> BTreeSet<String> {
     let extra = std::env::var("GLASSBOX_AI_TRUSTED_PROVIDERS").unwrap_or_default();
-    let approved: BTreeSet<String> = extra
+    extra
         .split(',')
         .map(str::trim)
         .filter(|id| !id.is_empty())
         .map(str::to_owned)
         .chain(launch_provider())
-        .collect();
+        .collect()
+}
+
+pub(super) fn registry() -> Result<BTreeMap<String, Provider>, String> {
+    resolve_registry(&approved_ids())
+}
+
+fn resolve_registry(approved: &BTreeSet<String>) -> Result<BTreeMap<String, Provider>, String> {
     if approved.is_empty() {
         return Ok(BTreeMap::new());
     }
