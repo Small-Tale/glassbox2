@@ -146,6 +146,12 @@ computed overflow, and scroll offsets before each screenshot in run order. Compa
 For divergent image-comment PNGs, each `run-N-repeat-workbench-image-comment.png` comes from the same open page as
 `run-N-workbench-image-comment.png`. Comparing each pair shows whether pixel drift can occur without reopening the page.
 
+The macOS Review Outline capture also disables GPU rasterization
+(`GB2-1XT7K2`). Two native CI runs produced the same pair of PNGs, with the
+only differences at rounded sidebar edges behind the Outline. The repeat
+test checks the Chromium rasterization status alongside exact PNG and SVG
+bytes and the Outline selector geometry.
+
 ## Tests
 
 - `tests/demo-capture.test.mjs` covers the scene format, the suites, the byte comparison and the no-sleep rule.

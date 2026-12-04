@@ -685,6 +685,10 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, { o
       args.push('--disable-threaded-scrolling');
       // GB2-01P7T9: repeated hosted captures vary despite identical selector layout.
       args.push('--disable-skia-graphite');
+      if (process.platform === 'darwin') {
+        // GB2-1XT7K2: rounded sidebar edges behind the Outline alternate between two pixel outputs.
+        args.push('--disable-gpu-rasterization');
+      }
     }
     browser = await chromium.launch({ args });
     signal?.throwIfAborted();

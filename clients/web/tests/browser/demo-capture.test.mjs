@@ -98,6 +98,13 @@ for (const scene of scenes) {
         assert(layout.rect.width > 0 && layout.rect.height > 0);
         assert.equal(layout.capturedTop, Math.round(layout.rect.top), 'the Outline PNG uses a pixel-aligned selector');
         assert.match(layout.renderer?.skia_graphite ?? '', /^disabled/u, 'the Outline capture bypasses Skia Graphite');
+        if (process.platform === 'darwin') {
+          assert.equal(
+            layout.renderer?.rasterization,
+            'disabled_software',
+            'GB2-1XT7K2 the macOS Outline capture uses software rasterization',
+          );
+        }
         assert.deepEqual(
           layout.choices.map(({ label, pressed }) => [label, pressed]),
           [
