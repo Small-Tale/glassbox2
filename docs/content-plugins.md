@@ -26,12 +26,12 @@ On macOS, Glassbox offers optional Homebrew commands for Graphviz and Mermaid
 when Homebrew is in a standard installation location (`GB2-W6XE14`). Copy a
 command to run it yourself. Use the setup disclosure for explicit paths.
 
-| Renderer              | What it shows                                                                                                                                                                                                                                                  |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Not configured        | Mermaid reads **Built In** when the host serves the Workbench and no Mermaid executable is set. Other formats read **Needs a Renderer**. Set `GLASSBOX_CONTENT_RENDERER` to the absolute path of a trusted executable and restart to use an external renderer. |
-| Not found             | The configured path is not an absolute path to a file. Fix it and restart.                                                                                                                                                                                     |
-| Local diagram adapter | Each format is **Ready** or **Needs Setup**, with each missing requirement named: the variable to set, whether it is unset, relative or points to no file, and where to install the tool.                                                                      |
-| Custom renderer       | The host cannot tell which formats it supports, so each reads **Not Checked**; every render reports its own failure.                                                                                                                                           |
+| Renderer              | What it shows                                                                                                                                                                                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Not configured        | Graphviz and Mermaid read **Built In** when the host serves the Workbench and their matching executable is unset. PlantUML reads **Needs a Renderer**. Set `GLASSBOX_CONTENT_RENDERER` to the absolute path of a trusted executable and restart to use an external renderer. |
+| Not found             | The configured path is not an absolute path to a file. Fix it and restart.                                                                                                                                                                                                   |
+| Local diagram adapter | Each format is **Ready** or **Needs Setup**, with each missing requirement named: the variable to set, whether it is unset, relative or points to no file, and where to install the tool.                                                                                    |
+| Custom renderer       | The host cannot tell which formats it supports, so each reads **Not Checked**; every render reports its own failure.                                                                                                                                                         |
 
 The report reads the host's environment and checks the paths, and runs nothing. The **Check Again** refresh icon
 in the dialog header re-reads the paths to find tools installed since Glassbox started. If you change an environment
@@ -135,16 +135,21 @@ and HPCC `Graphviz.load()` followed by `dot(source)`. It covered ordinary
 directed DOT and SVG output. It did not check font parity, image-bearing
 graphs, other layout engines, or installed Glassbox packages.
 
-Use a packaged native Graphviz adapter as the first implementation path
-(`GB2-E6WHK0`). It preserves the shared host and subprocess limits for both
-preview surfaces. Resolve built-in tools only from the installed package.
-An explicitly configured renderer or Graphviz executable takes precedence.
-Keep source available on render failure and show SVG through the existing
-image path. Verify offline operation, bundled library resolution, and notices
-in clean macOS and Linux installs. Neither JavaScript package can run directly
-inside the current Rust subprocess adapter. A JavaScript integration would
-need to define its execution and timeout boundary and how it reaches both
-preview surfaces.
+The maintainer chose the browser Worker for the Workbench
+(`GB2-E6WHK0`). The pinned HPCC package adds about 0.83 MB of source
+JavaScript with its embedded WASM. Graphviz and Mermaid share the same
+terminable Worker and source limits, and only the requested engine loads.
+The Graphviz renderer supports the documented layout engines through DOT's
+`layout` attribute, with `dot` as the default. It uses Graphviz's font metrics
+and emits the requested text fonts into an opaque image. The packaged version
+can lay out text, nodes, edges, and HTML-style labels offline. A graph that
+references an external image or shape file remains readable as source.
+Glassbox does not supply those files to the Worker.
+
+Graphviz notices ship under `notices/graphviz/`. To use a native or custom
+renderer, configure the trusted adapter as described above. Its explicit
+paths retain priority. Signed installed-artifact checks remain in
+`GB2-8DQGCY`.
 
 - [Native Graphviz SVG support](https://graphviz.org/docs/outputs/svg/)
 - [Graphviz license](https://graphviz.org/license/)
@@ -181,7 +186,7 @@ instead, an independent implementation of Mermaid syntax.
 
 The Workbench bundles Merman's render-only WASM and lazily loads it in a
 dedicated module Worker. Both comparison sides and attachment previews
-use the same renderer. The host still checks the selected file and expected
+use the shared diagram Worker. The host still checks the selected file and expected
 revision, or the review thread and attachment, before sending the UTF-8
 source to the client. A nonempty explicit host adapter or Mermaid executable
 setting takes precedence. For the external Mermaid executable, configure

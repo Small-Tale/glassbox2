@@ -126,7 +126,7 @@ fn router(
     let mark_launch = difftool.clone();
     let diagram_launch = difftool.clone();
     let renderer = diagrams::Renderers::from_environment(assets.is_some());
-    let browser_mermaid = renderer.has_browser_mermaid();
+    let browser_renderers = renderer.browser();
     let selected_renderer = renderer.clone();
     let artifact_renderer = renderer.clone();
     let discussion_launch = difftool.clone();
@@ -165,7 +165,7 @@ fn router(
         )
         .route(
             "/api/v1/settings/renderers",
-            get(move || renderers::report(browser_mermaid)),
+            get(move || renderers::report(browser_renderers)),
         )
         .route("/api/v1/feedback/storage", get(storage::usage))
         .route("/api/v1/feedback/storage/cleanup", post(storage::cleanup))
@@ -349,13 +349,13 @@ async fn guard_local_origin(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let mermaid_worker = request
+    let diagram_worker = request
         .uri()
         .path()
-        .strip_prefix("/assets/mermaid-worker-")
+        .strip_prefix("/assets/diagram-worker-")
         .is_some_and(|asset| asset.ends_with(".js") && !asset.contains('/'));
     let mut response = next.run(request).await;
-    if mermaid_worker {
+    if diagram_worker {
         let policy = format!(
             "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src {}/assets/",
             local.origin

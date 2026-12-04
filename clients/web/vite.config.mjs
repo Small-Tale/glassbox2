@@ -17,11 +17,12 @@ function configureCatalogRoute(server) {
   });
 }
 
-function mermanNotices() {
+function diagramNotices() {
   const require = createRequire(import.meta.url);
   const root = resolve(dirname(require.resolve('@mermanjs/web-render/wasm')), '../..');
+  const graphviz = resolve(dirname(require.resolve('@hpcc-js/wasm-graphviz')), '..');
   return {
-    name: 'glassbox-merman-notices',
+    name: 'glassbox-diagram-notices',
     async generateBundle() {
       const noticesDirectory = 'THIRD_PARTY_LICENSES';
       const noticeFiles = [
@@ -31,6 +32,13 @@ function mermanNotices() {
           .filter((entry) => entry.isFile())
           .map((entry) => resolve(entry.parentPath, entry.name).slice(root.length + 1)),
       ];
+      for (const name of ['LICENSE', 'THIRD-PARTY-NOTICES.txt']) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `notices/graphviz/${name}`,
+          source: await readFile(join(graphviz, name)),
+        });
+      }
       for (const notice of noticeFiles.sort()) {
         this.emitFile({
           type: 'asset',
@@ -45,7 +53,7 @@ function mermanNotices() {
 export default defineConfig({
   plugins: [
     uxReviewPlugin(),
-    mermanNotices(),
+    diagramNotices(),
     {
       name: 'glassbox-catalog-route',
       configureServer: configureCatalogRoute,

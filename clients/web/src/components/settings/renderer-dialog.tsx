@@ -68,7 +68,7 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
           <RendererStatus
             id={id}
             renderer={readiness.renderer}
-            hasBuiltin={readiness.formats.some(({ state }) => state === 'builtin')}
+            builtInFormats={readiness.formats.filter(({ state }) => state === 'builtin').map(({ name }) => name)}
           />
           <ListHeader label="Diagram Formats" />
           {readiness.formats.map((format) => (

@@ -25,7 +25,13 @@ export function RendererStatusDemo() {
             }}
           />
         ),
-        empty: <RendererStatus id={id} renderer={{ state: 'not_configured', variable }} hasBuiltin />,
+        empty: (
+          <RendererStatus
+            id={id}
+            renderer={{ state: 'not_configured', variable }}
+            builtInFormats={['Graphviz', 'Mermaid']}
+          />
+        ),
         error: <RendererStatus id={id} renderer={{ state: 'missing', variable, path: 'missing-adapter' }} />,
         viewport: { width: 'compact' },
       })}

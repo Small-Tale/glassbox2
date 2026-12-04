@@ -47,6 +47,7 @@
     "selectionOutput": "component-catalog.json"
   },
   "dependencies": {
+    "@hpcc-js/wasm-graphviz": "1.32.0",
     "@mermanjs/web-render": "0.11.0"
   }
 }

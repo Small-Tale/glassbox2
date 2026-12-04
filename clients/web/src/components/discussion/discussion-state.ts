@@ -1,7 +1,8 @@
 import { batch, effect, signal } from 'kerfjs';
 import { debounce } from 'kerfjs/timing';
 
-import { renderMermaid } from '../../lib/diagrams/mermaid.ts';
+import { renderBuiltinDiagram } from '../../lib/diagrams/browser-diagram.ts';
+import type { BuiltinDiagramFormat } from '../../lib/diagrams/diagram-protocol.js';
 import type { Definition } from '../review/definition-navigation.js';
 import type { CommitLink, CommitTarget } from '../review/review-link.js';
 import type { ReviewSource, ReviewSourceState } from '../review/review-source.js';
@@ -394,9 +395,10 @@ export function createDiscussionState(
       const { source, svg, builtin } = (await response.json()) as {
         source: string;
         svg: string | null;
-        builtin?: boolean;
+        builtin?: BuiltinDiagramFormat;
       };
-      const image = builtin === true ? ((await renderMermaid([source], controller.signal))?.[0] ?? null) : svg;
+      const image =
+        builtin === undefined ? svg : ((await renderBuiltinDiagram(builtin, [source], controller.signal))?.[0] ?? null);
       if (controller.signal.aborted) return;
       const url = image === null ? undefined : `data:image/svg+xml,${encodeURIComponent(image)}`;
       artifact.value = { id, label, preview: { source, url } };

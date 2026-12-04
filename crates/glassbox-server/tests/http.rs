@@ -53,7 +53,8 @@ impl RunningServer {
             .env_remove("GLASSBOX_AI_PROVIDER_SETTINGS")
             .env_remove("GLASSBOX_AI_TRUSTED_PROVIDERS")
             .env_remove("GLASSBOX_CONTENT_RENDERER")
-            .env_remove("GLASSBOX_MERMAID_EXECUTABLE");
+            .env_remove("GLASSBOX_MERMAID_EXECUTABLE")
+            .env_remove("GLASSBOX_GRAPHVIZ_EXECUTABLE");
         for (key, value) in environment {
             command.env(key, value);
         }
@@ -667,7 +668,7 @@ fn built_in_mermaid_uses_the_selected_sources_and_respects_explicit_external_con
     std::fs::create_dir_all(assets.join("assets")).unwrap();
     std::fs::write(assets.join("index.html"), "Fixture").unwrap();
     std::fs::write(assets.join("ux-demo/index.html"), "Fixture").unwrap();
-    std::fs::write(assets.join("assets/mermaid-worker-fixture.js"), "0;").unwrap();
+    std::fs::write(assets.join("assets/diagram-worker-fixture.js"), "0;").unwrap();
 
     let before = scratch.path().join("before.mmd");
     let after = scratch.path().join("after.mmd");
@@ -695,7 +696,7 @@ fn built_in_mermaid_uses_the_selected_sources_and_respects_explicit_external_con
         RunningServer::start_configured(Some(&assets), &[], Some(scratch.path()));
     let settings = get(address, "/api/v1/settings/renderers");
     assert!(settings.contains(r#""state":"builtin""#));
-    let worker = get(address, "/assets/mermaid-worker-fixture.js");
+    let worker = get(address, "/assets/diagram-worker-fixture.js");
     assert!(worker.contains(&format!("connect-src http://{address}/assets/")));
     let (status, selected) = post(address, "/api/v1/review/file", &selection);
     assert_eq!(status, "HTTP/1.1 200 OK");
@@ -705,7 +706,7 @@ fn built_in_mermaid_uses_the_selected_sources_and_respects_explicit_external_con
     let (_, reply) = post(address, "/api/v1/review/diagram", &request);
     assert_eq!(
         reply,
-        json!({"sources":{"before":original,"after":updated}})
+        json!({"format":"mermaid","sources":{"before":original,"after":updated}})
     );
 
     let (_, discussion) = post(
@@ -734,7 +735,7 @@ fn built_in_mermaid_uses_the_selected_sources_and_respects_explicit_external_con
     );
     assert_eq!(
         preview,
-        json!({"source":"flowchart LR\n A --> B\n","svg":null,"builtin":true})
+        json!({"source":"flowchart LR\n A --> B\n","svg":null,"builtin":"mermaid"})
     );
 
     std::fs::write(&after, "flowchart LR\n Changed --> Source").unwrap();
@@ -753,6 +754,68 @@ fn built_in_mermaid_uses_the_selected_sources_and_respects_explicit_external_con
         let (_, selected) = post(override_address, "/api/v1/review/file", &selection);
         assert_eq!(selected["diagram"], false, "{variable}");
     }
+}
+
+#[test]
+fn built_in_graphviz_routes_authorized_sources_and_keeps_its_own_external_override() {
+    use serde_json::{Value, json};
+
+    let scratch = tempfile::tempdir().unwrap();
+    let assets = scratch.path().join("web");
+    std::fs::create_dir_all(assets.join("ux-demo")).unwrap();
+    std::fs::write(assets.join("index.html"), "Fixture").unwrap();
+    std::fs::write(assets.join("ux-demo/index.html"), "Fixture").unwrap();
+    let before = scratch.path().join("before.gv");
+    let after = scratch.path().join("after.gv");
+    let old = "digraph { a -> b }";
+    let new = "digraph { a -> c }";
+    std::fs::write(&before, old).unwrap();
+    std::fs::write(&after, new).unwrap();
+    let selection = json!({"source":{"kind":"paths","before":before,"after":after},"index":0,"path":"after.gv"});
+    let post = |address: SocketAddr, endpoint: &str, value: &Value| {
+        exchange(
+            address,
+            "POST",
+            endpoint,
+            &address.to_string(),
+            "Content-Type: application/json\r\n",
+            &value.to_string(),
+        )
+    };
+    let (_host, address) =
+        RunningServer::start_configured(Some(&assets), &[], Some(scratch.path()));
+    let parse = |response: &str| {
+        serde_json::from_str::<Value>(response.split_once("\r\n\r\n").unwrap().1).unwrap()
+    };
+    let file = parse(&post(address, "/api/v1/review/file", &selection));
+    assert_eq!(file["diagram"], true);
+    let mut diagram = selection;
+    diagram["revision"] = file["revision"].clone();
+    assert_eq!(
+        parse(&post(address, "/api/v1/review/diagram", &diagram)),
+        json!({"format":"graphviz","sources":{"before":old,"after":new}})
+    );
+
+    let (_external, external_address) = RunningServer::start_in_environment(
+        Some(&assets),
+        &[],
+        Some(scratch.path()),
+        &[(
+            "GLASSBOX_GRAPHVIZ_EXECUTABLE",
+            OsStr::new("explicit-external-dot"),
+        )],
+    );
+    assert_eq!(
+        parse(&post(external_address, "/api/v1/review/file", &diagram))["diagram"],
+        false
+    );
+    let read = parse(&get(external_address, "/api/v1/settings/renderers"));
+    let formats = read["formats"].as_array().unwrap();
+    assert!(
+        formats
+            .iter()
+            .any(|item| item["id"] == "mermaid" && item["state"] == "builtin")
+    );
 }
 
 #[test]

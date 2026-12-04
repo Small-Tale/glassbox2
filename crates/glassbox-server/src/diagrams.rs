@@ -46,7 +46,23 @@ struct Renderer(PathBuf);
 #[derive(Clone)]
 pub(crate) struct Renderers {
     external: Option<Renderer>,
-    browser_mermaid: bool,
+    browser: BrowserRenderers,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct BrowserRenderers {
+    pub(crate) graphviz: bool,
+    pub(crate) mermaid: bool,
+}
+
+impl BrowserRenderers {
+    pub(crate) fn supports(self, format: DiagramFormat) -> bool {
+        match format {
+            DiagramFormat::Graphviz => self.graphviz,
+            DiagramFormat::Mermaid => self.mermaid,
+            DiagramFormat::Plantuml => false,
+        }
+    }
 }
 
 enum PreviewRenderer<'a> {
@@ -61,19 +77,25 @@ fn setting(name: &str) -> Option<std::ffi::OsString> {
 impl Renderers {
     pub(crate) fn from_environment(assets: bool) -> Self {
         let external = setting("GLASSBOX_CONTENT_RENDERER");
-        let browser_mermaid =
-            assets && external.is_none() && setting("GLASSBOX_MERMAID_EXECUTABLE").is_none();
+        let browser = BrowserRenderers {
+            graphviz: assets
+                && external.is_none()
+                && setting("GLASSBOX_GRAPHVIZ_EXECUTABLE").is_none(),
+            mermaid: assets
+                && external.is_none()
+                && setting("GLASSBOX_MERMAID_EXECUTABLE").is_none(),
+        };
         Self {
             external: external
                 .map(PathBuf::from)
                 .filter(|path| path.is_absolute())
                 .map(Renderer),
-            browser_mermaid,
+            browser,
         }
     }
 
-    pub(crate) fn has_browser_mermaid(&self) -> bool {
-        self.browser_mermaid
+    pub(crate) fn browser(&self) -> BrowserRenderers {
+        self.browser
     }
 
     pub(crate) fn can_preview(&self, path: &Path) -> bool {
@@ -85,7 +107,8 @@ impl Renderers {
             .as_ref()
             .map(PreviewRenderer::External)
             .or_else(|| {
-                (self.browser_mermaid && format == DiagramFormat::Mermaid)
+                self.browser
+                    .supports(format)
                     .then_some(PreviewRenderer::Browser)
             })
     }
@@ -184,6 +207,7 @@ struct ComparisonSides {
 
 #[derive(Serialize)]
 struct BrowserComparison {
+    format: DiagramFormat,
     sources: ComparisonSides,
 }
 
@@ -216,8 +240,8 @@ pub(crate) struct ArtifactInput {
 struct ArtifactPreview {
     source: String,
     svg: Option<String>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    builtin: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    builtin: Option<DiagramFormat>,
 }
 
 pub(crate) async fn artifact(
@@ -243,7 +267,7 @@ pub(crate) async fn artifact(
             .into_response();
     };
     let renderer = renderers.for_format(format);
-    let builtin = matches!(renderer, Some(PreviewRenderer::Browser));
+    let builtin = matches!(renderer, Some(PreviewRenderer::Browser)).then_some(format);
     let svg = match renderer {
         Some(PreviewRenderer::External(renderer)) => {
             renderer.render(format, source.as_bytes().to_vec()).await
@@ -311,6 +335,7 @@ pub(crate) async fn comparison(
             browser_source(sources.after),
         ) {
             (Ok(before), Ok(after)) => Json(BrowserComparison {
+                format,
                 sources: ComparisonSides { before, after },
             })
             .into_response(),

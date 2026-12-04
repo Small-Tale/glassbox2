@@ -1,6 +1,7 @@
 import { effect, signal } from 'kerfjs';
 
-import { renderMermaid } from '../../lib/diagrams/mermaid.ts';
+import { renderBuiltinDiagram } from '../../lib/diagrams/browser-diagram.ts';
+import type { BuiltinDiagramFormat } from '../../lib/diagrams/diagram-protocol.js';
 import type { ReviewSource, ReviewSourceState } from '../review/review-source.js';
 import type { FileContent, MediaMetadata, MediaSides } from './text-diff-model.js';
 
@@ -86,11 +87,16 @@ export function selectedDiff(state: ReviewSourceState, load = fetchContent) {
           signal: abort,
         });
         if (!response.ok) throw new Error(await response.text());
-        const preview = (await response.json()) as MediaSides<string> | { sources: MediaSides<string> };
+        const preview = (await response.json()) as
+          MediaSides<string> | { format: BuiltinDiagramFormat; sources: MediaSides<string> };
         let rendered: MediaSides<string>;
         if ('sources' in preview) {
-          const svgs = await renderMermaid([preview.sources.before, preview.sources.after], abort);
-          if (svgs === null) throw new Error('Built-in Mermaid preview unavailable');
+          const svgs = await renderBuiltinDiagram(
+            preview.format,
+            [preview.sources.before, preview.sources.after],
+            abort,
+          );
+          if (svgs === null) throw new Error('Built-in diagram preview unavailable');
           rendered = { before: svgs[0] ?? null, after: svgs[1] ?? null };
         } else {
           rendered = preview;

@@ -1,13 +1,17 @@
-import { boundedMermaidSources, isBoundedSvg } from './mermaid-protocol.ts';
+import { boundedDiagramSources, type BuiltinDiagramFormat, isBoundedSvg } from './diagram-protocol.ts';
 
 const deadlineMilliseconds = 10_000;
 
-export function renderMermaid(sources: (string | null)[], signal: AbortSignal): Promise<(string | null)[] | null> {
-  if (signal.aborted || !boundedMermaidSources(sources)) return Promise.resolve(null);
+export function renderBuiltinDiagram(
+  format: BuiltinDiagramFormat,
+  sources: (string | null)[],
+  signal: AbortSignal,
+): Promise<(string | null)[] | null> {
+  if (signal.aborted || !boundedDiagramSources(sources)) return Promise.resolve(null);
   return new Promise((resolve) => {
     let worker: Worker;
     try {
-      worker = new Worker(new URL('./mermaid-worker.ts', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./diagram-worker.ts', import.meta.url), { type: 'module' });
     } catch {
       resolve(null);
       return;
@@ -37,7 +41,7 @@ export function renderMermaid(sources: (string | null)[], signal: AbortSignal): 
       { once: true },
     );
     try {
-      worker.postMessage(sources);
+      worker.postMessage({ format, sources });
     } catch {
       cancel();
     }

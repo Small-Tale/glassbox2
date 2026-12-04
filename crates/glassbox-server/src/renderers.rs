@@ -12,6 +12,8 @@ use axum::response::{IntoResponse, Response};
 use glassbox_render_local::{Location, Tool};
 use serde::Serialize;
 
+use crate::diagrams::{BrowserRenderers, DiagramFormat};
+
 const RENDERER: &str = "GLASSBOX_CONTENT_RENDERER";
 const LOCAL_ADAPTER: &str = "glassbox-render-local";
 
@@ -58,7 +60,7 @@ struct Requirement {
 struct Environment {
     renderer: Option<OsString>,
     homebrew: bool,
-    browser_mermaid: bool,
+    browser: BrowserRenderers,
     tools: Vec<(Tool, Location)>,
 }
 
@@ -97,6 +99,7 @@ fn readiness(environment: &Environment) -> Readiness {
     };
     let formats = [
         (
+            DiagramFormat::Graphviz,
             "graphviz",
             "Graphviz",
             &[".dot", ".gv"][..],
@@ -105,6 +108,7 @@ fn readiness(environment: &Environment) -> Readiness {
             Some("brew install graphviz"),
         ),
         (
+            DiagramFormat::Mermaid,
             "mermaid",
             "Mermaid",
             &[".mmd", ".mermaid"][..],
@@ -113,6 +117,7 @@ fn readiness(environment: &Environment) -> Readiness {
             Some("brew install mermaid-cli"),
         ),
         (
+            DiagramFormat::Plantuml,
             "plantuml",
             "PlantUML",
             &[".puml", ".plantuml"][..],
@@ -125,33 +130,35 @@ fn readiness(environment: &Environment) -> Readiness {
         ),
     ]
     .into_iter()
-    .map(|(id, name, extensions, needs, install, homebrew_command)| {
-        let requirements: Vec<Requirement> = needs
-            .into_iter()
-            .map(|(label, tool)| requirement(environment, label, tool))
-            .collect();
-        let state = match state {
-            _ if id == "mermaid" && environment.browser_mermaid => "builtin",
-            "not_configured" | "missing" => "unavailable",
-            "custom" => "unchecked",
-            _ if requirements.iter().all(|need| need.state == "ok") => "ready",
-            _ => "needs_setup",
-        };
-        Format {
-            id,
-            name,
-            extensions,
-            state,
-            requirements: if matches!(state, "unchecked" | "unavailable" | "builtin") {
-                Vec::new()
-            } else {
-                requirements
-            },
-            install,
-            install_command: homebrew_command
-                .filter(|_| environment.homebrew && state != "builtin"),
-        }
-    })
+    .map(
+        |(format, id, name, extensions, needs, install, homebrew_command)| {
+            let requirements: Vec<Requirement> = needs
+                .into_iter()
+                .map(|(label, tool)| requirement(environment, label, tool))
+                .collect();
+            let state = match state {
+                _ if environment.browser.supports(format) => "builtin",
+                "not_configured" | "missing" => "unavailable",
+                "custom" => "unchecked",
+                _ if requirements.iter().all(|need| need.state == "ok") => "ready",
+                _ => "needs_setup",
+            };
+            Format {
+                id,
+                name,
+                extensions,
+                state,
+                requirements: if matches!(state, "unchecked" | "unavailable" | "builtin") {
+                    Vec::new()
+                } else {
+                    requirements
+                },
+                install,
+                install_command: homebrew_command
+                    .filter(|_| environment.homebrew && state != "builtin"),
+            }
+        },
+    )
     .collect();
     Readiness {
         renderer: Renderer {
@@ -170,11 +177,11 @@ fn is_local_adapter(path: &Path) -> bool {
 
 /// Re-reads the paths each call, so a tool installed after launch is noticed; the variables themselves are
 /// those the host started with.
-pub(crate) async fn report(browser_mermaid: bool) -> Response {
+pub(crate) async fn report(browser: BrowserRenderers) -> Response {
     match tokio::task::spawn_blocking(move || {
         let environment = Environment {
             renderer: std::env::var_os(RENDERER),
-            browser_mermaid,
+            browser,
             homebrew: cfg!(target_os = "macos")
                 && ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
                     .into_iter()
@@ -201,7 +208,7 @@ mod tests {
         Environment {
             renderer: renderer.map(|path| path.as_os_str().to_owned()),
             homebrew: false,
-            browser_mermaid: false,
+            browser: BrowserRenderers::default(),
             tools: Tool::ALL
                 .into_iter()
                 .map(|tool| {
@@ -285,16 +292,20 @@ mod tests {
     }
 
     #[test]
-    fn the_built_in_mermaid_worker_needs_no_external_tools() {
+    fn built_in_worker_renderers_need_no_external_tools() {
         let mut config = environment(None, &[]);
-        config.browser_mermaid = true;
+        config.browser = BrowserRenderers {
+            graphviz: true,
+            mermaid: true,
+        };
         config.homebrew = true;
         let statuses = readiness(&config);
         let mermaid = format(&statuses, "mermaid");
         assert_eq!(mermaid.state, "builtin");
         assert!(mermaid.requirements.is_empty());
         assert_eq!(mermaid.install_command, None);
-        assert_eq!(format(&statuses, "graphviz").state, "unavailable");
+        assert_eq!(format(&statuses, "graphviz").state, "builtin");
+        assert_eq!(format(&statuses, "plantuml").state, "unavailable");
     }
 
     #[test]

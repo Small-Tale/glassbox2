@@ -3050,7 +3050,7 @@ test(
         await page.getByRole('heading', { name: 'after.mmd', exact: true }).waitFor();
         await button('Render Diagram').waitFor();
         assert(!assets.some((path) => path.endsWith('.wasm')));
-        const worker = page.waitForResponse((response) => /\/assets\/mermaid-worker-.*\.js$/u.test(response.url()));
+        const worker = page.waitForResponse((response) => /\/assets\/diagram-worker-.*\.js$/u.test(response.url()));
         const engine = page.waitForResponse((response) => response.url().endsWith('.wasm'));
         await button('Render Diagram').click();
         const script = await worker;
@@ -3117,6 +3117,112 @@ test(
           return ['--difftool', before, afterPath];
         },
         environment: () => ({ GLASSBOX_CONTENT_RENDERER: '', GLASSBOX_MERMAID_EXECUTABLE: '' }),
+      },
+    );
+  },
+);
+
+test(
+  'GB2-E6WHK0 Graphviz renders comparison and attachment previews offline in Chromium and WebKit',
+  { timeout: 60_000 },
+  async () => {
+    const graph = (label) =>
+      `digraph { subgraph cluster_review { label="Review stage"; a [label=<<B>${label}</B>>,fontname=Courier]; } a -> b [label="inspect"]; }`;
+    const attachment = 'graph { layout=neato; one [label="Reviewer"]; two [label="Workbench"]; one -- two [len=2.4]; }';
+    const image = 'digraph { a[image="https://offline.invalid/graph.png"]; a -> b; }';
+    await withWorkbench(
+      async (page, url) => {
+        const button = (name) => page.getByRole('button', { name, exact: true });
+        const requests = [];
+        const external = [];
+        await page.context().route('**/*', (route) => {
+          const address = new URL(route.request().url());
+          if (address.origin === url || address.protocol === 'data:') {
+            requests.push(address.pathname);
+            return route.continue();
+          }
+          external.push(address.origin);
+          return route.abort();
+        });
+        await page.goto(url);
+        await page.getByRole('heading', { name: 'after.gv', exact: true }).waitFor();
+        await button('Render Diagram').waitFor();
+        assert(!requests.some((request) => request.includes('graphviz-renderer')));
+        const module = page.waitForResponse((response) => /\/assets\/graphviz-renderer-.*\.js$/u.test(response.url()));
+        await button('Render Diagram').click();
+        assert((await module).ok());
+        const after = page.locator('img[data-media-side="after"]');
+        await after.waitFor();
+        await after.evaluate((picture) => picture.decode());
+        const output = decodeURIComponent(await after.getAttribute('src'));
+        const beforeOutput = decodeURIComponent(
+          await page.locator('img[data-media-side="before"]').getAttribute('src'),
+        );
+        assert.match(beforeOutput, />b<\/text>/u);
+        assert.match(output, />b<\/text>/u);
+        assert.match(output, /After graph/u);
+        assert.match(output, /Review stage/u);
+        assert.match(output, /Courier/u);
+        assert.doesNotMatch(output, /DOCTYPE/u);
+        assert(
+          !requests.some((request) => request.includes('merman_wasm')),
+          'Graphviz does not load the Mermaid engine',
+        );
+        for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+          await page.setViewportSize({ width, height: 900 });
+          await after.waitFor();
+          if (width === 390) await after.scrollIntoViewIfNeeded();
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await capture(page, `GB2-E6WHK0-comparison-${index}-${width}`);
+        }
+        await button('Show Diagram Source').click();
+        await page.locator('.text-diff').waitFor();
+        const inspector = page.getByRole('region', { name: 'Discussion' });
+        await button('Add Comment to After Line 1').focus();
+        await page.keyboard.press('Enter');
+        await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Graphviz evidence.');
+        await inspector.getByRole('button', { name: 'Add Comment', exact: true }).click();
+        await button('Attach to Thread').waitFor();
+
+        const attach = async (name, content) => {
+          const response = page.waitForResponse(
+            (reply) =>
+              reply.url().endsWith('/discussion') && reply.request().postDataJSON().operation?.kind === 'attach',
+          );
+          await page.locator('input[type="file"]').setInputFiles({
+            name,
+            mimeType: 'text/plain',
+            buffer: Buffer.from(content),
+          });
+          assert((await response).ok());
+        };
+        await attach('neato.gv', attachment);
+        await button('Preview neato.gv').click();
+        const preview = inspector.getByRole('img', { name: 'neato.gv', exact: true });
+        await preview.waitFor();
+        await preview.evaluate((picture) => picture.decode());
+        assert.match(decodeURIComponent(await preview.getAttribute('src')), /Reviewer/u);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await capture(page, 'GB2-E6WHK0-attachment-dark-1440');
+        await attach('image.dot', image);
+        await button('Preview image.dot').click();
+        await inspector.getByText(image, { exact: true }).waitFor();
+        assert.equal(await inspector.getByRole('img', { name: 'image.dot', exact: true }).count(), 0);
+        assert.deepEqual(external, []);
+        const notice = await page.request.get(new URL('/notices/graphviz/THIRD-PARTY-NOTICES.txt', url).href);
+        assert(notice.ok());
+        assert.match(await notice.text(), /Graphviz/iu);
+      },
+      {
+        launchArgs: ({ before: fixture }) => {
+          const folder = dirname(fixture);
+          const before = join(folder, 'before.gv');
+          const after = join(folder, 'after.gv');
+          writeFileSync(before, graph('Before graph'));
+          writeFileSync(after, graph('After graph'));
+          return ['--difftool', before, after];
+        },
+        environment: () => ({ GLASSBOX_CONTENT_RENDERER: '', GLASSBOX_GRAPHVIZ_EXECUTABLE: '' }),
       },
     );
   },
@@ -5074,7 +5180,7 @@ test(
       // GB2-SWK512: the plain sentence leads; the variable name is one press away.
       await dialog
         .getByText(
-          'Mermaid previews are built in. Other diagram formats open as source until a trusted renderer is set up.',
+          'Graphviz and Mermaid previews are built in. Other diagram formats open as source until a trusted renderer is set up.',
           { exact: true },
         )
         .waitFor();
@@ -5089,27 +5195,22 @@ test(
           exact: true,
         })
         .waitFor();
-      for (const id of ['graphviz', 'plantuml']) {
-        await format(dialog, id).getByText('Needs a Renderer', { exact: true }).waitFor();
+      await format(dialog, 'plantuml').getByText('Needs a Renderer', { exact: true }).waitFor();
+      for (const id of ['graphviz', 'mermaid']) {
+        await format(dialog, id).getByText('Built In', { exact: true }).waitFor();
       }
-      await format(dialog, 'mermaid').getByText('Built In', { exact: true }).waitFor();
-      assert.equal(await dialog.getByRole('link', { name: 'Install Mermaid', exact: true }).count(), 0);
-      for (const [name, href] of [
-        ['Graphviz', 'https://graphviz.org/download/'],
-        ['PlantUML', 'https://plantuml.com/starting'],
-      ]) {
-        assert.equal(
-          await dialog.getByRole('link', { name: `Install ${name}`, exact: true }).getAttribute('href'),
-          href,
-        );
+      for (const name of ['Graphviz', 'Mermaid']) {
+        assert.equal(await dialog.getByRole('link', { name: `Install ${name}`, exact: true }).count(), 0);
       }
-      const graphvizGuide = 'https://graphviz.org/download/';
-      await page.context().route(graphvizGuide, (route) => route.fulfill({ body: 'Graphviz installation fixture' }));
+      const plantumlGuide = 'https://plantuml.com/starting';
+      const link = dialog.getByRole('link', { name: 'Install PlantUML', exact: true });
+      assert.equal(await link.getAttribute('href'), plantumlGuide);
+      await page.context().route(plantumlGuide, (route) => route.fulfill({ body: 'PlantUML installation fixture' }));
       const openedGuide = page.waitForEvent('popup');
-      await dialog.getByRole('link', { name: 'Install Graphviz', exact: true }).click();
+      await link.click();
       const guide = await openedGuide;
-      await guide.getByText('Graphviz installation fixture').waitFor();
-      assert.equal(guide.url(), graphvizGuide);
+      await guide.getByText('PlantUML installation fixture').waitFor();
+      assert.equal(guide.url(), plantumlGuide);
       await guide.close();
       await capture(page, 'renderers-none-1440');
       await closeSettings(dialog);

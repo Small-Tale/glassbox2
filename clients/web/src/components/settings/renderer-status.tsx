@@ -48,11 +48,11 @@ export function renderRendererSetup({
 export function RendererStatus({
   id,
   renderer,
-  hasBuiltin = false,
+  builtInFormats = [],
 }: {
   id: string;
   renderer: Readiness['renderer'];
-  hasBuiltin?: boolean;
+  builtInFormats?: string[];
 }) {
   switch (renderer.state) {
     case 'not_configured':
@@ -62,8 +62,8 @@ export function RendererStatus({
             tone="info"
             title="No Renderer Configured"
             detail={
-              hasBuiltin
-                ? 'Mermaid previews are built in. Other diagram formats open as source until a trusted renderer is set up.'
+              builtInFormats.length > 0
+                ? `${new Intl.ListFormat(undefined, { style: 'long', type: 'conjunction' }).format(builtInFormats)} previews are built in. Other diagram formats open as source until a trusted renderer is set up.`
                 : 'Diagram files open as source until a trusted renderer is set up.'
             }
           />
