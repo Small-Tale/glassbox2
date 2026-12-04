@@ -1,4 +1,5 @@
 import { List } from '@kerfjs/ui/list';
+import { ListHeader } from '@kerfjs/ui/list-header';
 import { ListInsetControl } from '@kerfjs/ui/list-inset-control';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { RadioGroup } from '@kerfjs/ui/radio-group';
@@ -48,10 +49,11 @@ export function createSettingsRuntime(root: HTMLElement) {
 
   function selectedSettings(): SettingsSection {
     switch (settingsView.category.value) {
-      case 'appearance':
+      case 'general':
         return {
           content: (
             <List gap>
+              <ListHeader label="Appearance" />
               {appearance.status.value === '' ? null : <Text role="status">{appearance.status.value}</Text>}
               <ListInsetControl>
                 <RadioGroup

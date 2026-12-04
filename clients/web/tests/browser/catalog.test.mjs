@@ -177,14 +177,15 @@ test('GB2-JKAS6E the Settings View catalog selects categories and returns to its
     const specimen = page.locator('[data-demo="settings-view"]');
     const open = specimen.getByRole('button', { name: 'Open Settings', exact: true });
     const nav = specimen.getByRole('navigation', { name: 'Settings Categories' });
+    await nav.getByRole('button', { name: 'General', exact: true }).waitFor();
     await nav.getByRole('button', { name: 'Review Storage', exact: true }).click();
     await specimen.getByText('Saved Reviews', { exact: true }).waitFor();
     await specimen.getByRole('button', { name: 'Back to Review', exact: true }).click();
     await open.waitFor();
     await open.click();
-    await specimen.getByText('Color Scheme', { exact: true }).waitFor();
+    await specimen.getByText('Appearance', { exact: true }).waitFor();
     await specimen.getByRole('button', { name: 'Reset Example', exact: true }).click();
-    await specimen.getByText('Color Scheme', { exact: true }).waitFor();
+    await specimen.getByText('Appearance', { exact: true }).waitFor();
   });
 });
 

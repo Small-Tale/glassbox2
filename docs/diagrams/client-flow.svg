@@ -795,11 +795,11 @@
 <!-- appearance -->
 <g id="node41" class="node">
 <title>appearance</title>
-<g id="a_node41"><a xlink:href="../../clients/web/src/components/settings/appearance-state.ts" xlink:title="Appearance\nLoad on startup; apply system / light / dark\nand persist through the host">
-<path fill="#ffffff" stroke="#6a8198" d="M1596.08,-543.76C1596.08,-543.76 1377.92,-543.76 1377.92,-543.76 1371.92,-543.76 1365.92,-537.76 1365.92,-531.76 1365.92,-531.76 1365.92,-504.55 1365.92,-504.55 1365.92,-498.55 1371.92,-492.55 1377.92,-492.55 1377.92,-492.55 1596.08,-492.55 1596.08,-492.55 1602.08,-492.55 1608.08,-498.55 1608.08,-504.55 1608.08,-504.55 1608.08,-531.76 1608.08,-531.76 1608.08,-537.76 1602.08,-543.76 1596.08,-543.76"/>
-<text text-anchor="middle" x="1487" y="-525.88" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">Appearance</text>
-<text text-anchor="middle" x="1487" y="-513.13" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">Load on startup; apply system / light / dark</text>
-<text text-anchor="middle" x="1487" y="-500.38" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">and persist through the host</text>
+<g id="a_node41"><a xlink:href="../../clients/web/src/components/settings/appearance-state.ts" xlink:title="General → Appearance\nLoad on startup; apply system / light / dark\nand persist through the host">
+<path fill="#ffffff" stroke="#6a8198" d="M1596.08,-544.89C1596.08,-544.89 1377.92,-544.89 1377.92,-544.89 1371.92,-544.89 1365.92,-538.89 1365.92,-532.89 1365.92,-532.89 1365.92,-503.43 1365.92,-503.43 1365.92,-497.43 1371.92,-491.43 1377.92,-491.43 1377.92,-491.43 1596.08,-491.43 1596.08,-491.43 1602.08,-491.43 1608.08,-497.43 1608.08,-503.43 1608.08,-503.43 1608.08,-532.89 1608.08,-532.89 1608.08,-538.89 1602.08,-544.89 1596.08,-544.89"/>
+<text text-anchor="middle" x="1487" y="-527.01" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">General → Appearance</text>
+<text text-anchor="middle" x="1487" y="-512.01" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">Load on startup; apply system / light / dark</text>
+<text text-anchor="middle" x="1487" y="-499.26" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">and persist through the host</text>
 </a>
 </g>
 </g>
@@ -926,8 +926,8 @@
 <!-- settings&#45;&gt;appearance -->
 <g id="edge38" class="edge">
 <title>settings&#45;&gt;appearance</title>
-<path fill="none" stroke="#426788" d="M1568.55,-588C1554.37,-576.03 1537.26,-561.59 1522.39,-549.03"/>
-<polygon fill="#426788" stroke="#426788" points="1524.18,-547.57 1517.75,-545.11 1521.25,-551.05 1524.18,-547.57"/>
+<path fill="none" stroke="#426788" d="M1568.55,-588C1554.83,-576.42 1538.38,-562.53 1523.85,-550.27"/>
+<polygon fill="#426788" stroke="#426788" points="1525.35,-548.55 1518.91,-546.1 1522.41,-552.03 1525.35,-548.55"/>
 </g>
 <!-- settings&#45;&gt;prefs -->
 <g id="edge39" class="edge">

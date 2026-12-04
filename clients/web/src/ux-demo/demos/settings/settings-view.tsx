@@ -11,7 +11,7 @@ const id = 'catalog-settings-view';
 const state = createSettingsViewState();
 state.active.value = true;
 const fields = {
-  appearance: 'Color Scheme',
+  general: 'Appearance',
   ai: 'Code Guidance Topics',
   renderers: 'Diagram Formats',
   storage: 'Saved Reviews',
@@ -46,7 +46,7 @@ export function wireSettingsViewDemo(root: HTMLElement) {
   const view = wireSettingsView(root, id, state, () => undefined, { browserHistory: false });
   const reset = wireDemoAction(root, `${id}:reset`, () => {
     state.active.value = true;
-    state.category.value = 'appearance';
+    state.category.value = 'general';
     state.rail.collapsed.value = false;
     state.rail.overlay.value = false;
     state.rail.size.value = 236;

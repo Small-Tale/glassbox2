@@ -1,7 +1,7 @@
 import { wireWorkbench } from '@kerfjs/ui/wire-workbench';
 import { signal } from 'kerfjs';
 
-export type SettingsCategory = 'appearance' | 'ai' | 'renderers' | 'storage';
+export type SettingsCategory = 'general' | 'ai' | 'renderers' | 'storage';
 
 export const settingsActions = {
   open: 'settings:open',
@@ -11,13 +11,13 @@ export const settingsActions = {
 } as const;
 
 export function isSettingsCategory(value: string | undefined): value is SettingsCategory {
-  return value === 'appearance' || value === 'ai' || value === 'renderers' || value === 'storage';
+  return value === 'general' || value === 'ai' || value === 'renderers' || value === 'storage';
 }
 
 export function createSettingsViewState() {
   return {
     active: signal(false),
-    category: signal<SettingsCategory>('appearance'),
+    category: signal<SettingsCategory>('general'),
     rail: { collapsed: signal(false), overlay: signal(false), size: signal(236) },
   };
 }
@@ -44,7 +44,7 @@ export function wireSettingsView(
   function show(shown: boolean) {
     if (shown === state.active.value) return;
     state.active.value = shown;
-    if (shown) choose('appearance');
+    if (shown) choose('general');
     requestAnimationFrame(() => {
       if (shown !== state.active.value) return;
       const selector = shown ? settingsActions.close : settingsActions.open;

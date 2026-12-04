@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Put Appearance under General in Settings (`GB2-8S6WPV`).
 - Keep the Changed Files warning and file order control within the sidebar (`GB2-HDQVDB`).
 - Label Settings storage and cleanup consistently with Saved Reviews (`GB2-9RC6EJ`).
 - Use the active Apple Git tool directly for local reviews when macOS would select its system launcher (`GB2-WQA9P2`).

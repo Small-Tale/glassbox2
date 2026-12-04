@@ -8,14 +8,14 @@ import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-g
 import { ToolbarText } from '@kerfjs/ui/toolbar-text';
 import { Workbench } from '@kerfjs/ui/workbench';
 import type { SafeHtml } from 'kerfjs';
-import { ArrowLeft, Bot, HardDrive, PlugZap, SunMoon } from 'lucide';
+import { ArrowLeft, Bot, HardDrive, PlugZap, SlidersHorizontal } from 'lucide';
 
 import { settingsActions, type SettingsViewState } from './settings-view-state.js';
 
 export { wireSettingsView } from './settings-view-state.js';
 
 const categories = [
-  { value: 'appearance', label: 'Appearance', icon: SunMoon, glyph: 'sun-moon' },
+  { value: 'general', label: 'General', icon: SlidersHorizontal, glyph: 'sliders-horizontal' },
   { value: 'ai', label: 'AI Settings', icon: Bot, glyph: 'bot' },
   { value: 'renderers', label: 'Diagram Renderers', icon: PlugZap, glyph: 'plug-zap' },
   { value: 'storage', label: 'Review Storage', icon: HardDrive, glyph: 'hard-drive' },

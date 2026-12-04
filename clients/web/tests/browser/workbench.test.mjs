@@ -107,7 +107,7 @@ async function openSetting(page, category) {
     }
     await view.waitFor();
   }
-  if (category !== 'Appearance') {
+  if (!(await view.getByRole('heading', { name: category, exact: true }).isVisible())) {
     const nav = view.getByRole('navigation', { name: 'Settings Categories', exact: true });
     if (!(await nav.isVisible())) {
       await view.getByRole('button', { name: 'Show Settings Categories', exact: true }).click();
@@ -124,7 +124,7 @@ async function closeSettings(view) {
 }
 
 async function chooseDarkAppearance(page) {
-  const view = await openSetting(page, 'Appearance');
+  const view = await openSetting(page, 'General');
   const saved = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/settings') && response.request().method() === 'PUT',
   );
@@ -1095,7 +1095,7 @@ test(
       await page.goto(settingsLocation.href);
       await (await startup).finished();
       const settings = page.locator('.settings-view');
-      await settings.getByRole('heading', { name: 'Appearance', exact: true }).waitFor();
+      await settings.getByRole('heading', { name: 'General', exact: true }).waitFor();
       assert.equal(await page.locator('.source-dialog:modal').count(), 0);
       await closeSettings(settings);
       await choose.waitFor();
@@ -2263,7 +2263,7 @@ test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settin
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
     await settings.waitFor();
     await review.getByRole('button', { name: 'Share Feedback', exact: true }).waitFor();
-    for (const name of ['Appearance', 'AI Settings', 'Diagram Renderers', 'Review Storage']) {
+    for (const name of ['General', 'AI Settings', 'Diagram Renderers', 'Review Storage']) {
       assert.equal(await review.getByRole('button', { name, exact: true }).count(), 0, name);
     }
     await page.getByRole('button', { name: 'Choose Comparison', exact: true }).click();
@@ -2310,7 +2310,7 @@ test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settin
     await page.setViewportSize({ width: 390, height: 900 });
     const moreTools = review.getByRole('button', { name: 'More Tools', exact: true });
     await moreTools.waitFor();
-    await openSetting(page, 'Appearance');
+    await openSetting(page, 'General');
     await closeSettings(view);
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-haspopup') === 'menu');
     assert(await moreTools.evaluate((button) => button === document.activeElement));
@@ -2318,9 +2318,58 @@ test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settin
     await page.getByRole('treeitem', { name: /mark\.svg/u }).click();
     const media = review.getByRole('group', { name: 'Image Comparison', exact: true });
     await media.getByRole('button', { name: 'Settings', exact: true }).click();
-    await view.getByRole('heading', { name: 'Appearance', exact: true }).waitFor();
+    await view.getByRole('heading', { name: 'General', exact: true }).waitFor();
     await closeSettings(view);
     await review.getByRole('heading', { name: 'mark.svg', exact: true }).waitFor();
+  });
+});
+
+test('GB2-8S6WPV General keeps Appearance reachable through Settings and existing links', async () => {
+  await withWorkbench(async (page, url) => {
+    const direct = new URL(url);
+    direct.searchParams.set('settings', 'appearance');
+    await page.goto(direct.href);
+    const view = page.locator('.settings-view');
+    const general = view.getByRole('heading', { name: 'General', exact: true });
+    const choices = view.getByRole('radiogroup', { name: 'Color Scheme', exact: true });
+    const nav = view.getByRole('navigation', { name: 'Settings Categories', exact: true });
+    await general.waitFor();
+    assert(await choices.getByRole('radio', { name: 'System', exact: true }).isChecked());
+
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width === 390) {
+        await nav.waitFor({ state: 'hidden' });
+        await openSetting(page, 'Diagram Renderers');
+        await openSetting(page, 'General');
+        await nav.waitFor({ state: 'hidden' });
+      }
+      await choices.getByRole('radio', { name: 'System', exact: true }).waitFor();
+      const section = view.getByText('Appearance', { exact: true });
+      await section.waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      if (captures) await choices.getByRole('radio', { name: 'System', exact: true }).focus();
+      await capture(page, `GB2-8S6WPV-general-${index}-${width}`);
+    }
+
+    if (captures) {
+      await page.setViewportSize({ width: 2048, height: 1128 });
+      await choices.getByRole('radio', { name: 'Light', exact: true }).click({ trial: true });
+      await capture(page, 'GB2-8S6WPV-general-2048');
+    }
+    const saved = page.waitForResponse(
+      (response) => response.url().endsWith('/api/v1/settings') && response.request().method() === 'PUT',
+    );
+    await choices.getByRole('radio', { name: 'Dark', exact: true }).check();
+    assert((await saved).ok());
+    await page.reload();
+    await general.waitFor();
+    await page.waitForFunction(() => document.documentElement.dataset.kuiScheme === 'dark');
+    assert(await choices.getByRole('radio', { name: 'Dark', exact: true }).isChecked());
+    if (captures) await choices.getByRole('radio', { name: 'Dark', exact: true }).focus();
+    await capture(page, 'GB2-8S6WPV-general-dark-2048');
+    await closeSettings(view);
+    assert.equal(new URL(page.url()).searchParams.has('settings'), false);
   });
 });
 
