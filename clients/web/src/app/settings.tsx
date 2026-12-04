@@ -2,7 +2,6 @@ import { List } from '@kerfjs/ui/list';
 import { ListHeader } from '@kerfjs/ui/list-header';
 import { ListInsetControl } from '@kerfjs/ui/list-inset-control';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
-import { RadioGroup } from '@kerfjs/ui/radio-group';
 import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
 import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
@@ -14,7 +13,8 @@ import {
   wireAnalysisSettingsDialog,
 } from '../components/settings/analysis-settings-dialog.js';
 import { createAnalysisSettingsState } from '../components/settings/analysis-settings-state.js';
-import { createAppearanceState, isAppearance } from '../components/settings/appearance-state.js';
+import { AppearanceChoices, wireAppearanceChoices } from '../components/settings/appearance-choices.js';
+import { createAppearanceState } from '../components/settings/appearance-state.js';
 import { renderRendererSettingsSection, wireRendererDialog } from '../components/settings/renderer-dialog.js';
 import { createRendererState } from '../components/settings/renderer-state.js';
 import { type SettingsSection, SettingsView, wireSettingsView } from '../components/settings/settings-view.js';
@@ -23,7 +23,6 @@ import { renderStorageSettingsSection, wireStorageDialog } from '../components/s
 import { createStorageState } from '../components/settings/storage-state.js';
 
 export function createSettingsRuntime(root: HTMLElement) {
-  const controller = new AbortController();
   const appearance = createAppearanceState();
   const settingsViewId = 'glassbox-settings';
   const settingsView = createSettingsViewState();
@@ -56,15 +55,9 @@ export function createSettingsRuntime(root: HTMLElement) {
               <ListHeader label="Appearance" />
               {appearance.status.value === '' ? null : <Text role="status">{appearance.status.value}</Text>}
               <ListInsetControl>
-                <RadioGroup
+                <AppearanceChoices
                   action={settingsActions.appearance}
-                  ariaLabel="Color Scheme"
                   name="appearance"
-                  choices={[
-                    { label: 'System', value: 'system' },
-                    { label: 'Light', value: 'light' },
-                    { label: 'Dark', value: 'dark' },
-                  ]}
                   value={appearance.appearance.value}
                 />
               </ListInsetControl>
@@ -102,20 +95,10 @@ export function createSettingsRuntime(root: HTMLElement) {
       void storage.refresh();
     }
   });
-  root.addEventListener(
-    'change',
-    (event) => {
-      const input = event.target;
-      if (
-        input instanceof HTMLInputElement &&
-        input.dataset.action === settingsActions.appearance &&
-        input.checked &&
-        isAppearance(input.value)
-      ) {
-        void appearance.choose(input.value);
-      }
-    },
-    { signal: controller.signal },
+  const stopAppearanceChoices = wireAppearanceChoices(
+    root,
+    settingsActions.appearance,
+    (value) => void appearance.choose(value),
   );
   const stopAnalysis = wireAnalysisSettingsDialog(root, analysisSettingsId, analysisSettings, () => {
     const startedVisit = sectionVisit;
@@ -158,7 +141,7 @@ export function createSettingsRuntime(root: HTMLElement) {
     group: settingsGroup,
     render,
     dispose() {
-      controller.abort();
+      stopAppearanceChoices();
       stopAppearance();
       stopConfirmation();
       settingsNavigation.dispose();

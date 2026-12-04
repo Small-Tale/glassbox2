@@ -1440,6 +1440,81 @@
       }
     },
     {
+      "id": "appearance-choices",
+      "name": "Appearance Choices",
+      "kind": "component",
+      "purpose": "Preview and choose a color scheme for the Workbench.",
+      "source": "src/components/settings/appearance-choices.tsx",
+      "publicExports": [
+        {
+          "name": "AppearanceChoices"
+        },
+        {
+          "name": "wireAppearanceChoices"
+        }
+      ],
+      "sourceLinks": ["src/components/settings/appearance-choices.tsx"],
+      "composition": {
+        "parents": {
+          "mode": "any",
+          "entries": []
+        },
+        "contexts": ["application-ui"],
+        "zones": [],
+        "children": {
+          "mode": "any",
+          "concepts": [],
+          "requiredConcepts": []
+        },
+        "state": [],
+        "wiring": {
+          "required": true,
+          "helpers": ["wireAppearanceChoices"],
+          "sources": [
+            {
+              "export": "wireAppearanceChoices",
+              "source": "src/components/settings/appearance-choices.tsx",
+              "returnsDisposer": true
+            }
+          ],
+          "obligations": ["Wire the native radio change to the persisted appearance preference."]
+        },
+        "responsive": {
+          "owner": "component",
+          "behaviors": ["wrap-whole-preview-tiles"]
+        },
+        "layout": {
+          "roles": ["content"],
+          "geometry": {
+            "margin": "none",
+            "border": "none",
+            "padding": "none"
+          }
+        }
+      },
+      "boundaries": {
+        "rootClass": "appearance-choices",
+        "publicClasses": ["appearance-choices"],
+        "publicTokens": []
+      },
+      "accessibility": {
+        "obligations": ["Name all three radio options and leave their preview artwork decorative."]
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/appearance-choices.tsx",
+        "composition": "src/components/settings/appearance-choices.tsx"
+      },
+      "selection": {
+        "useWhen": ["Choose and preview the Workbench color scheme."],
+        "avoidWhen": ["Choose an unrelated application setting."],
+        "styleSources": ["src/components/settings/appearance-choices.css"],
+        "demoSource": "src/ux-demo/demos/settings/appearance-choices.tsx",
+        "documentation": "docs/ui-conventions.md",
+        "uses": ["radio-group"]
+      }
+    },
+    {
       "id": "appearance-menu",
       "name": "Appearance Menu",
       "kind": "component",

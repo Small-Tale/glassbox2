@@ -39,6 +39,7 @@ import { SymbolOutlineBodyDemo } from './demos/review/symbol-outline-body.js';
 import { SymbolOutlineDialogDemo } from './demos/review/symbol-outline-dialog.js';
 import { AnalysisSettingsActionDemo } from './demos/settings/analysis-settings-action.js';
 import { AnalysisSettingsDialogDemo } from './demos/settings/analysis-settings-dialog.js';
+import { AppearanceChoicesDemo } from './demos/settings/appearance-choices.js';
 import { AppearanceMenuDemo } from './demos/settings/appearance-menu.js';
 import { RendererActionDemo } from './demos/settings/renderer-action.js';
 import { RendererDialogDemo } from './demos/settings/renderer-dialog.js';
@@ -49,6 +50,7 @@ import { StorageDialogDemo } from './demos/settings/storage-dialog.js';
 
 export const componentDemos = {
   'source-context': SourceContextDemo,
+  'appearance-choices': AppearanceChoicesDemo,
   'appearance-menu': AppearanceMenuDemo,
   'settings-view': SettingsViewDemo,
   'analysis-settings-dialog': AnalysisSettingsDialogDemo,

@@ -306,6 +306,89 @@
       }
     },
     {
+      "key": "glassbox2:appearance-choices",
+      "package": "glassbox2",
+      "id": "appearance-choices",
+      "name": "Appearance Choices",
+      "kind": "component",
+      "purpose": "Preview and choose a color scheme for the Workbench.",
+      "publicExports": [
+        {
+          "name": "AppearanceChoices"
+        },
+        {
+          "name": "wireAppearanceChoices"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/settings/appearance-choices.tsx"
+      ],
+      "source": "src/components/settings/appearance-choices.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wireAppearanceChoices"
+        ],
+        "sources": [
+          {
+            "export": "wireAppearanceChoices",
+            "source": "src/components/settings/appearance-choices.tsx",
+            "returnsDisposer": true
+          }
+        ],
+        "obligations": [
+          "Wire the native radio change to the persisted appearance preference."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-whole-preview-tiles"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Name all three radio options and leave their preview artwork decorative."
+        ]
+      },
+      "boundaries": {
+        "rootClass": "appearance-choices",
+        "publicClasses": [
+          "appearance-choices"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/appearance-choices.tsx",
+        "composition": "src/components/settings/appearance-choices.tsx"
+      }
+    },
+    {
       "key": "glassbox2:appearance-menu",
       "package": "glassbox2",
       "id": "appearance-menu",

@@ -130,6 +130,36 @@
       "documentation": "src/components/analysis/README.md"
     },
     {
+      "id": "appearance-choices",
+      "name": "Appearance Choices",
+      "kind": "component",
+      "purpose": "Preview and choose a color scheme for the Workbench.",
+      "useWhen": [
+        "Choose and preview the Workbench color scheme."
+      ],
+      "avoidWhen": [
+        "Choose an unrelated application setting."
+      ],
+      "publicClasses": [
+        "appearance-choices"
+      ],
+      "publicTokens": [],
+      "uses": [
+        "radio-group"
+      ],
+      "source": "src/components/settings/appearance-choices.tsx",
+      "styleSources": [
+        "src/components/settings/appearance-choices.css"
+      ],
+      "demoSource": "src/ux-demo/demos/settings/appearance-choices.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "docs/ui-conventions.md"
+    },
+    {
       "id": "appearance-menu",
       "name": "Appearance Menu",
       "kind": "component",

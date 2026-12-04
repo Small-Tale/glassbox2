@@ -2373,6 +2373,81 @@ test('GB2-8S6WPV General keeps Appearance reachable through Settings and existin
   });
 });
 
+test('GB2-JFHNMS Glassbox theme previews switch, persist and keep fitting the Workbench', async () => {
+  await withWorkbench(async (page, url) => {
+    await page.goto(url);
+    await cancelInitialSource(page);
+    const view = await openSetting(page, 'General');
+    const group = view.getByRole('radiogroup', { name: 'Color Scheme', exact: true });
+    const option = (name) => group.getByRole('radio', { name, exact: true });
+    const previews = group.locator('[data-appearance-preview]');
+    const look = (theme) =>
+      group
+        .locator(`[data-appearance-preview="${theme}"] [data-scheme]`)
+        .evaluateAll((windows) => windows.map((window) => getComputedStyle(window).colorScheme));
+    await option('System').waitFor();
+    assert(await option('System').isChecked());
+    assert.deepEqual(await look('system'), ['light', 'dark']);
+    assert.deepEqual(await look('light'), ['light']);
+    assert.deepEqual(await look('dark'), ['dark']);
+
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      await option('System').click({ trial: true });
+      const fit = await previews.evaluateAll((tiles) =>
+        tiles.every((tile) => {
+          const bounds = tile.getBoundingClientRect();
+          const groupBounds = tile.closest('[role="radiogroup"]').getBoundingClientRect();
+          return (
+            bounds.width > 0 &&
+            bounds.height > 0 &&
+            bounds.left >= groupBounds.left &&
+            bounds.right <= groupBounds.right
+          );
+        }),
+      );
+      assert.equal(await previews.count(), 3);
+      assert(fit, `Theme previews overflow their group at ${width}px`);
+      await capture(page, `GB2-JFHNMS-appearance-${index}-${width}`);
+    }
+    if (captures) {
+      await page.setViewportSize({ width: 2048, height: 1128 });
+      await option('System').click({ trial: true });
+      await capture(page, 'GB2-JFHNMS-appearance-2048');
+    }
+
+    const saving = () =>
+      page.waitForResponse(
+        (response) => response.url().endsWith('/api/v1/settings') && response.request().method() === 'PUT',
+      );
+    let saved = saving();
+    await option('System').press('ArrowRight');
+    assert((await saved).ok());
+    assert(await option('Light').isChecked());
+    await page.waitForFunction(() => document.documentElement.dataset.kuiScheme === 'light');
+
+    saved = saving();
+    await option('Dark').check();
+    assert((await saved).ok());
+    await page.reload();
+    await option('Dark').waitFor();
+    await page.waitForFunction(() => document.documentElement.dataset.kuiScheme === 'dark');
+    assert(await option('Dark').isChecked());
+    if (captures) await option('Dark').focus();
+    await capture(page, 'GB2-JFHNMS-appearance-dark');
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    saved = saving();
+    await option('System').check();
+    assert((await saved).ok());
+    await page.waitForFunction(
+      () =>
+        document.documentElement.dataset.kuiScheme === undefined && matchMedia('(prefers-color-scheme: dark)').matches,
+    );
+    assert(await option('System').isChecked());
+  });
+});
+
 test('GB2-JKAS6E an earlier AI save cannot close a new Settings visit', async () => {
   await withWorkbench(async (page, url) => {
     let release;

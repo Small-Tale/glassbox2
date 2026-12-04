@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Preview System, Light, and Dark using the Glassbox Workbench (`GB2-JFHNMS`).
 - Put Appearance under General in Settings (`GB2-8S6WPV`).
 - Keep the Changed Files warning and file order control within the sidebar (`GB2-HDQVDB`).
 - Label Settings storage and cleanup consistently with Saved Reviews (`GB2-9RC6EJ`).

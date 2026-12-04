@@ -189,6 +189,20 @@ test('GB2-JKAS6E the Settings View catalog selects categories and returns to its
   });
 });
 
+test('GB2-JFHNMS the Appearance Choices catalog changes scheme and resets to System', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('appearance-choices');
+    const specimen = page.locator('[data-demo="appearance-choices"]');
+    const scheme = (name) => specimen.getByRole('radio', { name, exact: true });
+    await scheme('System').waitFor();
+    assert(await scheme('System').isChecked());
+    await scheme('Dark').check();
+    assert(await scheme('Dark').isChecked());
+    await specimen.getByRole('button', { name: 'Reset Example', exact: true }).click();
+    assert(await scheme('System').isChecked());
+  });
+});
+
 test('GB2-JNTCQF AI Settings catalog renders full-width Code Guidance Topic rows', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-dialog');

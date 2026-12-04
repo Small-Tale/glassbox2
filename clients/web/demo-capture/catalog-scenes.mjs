@@ -123,6 +123,7 @@ const examples = {
 
 // Capture the real states supported by each focused component at every viewport and scheme.
 export const focusedCatalogStates = {
+  'appearance-choices': [],
   'analysis-settings-action': [],
   'renderer-action': [],
   'storage-action': [],
@@ -154,6 +155,7 @@ for (const [id, states] of Object.entries(focusedCatalogStates)) {
     overflow: 'Overflow',
   };
 }
+examples['appearance-choices'] = { populated: 'Color Scheme', overflow: 'Color Scheme' };
 examples['settings-view'] = { populated: 'Settings Categories', overflow: 'Settings Categories' };
 
 const menus = {

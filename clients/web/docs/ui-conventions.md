@@ -143,6 +143,8 @@ The Hot Sheet delivery dialog groups project, ticket, review summary, and
 included feedback. Change and Recent are borderless brand-colored actions.
 The delivery and cancel controls stay in the dialog footer. See HS2-6DE0XA.
 
+Appearance uses Kerf radio tiles with decorative Glassbox Workbench previews. The System tile depicts both schemes (`GB2-JFHNMS`).
+
 The Review Storage dialog distinguishes usage, the selected deletion
 scope, and cleanup results. Clear All sits beside the Saved Reviews totals
 (`GB2-807KF5`). The confirmation footer holds Cancel and the final cleanup action.

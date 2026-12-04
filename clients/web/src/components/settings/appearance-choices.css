@@ -1,0 +1,63 @@
+/* GB2-JFHNMS: the artwork uses fixed light and dark Workbench palettes so each card depicts its own choice. */
+.appearance-choices__artwork,
+.appearance-choices__window {
+  position: absolute;
+  inset: 0;
+}
+
+.appearance-choices__window {
+  display: grid;
+  grid-template: 22% 1fr / 25% 51% 24%;
+  color-scheme: light;
+  background: light-dark(#fafbfc, #22242a);
+  --appearance-preview-divider: light-dark(#dce0e5, #42464f);
+  --appearance-preview-line: light-dark(#97a1b0, #929eaf);
+  --appearance-preview-selected-file: light-dark(#a9cfee, #315876);
+}
+
+.appearance-choices__window[data-scheme='dark'] {
+  color-scheme: dark;
+}
+
+/* System previews both schemes across the same schematic. */
+[data-appearance-preview='system'] .appearance-choices__window[data-scheme='light'] {
+  clip-path: inset(0 50% 0 0);
+}
+
+[data-appearance-preview='system'] .appearance-choices__window[data-scheme='dark'] {
+  clip-path: inset(0 0 0 50%);
+}
+
+.appearance-choices__toolbar {
+  grid-column: 1 / -1;
+  border-block-end: 1px solid var(--appearance-preview-divider);
+  background:
+    linear-gradient(var(--appearance-preview-line) 0 0) 35% center / 20% 18% no-repeat,
+    radial-gradient(circle closest-side, var(--appearance-preview-line) 80%, transparent) 10% center / 9% 52% no-repeat,
+    radial-gradient(circle closest-side, var(--appearance-preview-line) 80%, transparent) 90% center / 9% 52% no-repeat;
+}
+
+.appearance-choices__files,
+.appearance-choices__inspector {
+  background:
+    linear-gradient(var(--appearance-preview-line) 0 0) 50% 16% / 62% 5% no-repeat,
+    linear-gradient(var(--appearance-preview-selected-file) 0 0) 50% 34% / 84% 15% no-repeat,
+    linear-gradient(var(--appearance-preview-line) 0 0) 37% 59% / 51% 5% no-repeat;
+}
+
+.appearance-choices__inspector {
+  background:
+    linear-gradient(var(--appearance-preview-line) 0 0) 50% 16% / 62% 5% no-repeat,
+    linear-gradient(var(--appearance-preview-divider) 0 0) 50% 33% / 80% 16% no-repeat;
+}
+
+/* The middle panel shows the split diff and its deleted and added lines. */
+.appearance-choices__diff {
+  border-inline: 1px solid var(--appearance-preview-divider);
+  background:
+    linear-gradient(var(--appearance-preview-divider) 0 0) center / 1px 100% no-repeat,
+    linear-gradient(90deg, light-dark(#f0adb0, #7b3e48) 50%, light-dark(#a7d4b1, #356348) 50%) center 27% / 100% 14%
+      no-repeat,
+    repeating-linear-gradient(transparent 0 9%, var(--appearance-preview-line) 9% 12%) left 60% / 40% 40% no-repeat,
+    repeating-linear-gradient(transparent 0 9%, var(--appearance-preview-line) 9% 12%) right 60% / 40% 40% no-repeat;
+}

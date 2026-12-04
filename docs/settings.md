@@ -10,7 +10,7 @@ Review returns to the same comparison. On narrow screens, show Settings
 Categories to choose another section.
 
 Choose System, Light, or Dark under Appearance in General (`HS2-9T7RCB`, `GB2-8S6WPV`). System follows OS
-changes without a reload.
+changes without a reload. The choices preview the Workbench in their respective schemes. System shows both previews together (`GB2-JFHNMS`).
 
 The file stores the model fields with a numeric `version` of 1. An absent
 file yields defaults. Unversioned or version-zero documents are read and
