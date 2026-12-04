@@ -340,6 +340,7 @@ export function ReviewNavigator({
             <StateBanner
               tone="warning"
               title="Order Unavailable"
+              copyLayout="stacked"
               detail={'message' in ordered.status ? ordered.status.message : 'The analysis did not finish.'}
             />
           ) : (ordered.result.failures?.length ?? 0) > 0 ? (

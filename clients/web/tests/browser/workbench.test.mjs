@@ -2035,6 +2035,88 @@ test('GB2-N9HQJT the built Workbench keeps changed files selectable in every ord
   );
 });
 
+test('GB2-HDQVDB the Changed Files order warning and controls fit the rail', { timeout: 30_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const message =
+      'The analysis provider did not return an order for this comparison. Review the changed files by path or retry after the provider is available.';
+    await page.route('**/api/v1/review/analysis', (route) =>
+      route.fulfill({ json: { id: 1, status: 'unavailable', message } }),
+    );
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await page.locator('.source-dialog:modal').waitFor({ state: 'detached' });
+    const order = page.getByRole('group', { name: 'Order Files', exact: true });
+    const risk = order.getByRole('button', { name: 'Risk', exact: true });
+    const filter = page.getByRole('searchbox', { name: 'Filter Changed Files', exact: true });
+    const rail = page.getByRole('separator', { name: /Changed Files/u });
+    await page.getByRole('treeitem', { name: /bundle\.ts/u }).click();
+    await page.locator('.text-diff').getByText('export const revision = 2;', { exact: true }).waitFor();
+    await risk.waitFor();
+    await rail.press('Home');
+    await rail.and(page.locator('[aria-valuenow="180"]')).waitFor();
+    await risk.click();
+    const warning = page.getByRole('status').filter({ hasText: 'Order Unavailable' });
+    const detail = warning.getByText(message, { exact: true });
+    await detail.waitFor();
+
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width === 390) await page.getByRole('button', { name: 'Show Files', exact: true }).click();
+      await warning.waitFor();
+      await filter.click({ trial: true });
+      const geometry = await warning
+        .or(order)
+        .or(filter)
+        .evaluateAll((elements) =>
+          elements.map((element) => {
+            const box = element.getBoundingClientRect();
+            const navigator = element.closest('.review-navigator').getBoundingClientRect();
+            return {
+              element: element.textContent,
+              left: box.left,
+              right: box.right,
+              navigatorLeft: navigator.left,
+              navigatorRight: navigator.right,
+            };
+          }),
+        );
+      assert.equal(geometry.length, 3);
+      assert(
+        geometry.every(
+          ({ left, right, navigatorLeft, navigatorRight }) => left >= navigatorLeft - 1 && right <= navigatorRight + 1,
+        ),
+        `Changed Files content overflows at ${width}px: ${JSON.stringify(geometry)}`,
+      );
+      const linesFit = await detail.evaluate((element) => {
+        const banner = element.closest('[role="status"]').getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return [...text.getClientRects()].every(({ left, right }) => left >= banner.left && right <= banner.right);
+      });
+      assert(linesFit, `Warning text exceeds its banner at ${width}px`);
+      assert.equal(await risk.getAttribute('aria-pressed'), 'true');
+      await capture(page, `GB2-HDQVDB-order-warning-${index}-${width}`);
+    }
+
+    if (captures) {
+      await page.setViewportSize({ width: 2048, height: 1128 });
+      await filter.click({ trial: true });
+      await capture(page, 'GB2-HDQVDB-order-warning-2048');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.setViewportSize({ width: 940, height: 900 });
+      await filter.click({ trial: true });
+      await capture(page, 'GB2-HDQVDB-order-warning-dark-940');
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+    await order.getByRole('button', { name: 'Path', exact: true }).click();
+    await warning.waitFor({ state: 'hidden' });
+    await page.getByRole('treeitem', { name: /long\.txt/u }).click();
+    await page.getByRole('heading', { name: 'long.txt', exact: true }).waitFor();
+  });
+});
+
 // HS2-B5K6GM: a cited commit opens in a new tab at the cited line and leaves the original review as it was.
 test(
   'HS2-B5K6GM a cited commit opens in a new review tab and the original review is untouched',

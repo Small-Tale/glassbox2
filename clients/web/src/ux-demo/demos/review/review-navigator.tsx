@@ -74,6 +74,21 @@ const analysis = createAnalysisState(() => undefined, {
   cancel: () => Promise.resolve({ id: 1, status: 'cancelled' as const }),
   wait: () => Promise.resolve(),
 });
+const unavailableId = 'demo-review-order-unavailable';
+const unavailableState = createReviewSourceState(sample, () => Promise.resolve(sample));
+const unavailableOrder = signal<FileOrder>('risk');
+const unavailableResult = {
+  id: 2,
+  status: 'unavailable' as const,
+  message:
+    'The analysis provider did not return an order for this comparison. Review the changed files by path or retry after the provider is available.',
+};
+const unavailableAnalysis = createAnalysisState(() => undefined, {
+  start: () => Promise.resolve(unavailableResult),
+  status: () => Promise.resolve(unavailableResult),
+  cancel: () => Promise.resolve({ id: 2, status: 'cancelled' as const }),
+  wait: () => Promise.resolve(),
+});
 const emptyId = 'demo-review-empty';
 const empty = { ...sample, files: [] };
 const emptyState = createReviewSourceState(empty, () => Promise.resolve(empty));
@@ -121,6 +136,15 @@ export function ReviewNavigatorDemo() {
         </Pane>
         <SourceDialog id={`${orderId}-source`} state={orderState} />
       </CatalogExample>
+      <CatalogExample label="Order Unavailable" viewport={{ width: 'sidebar' }}>
+        <ReviewNavigator
+          id={unavailableId}
+          sourceDialogId={`${unavailableId}-source`}
+          state={unavailableState}
+          ordering={{ order: unavailableOrder, analysis: unavailableAnalysis }}
+        />
+        <SourceDialog id={`${unavailableId}-source`} state={unavailableState} />
+      </CatalogExample>
       <CatalogExample label="Unchanged Comparison" viewport={{ width: 'sidebar' }}>
         <ReviewNavigator id={emptyId} sourceDialogId={`${emptyId}-source`} state={emptyState} />
         <SourceDialog id={`${emptyId}-source`} state={emptyState} />
@@ -152,6 +176,18 @@ export function wireReviewNavigatorDemo(root: HTMLElement) {
     analysis.setSource({ kind: 'paths', before: 'before', after: 'after' });
     void analysis.toggle('risk');
   });
+  const stopUnavailable = wireReviewNavigator(root, unavailableId, unavailableState, {
+    wireKeyboard: false,
+    onOrder: (next) => {
+      unavailableOrder.value = next;
+      if (next !== 'path' && unavailableAnalysis.modes[next].status.value === null) {
+        void unavailableAnalysis.toggle(next);
+      }
+    },
+  });
+  const unavailableSource = { kind: 'paths' as const, before: 'before', after: 'after' };
+  unavailableAnalysis.setSource(unavailableSource);
+  void unavailableAnalysis.toggle('risk');
   const stopWatch = watchReviewProgress(progress);
   const stopOrderWatch = watchReviewProgress(orderProgress);
   const sources = [
@@ -159,6 +195,7 @@ export function wireReviewNavigatorDemo(root: HTMLElement) {
     [progressId, progressState],
     [orderId, orderState],
     [emptyId, emptyState],
+    [unavailableId, unavailableState],
   ] as const;
   const stopDialogs = sources.map(([key, source]) => wireSourceDialog(root, `${key}-source`, source));
   return () => {
@@ -168,6 +205,9 @@ export function wireReviewNavigatorDemo(root: HTMLElement) {
     stopProgress();
     stopFiles();
     stopEmpty();
+    stopUnavailable();
+    unavailableOrder.value = 'risk';
+    unavailableAnalysis.setSource(null);
     for (const stop of stopDialogs) stop();
   };
 }

@@ -6,6 +6,8 @@
 
 .review-navigator__files {
   display: grid;
+  /* A long order warning must fit the rail without widening the other controls. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 0.5rem;
   padding: 0.5rem;

@@ -61,6 +61,7 @@ The Comparison Source dialog accepts a Git repository or a pair of files or fold
 over the current comparison (`GB2-Z07HBE`). Compare shows Git Repository and Files or Folders
 as a segmented field switch (`GB2-EF1RN3`). The branch and comparison description
 use a compact gap and share the Filter Changed Files text guide (`GB2-Y0TYF5`, `GB2-1ARCKX`).
+An order warning wraps inside the Changed Files rail without widening the filter or order control (`GB2-HDQVDB`).
 The navigator shows the path hierarchy and file statuses. Filter Changed Files is a compact,
 pill-shaped native search field (`GB2-QFKJXZ`). Keyboard navigation follows Kerf Tree List.
 Selection drives the central filename heading.

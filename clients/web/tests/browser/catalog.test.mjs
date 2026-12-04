@@ -611,6 +611,20 @@ test('GB2-PQ5NN7 Source Context aligns identities, modes and wrapped lines with 
   });
 });
 
+test('GB2-HDQVDB the Review Navigator demo switches away from an unavailable order', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('review-navigator');
+    const demo = page.locator('#demo-review-order-unavailable');
+    const warning = demo.getByRole('status').filter({ hasText: 'Order Unavailable' });
+    const order = demo.getByRole('group', { name: 'Order Files', exact: true });
+    await warning.waitFor();
+    await order.getByRole('button', { name: 'Path', exact: true }).click();
+    await warning.waitFor({ state: 'hidden' });
+    await order.getByRole('button', { name: 'Narrative', exact: true }).click();
+    await warning.waitFor();
+  });
+});
+
 test('GB2-Z07HBE the Review Navigator catalog Change action opens its source options', async () => {
   await withCatalog(async (page, visit) => {
     await visit('review-navigator');
