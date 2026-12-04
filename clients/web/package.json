@@ -46,5 +46,7 @@
     "output": "./component-composition.json",
     "selectionOutput": "component-catalog.json"
   },
-  "dependencies": {}
+  "dependencies": {
+    "@mermanjs/web-render": "0.11.0"
+  }
 }

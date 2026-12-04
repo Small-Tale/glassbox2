@@ -181,7 +181,7 @@ pub(crate) async fn list(input: ReviewSource, difftool: Option<DifftoolInput>) -
 pub(crate) async fn selected(
     input: SelectedFile,
     difftool: Option<DifftoolInput>,
-    renderer_available: bool,
+    renderers: crate::diagrams::Renderers,
 ) -> Response {
     blocking(move || {
         let result = load(input.source, difftool)?;
@@ -196,8 +196,7 @@ pub(crate) async fn selected(
                         .map(|bytes| line_count(&bytes)),
                 },
                 hunks,
-                diagram: renderer_available
-                    && crate::diagrams::DiagramFormat::for_path(Path::new(&input.path)).is_some(),
+                diagram: renderers.can_preview(Path::new(&input.path)),
             },
             ComparisonData::Media { before, after } => FileContent::Media {
                 before: before.as_ref().map(MediaMetadata::from_asset),

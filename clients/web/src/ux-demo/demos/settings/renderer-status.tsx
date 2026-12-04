@@ -25,7 +25,7 @@ export function RendererStatusDemo() {
             }}
           />
         ),
-        empty: <RendererStatus id={id} renderer={{ state: 'not_configured', variable }} />,
+        empty: <RendererStatus id={id} renderer={{ state: 'not_configured', variable }} hasBuiltin />,
         error: <RendererStatus id={id} renderer={{ state: 'missing', variable, path: 'missing-adapter' }} />,
         viewport: { width: 'compact' },
       })}

@@ -13,7 +13,7 @@
 - `crates/glassbox-server/src/symbols.rs` resolves definitions, AI note source destinations and the per-file symbol outline (`POST /api/v1/review/outline`, client `components/review/symbol-outline*.ts*`) from bounded Git-side source. `discussion.rs` verifies the note's stored link before opening it.
 - `crates/glassbox-ai` owns [provider discovery and the subprocess protocol](../ai-providers.md), plus the local HTTP adapter. `tool_plugins.rs` discovers Hot Sheet structured-call providers and bounds their subprocess exchange. The Apple adapter lives in `plugins/ai/apple-foundation`.
 - `crates/glassbox-server/src/renderers.rs` reports renderer readiness for the Diagram Renderers dialog (`clients/web/src/components/settings/renderer-dialog.tsx`).
-- `crates/glassbox-render-local` provides the optional Graphviz, Mermaid, and PlantUML subprocess adapter.
+- `crates/glassbox-render-local` provides the optional Graphviz, Mermaid, and PlantUML subprocess adapter. The built-in Mermaid preview uses the shared bounded Worker in `clients/web/src/lib/diagrams/`. `crates/glassbox-server/src/diagrams.rs` authorizes the source and selects the path.
 - `crates/glassbox-server` owns the shared loopback HTTP host, frontend hosting, review source endpoints, optional diagram rendering and analysis jobs, and real-process tests.
 - `clients/web/src-tauri` owns the native window and embedded host lifecycle.
 - `crates/glassbox-settings` owns versioned per-user JSON settings and atomic file replacement.

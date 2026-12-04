@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Preview Mermaid comparisons and feedback attachments offline without installing a CLI (`GB2-PJDHH4`).
+
 - Choose how long to keep saved reviews and limit new stores to the 50 most recent by default (`GB2-XKXKJ7`).
 
 - Choose approved backup providers for temporarily unavailable AI analysis (`GB2-RSB3JP`).

@@ -1,5 +1,6 @@
 import { effect, signal } from 'kerfjs';
 
+import { renderMermaid } from '../../lib/diagrams/mermaid.ts';
 import type { ReviewSource, ReviewSourceState } from '../review/review-source.js';
 import type { FileContent, MediaMetadata, MediaSides } from './text-diff-model.js';
 
@@ -85,7 +86,15 @@ export function selectedDiff(state: ReviewSourceState, load = fetchContent) {
           signal: abort,
         });
         if (!response.ok) throw new Error(await response.text());
-        const rendered = (await response.json()) as MediaSides<string>;
+        const preview = (await response.json()) as MediaSides<string> | { sources: MediaSides<string> };
+        let rendered: MediaSides<string>;
+        if ('sources' in preview) {
+          const svgs = await renderMermaid([preview.sources.before, preview.sources.after], abort);
+          if (svgs === null) throw new Error('Built-in Mermaid preview unavailable');
+          rendered = { before: svgs[0] ?? null, after: svgs[1] ?? null };
+        } else {
+          rendered = preview;
+        }
         if (abort.aborted) return;
         function image(svg: string | null): MediaImage | null {
           if (svg === null) return null;

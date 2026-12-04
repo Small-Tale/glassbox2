@@ -20,6 +20,7 @@ import { RendererStatus, renderRendererSetup } from './renderer-status.js';
 const device = deviceClass();
 
 const states: Record<Format['state'], string> = {
+  builtin: 'Built In',
   ready: 'Ready',
   needs_setup: 'Needs Setup',
   unavailable: 'Needs a Renderer',
@@ -63,8 +64,12 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
         />
       ) : (
         <>
-          <ListHeader label="Renderer" />
-          <RendererStatus id={id} renderer={readiness.renderer} />
+          <ListHeader label="External Renderer" />
+          <RendererStatus
+            id={id}
+            renderer={readiness.renderer}
+            hasBuiltin={readiness.formats.some(({ state }) => state === 'builtin')}
+          />
           <ListHeader label="Diagram Formats" />
           {readiness.formats.map((format) => (
             <ContentItem rootAttributes={{ 'data-renderer-format': format.id }}>

@@ -75,7 +75,7 @@ const fixtures: { id: string; label: string; readiness: Readiness }[] = [
       renderer: { state: 'not_configured', variable: 'GLASSBOX_CONTENT_RENDERER' },
       formats: [
         format('graphviz', 'Graphviz', ['.dot', '.gv'], 'unavailable'),
-        format('mermaid', 'Mermaid', ['.mmd', '.mermaid'], 'unavailable'),
+        format('mermaid', 'Mermaid', ['.mmd', '.mermaid'], 'builtin'),
         format('plantuml', 'PlantUML', ['.puml', '.plantuml'], 'unavailable'),
       ],
     },

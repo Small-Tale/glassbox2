@@ -5,7 +5,7 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::path::Path;
 
 use axum::extract::{DefaultBodyLimit, Path as RoutePath, Request, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::{
@@ -125,8 +125,9 @@ fn router(
     let progress_launch = difftool.clone();
     let mark_launch = difftool.clone();
     let diagram_launch = difftool.clone();
-    let renderer = diagrams::Renderer::from_environment();
-    let renderer_available = renderer.is_some();
+    let renderer = diagrams::Renderers::from_environment(assets.is_some());
+    let browser_mermaid = renderer.has_browser_mermaid();
+    let selected_renderer = renderer.clone();
     let artifact_renderer = renderer.clone();
     let discussion_launch = difftool.clone();
     let handoff_launch = difftool.clone();
@@ -162,7 +163,10 @@ fn router(
             "/api/v1/settings/analysis/models",
             post(analysis::preferences::models),
         )
-        .route("/api/v1/settings/renderers", get(renderers::report))
+        .route(
+            "/api/v1/settings/renderers",
+            get(move || renderers::report(browser_mermaid)),
+        )
         .route("/api/v1/feedback/storage", get(storage::usage))
         .route("/api/v1/feedback/storage/cleanup", post(storage::cleanup))
         .route(
@@ -194,7 +198,7 @@ fn router(
         .route(
             "/api/v1/review/file",
             post(move |Json(file)| {
-                review_files::selected(file, selected_launch, renderer_available)
+                review_files::selected(file, selected_launch, selected_renderer)
             }),
         )
         .route(
@@ -345,5 +349,21 @@ async fn guard_local_origin(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
-    next.run(request).await
+    let mermaid_worker = request
+        .uri()
+        .path()
+        .strip_prefix("/assets/mermaid-worker-")
+        .is_some_and(|asset| asset.ends_with(".js") && !asset.contains('/'));
+    let mut response = next.run(request).await;
+    if mermaid_worker {
+        let policy = format!(
+            "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src {}/assets/",
+            local.origin
+        );
+        response.headers_mut().insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_str(&policy).expect("loopback origin is a valid header value"),
+        );
+    }
+    response
 }

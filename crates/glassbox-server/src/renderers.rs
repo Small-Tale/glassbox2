@@ -35,7 +35,7 @@ struct Format {
     id: &'static str,
     name: &'static str,
     extensions: &'static [&'static str],
-    /// `ready`, `needs_setup`, `unavailable` (no usable renderer) or `unchecked` (a custom renderer owns its tools).
+    /// `builtin`, `ready`, `needs_setup`, `unavailable` (no usable renderer) or `unchecked` (a custom renderer owns its tools).
     state: &'static str,
     requirements: Vec<Requirement>,
     install: &'static str,
@@ -58,6 +58,7 @@ struct Requirement {
 struct Environment {
     renderer: Option<OsString>,
     homebrew: bool,
+    browser_mermaid: bool,
     tools: Vec<(Tool, Location)>,
 }
 
@@ -130,6 +131,7 @@ fn readiness(environment: &Environment) -> Readiness {
             .map(|(label, tool)| requirement(environment, label, tool))
             .collect();
         let state = match state {
+            _ if id == "mermaid" && environment.browser_mermaid => "builtin",
             "not_configured" | "missing" => "unavailable",
             "custom" => "unchecked",
             _ if requirements.iter().all(|need| need.state == "ok") => "ready",
@@ -140,13 +142,14 @@ fn readiness(environment: &Environment) -> Readiness {
             name,
             extensions,
             state,
-            requirements: if state == "unchecked" || state == "unavailable" {
+            requirements: if matches!(state, "unchecked" | "unavailable" | "builtin") {
                 Vec::new()
             } else {
                 requirements
             },
             install,
-            install_command: homebrew_command.filter(|_| environment.homebrew),
+            install_command: homebrew_command
+                .filter(|_| environment.homebrew && state != "builtin"),
         }
     })
     .collect();
@@ -167,10 +170,11 @@ fn is_local_adapter(path: &Path) -> bool {
 
 /// Re-reads the paths each call, so a tool installed after launch is noticed; the variables themselves are
 /// those the host started with.
-pub(crate) async fn report() -> Response {
-    match tokio::task::spawn_blocking(|| {
+pub(crate) async fn report(browser_mermaid: bool) -> Response {
+    match tokio::task::spawn_blocking(move || {
         let environment = Environment {
             renderer: std::env::var_os(RENDERER),
+            browser_mermaid,
             homebrew: cfg!(target_os = "macos")
                 && ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
                     .into_iter()
@@ -197,6 +201,7 @@ mod tests {
         Environment {
             renderer: renderer.map(|path| path.as_os_str().to_owned()),
             homebrew: false,
+            browser_mermaid: false,
             tools: Tool::ALL
                 .into_iter()
                 .map(|tool| {
@@ -277,6 +282,19 @@ mod tests {
                 .all(|format| format.state == "unavailable")
         );
         assert_eq!(report.formats.len(), 3);
+    }
+
+    #[test]
+    fn the_built_in_mermaid_worker_needs_no_external_tools() {
+        let mut config = environment(None, &[]);
+        config.browser_mermaid = true;
+        config.homebrew = true;
+        let statuses = readiness(&config);
+        let mermaid = format(&statuses, "mermaid");
+        assert_eq!(mermaid.state, "builtin");
+        assert!(mermaid.requirements.is_empty());
+        assert_eq!(mermaid.install_command, None);
+        assert_eq!(format(&statuses, "graphviz").state, "unavailable");
     }
 
     #[test]

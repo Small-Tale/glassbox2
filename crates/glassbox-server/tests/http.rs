@@ -52,7 +52,8 @@ impl RunningServer {
             .env_remove("GLASSBOX_FIXTURE_ATTEMPTS")
             .env_remove("GLASSBOX_AI_PROVIDER_SETTINGS")
             .env_remove("GLASSBOX_AI_TRUSTED_PROVIDERS")
-            .env_remove("GLASSBOX_CONTENT_RENDERER");
+            .env_remove("GLASSBOX_CONTENT_RENDERER")
+            .env_remove("GLASSBOX_MERMAID_EXECUTABLE");
         for (key, value) in environment {
             command.env(key, value);
         }
@@ -657,6 +658,104 @@ fn export_sends_to_a_new_and_an_existing_ticket_without_replaying_delivery() {
 }
 
 #[test]
+fn built_in_mermaid_uses_the_selected_sources_and_respects_explicit_external_configuration() {
+    use serde_json::{Value, json};
+
+    let scratch = tempfile::tempdir().unwrap();
+    let assets = scratch.path().join("web");
+    std::fs::create_dir_all(assets.join("ux-demo")).unwrap();
+    std::fs::create_dir_all(assets.join("assets")).unwrap();
+    std::fs::write(assets.join("index.html"), "Fixture").unwrap();
+    std::fs::write(assets.join("ux-demo/index.html"), "Fixture").unwrap();
+    std::fs::write(assets.join("assets/mermaid-worker-fixture.js"), "0;").unwrap();
+
+    let before = scratch.path().join("before.mmd");
+    let after = scratch.path().join("after.mmd");
+    let original = "flowchart LR\n  One --> Two\n";
+    let updated = "flowchart LR\n  One --> Three\n";
+    std::fs::write(&before, original).unwrap();
+    std::fs::write(&after, updated).unwrap();
+    let selection = json!({"source":{"kind":"paths","before":before,"after":after},"index":0,"path":"after.mmd"});
+    let post = |address: SocketAddr, endpoint: &str, value: &Value| {
+        let response = exchange(
+            address,
+            "POST",
+            endpoint,
+            &address.to_string(),
+            "Content-Type: application/json\r\n",
+            &value.to_string(),
+        );
+        let (head, body) = response.split_once("\r\n\r\n").unwrap();
+        (
+            head.lines().next().unwrap().to_owned(),
+            serde_json::from_str::<Value>(body).unwrap_or_else(|_| json!(body)),
+        )
+    };
+    let (_host, address) =
+        RunningServer::start_configured(Some(&assets), &[], Some(scratch.path()));
+    let settings = get(address, "/api/v1/settings/renderers");
+    assert!(settings.contains(r#""state":"builtin""#));
+    let worker = get(address, "/assets/mermaid-worker-fixture.js");
+    assert!(worker.contains(&format!("connect-src http://{address}/assets/")));
+    let (status, selected) = post(address, "/api/v1/review/file", &selection);
+    assert_eq!(status, "HTTP/1.1 200 OK");
+    assert_eq!(selected["diagram"], true);
+    let mut request = selection.clone();
+    request["revision"] = selected["revision"].clone();
+    let (_, reply) = post(address, "/api/v1/review/diagram", &request);
+    assert_eq!(
+        reply,
+        json!({"sources":{"before":original,"after":updated}})
+    );
+
+    let (_, discussion) = post(
+        address,
+        "/api/v1/review/discussion",
+        &json!({"selection":selection,"operation":{
+            "kind":"create","anchor":{"path":"after.mmd","side":"after","revision":selected["revision"],"target":{"kind":"line","start":2,"end":2}},
+            "category":"note","author":"Fixture","markdown":"Diagram evidence"
+        }}),
+    );
+    let thread = &discussion["threads"][0];
+    let (_, attached) = post(
+        address,
+        "/api/v1/review/discussion",
+        &json!({"selection":selection,"operation":{
+            "kind":"attach","id":thread["id"],"revision":thread["revision"],"filename":"diagram.mmd","content":"Zmxvd2NoYXJ0IExSCiBBIC0tPiBCCg=="
+        }}),
+    );
+    let attachment = &attached["threads"][0]["opening"]["attachments"][0]["id"];
+    let (_, preview) = post(
+        address,
+        "/api/v1/review/diagram/attachment",
+        &json!({
+            "selection": selection, "thread": thread["id"], "attachment":attachment
+        }),
+    );
+    assert_eq!(
+        preview,
+        json!({"source":"flowchart LR\n A --> B\n","svg":null,"builtin":true})
+    );
+
+    std::fs::write(&after, "flowchart LR\n Changed --> Source").unwrap();
+    assert_eq!(
+        post(address, "/api/v1/review/diagram", &request).0,
+        "HTTP/1.1 409 Conflict"
+    );
+
+    for variable in ["GLASSBOX_CONTENT_RENDERER", "GLASSBOX_MERMAID_EXECUTABLE"] {
+        let (_override_host, override_address) = RunningServer::start_in_environment(
+            Some(&assets),
+            &[],
+            Some(scratch.path()),
+            &[(variable, OsStr::new("explicit-relative"))],
+        );
+        let (_, selected) = post(override_address, "/api/v1/review/file", &selection);
+        assert_eq!(selected["diagram"], false, "{variable}");
+    }
+}
+
+#[test]
 fn renders_selected_diagrams_and_falls_back_for_attached_sources() {
     use serde_json::{Value, json};
 
@@ -677,8 +776,12 @@ fn renders_selected_diagrams_and_falls_back_for_attached_sources() {
         "{}",
         String::from_utf8_lossy(&compile.stderr)
     );
+    let assets = scratch.path().join("assets");
+    std::fs::create_dir_all(assets.join("ux-demo")).unwrap();
+    std::fs::write(assets.join("index.html"), "").unwrap();
+    std::fs::write(assets.join("ux-demo/index.html"), "").unwrap();
     let (_host, address) = RunningServer::start_in_environment(
-        None,
+        Some(&assets),
         &[],
         Some(scratch.path()),
         &[("GLASSBOX_CONTENT_RENDERER", program.as_os_str())],

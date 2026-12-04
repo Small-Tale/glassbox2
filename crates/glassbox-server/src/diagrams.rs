@@ -1,4 +1,4 @@
-//! Opt-in diagram rendering through a host-approved executable.
+//! Diagram sources and preview rendering for the local host.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ pub(crate) const MAX_SOURCE_BYTES: usize = 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const RENDER_TIMEOUT: Duration = Duration::from_secs(10);
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum DiagramFormat {
     Graphviz,
@@ -41,7 +41,55 @@ impl DiagramFormat {
 }
 
 #[derive(Clone)]
-pub(crate) struct Renderer(PathBuf);
+struct Renderer(PathBuf);
+
+#[derive(Clone)]
+pub(crate) struct Renderers {
+    external: Option<Renderer>,
+    browser_mermaid: bool,
+}
+
+enum PreviewRenderer<'a> {
+    External(&'a Renderer),
+    Browser,
+}
+
+fn setting(name: &str) -> Option<std::ffi::OsString> {
+    std::env::var_os(name).filter(|value| !value.is_empty())
+}
+
+impl Renderers {
+    pub(crate) fn from_environment(assets: bool) -> Self {
+        let external = setting("GLASSBOX_CONTENT_RENDERER");
+        let browser_mermaid =
+            assets && external.is_none() && setting("GLASSBOX_MERMAID_EXECUTABLE").is_none();
+        Self {
+            external: external
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .map(Renderer),
+            browser_mermaid,
+        }
+    }
+
+    pub(crate) fn has_browser_mermaid(&self) -> bool {
+        self.browser_mermaid
+    }
+
+    pub(crate) fn can_preview(&self, path: &Path) -> bool {
+        DiagramFormat::for_path(path).is_some_and(|format| self.for_format(format).is_some())
+    }
+
+    fn for_format(&self, format: DiagramFormat) -> Option<PreviewRenderer<'_>> {
+        self.external
+            .as_ref()
+            .map(PreviewRenderer::External)
+            .or_else(|| {
+                (self.browser_mermaid && format == DiagramFormat::Mermaid)
+                    .then_some(PreviewRenderer::Browser)
+            })
+    }
+}
 
 pub(crate) struct DiagramSources {
     pub(crate) before: Option<Vec<u8>>,
@@ -69,12 +117,7 @@ enum Outcome {
 }
 
 impl Renderer {
-    pub(crate) fn from_environment() -> Option<Self> {
-        let path = PathBuf::from(std::env::var_os("GLASSBOX_CONTENT_RENDERER")?);
-        path.is_absolute().then_some(Self(path))
-    }
-
-    pub(crate) async fn render(&self, format: DiagramFormat, source: Vec<u8>) -> Option<String> {
+    async fn render(&self, format: DiagramFormat, source: Vec<u8>) -> Option<String> {
         if source.len() > MAX_SOURCE_BYTES {
             return None;
         }
@@ -134,9 +177,25 @@ impl Renderer {
 }
 
 #[derive(Serialize)]
-struct RenderedComparison {
+struct ComparisonSides {
     before: Option<String>,
     after: Option<String>,
+}
+
+#[derive(Serialize)]
+struct BrowserComparison {
+    sources: ComparisonSides,
+}
+
+fn browser_source(source: Option<Vec<u8>>) -> Result<Option<String>, ()> {
+    source
+        .map(|bytes| {
+            if bytes.len() > MAX_SOURCE_BYTES {
+                return Err(());
+            }
+            String::from_utf8(bytes).map_err(|_| ())
+        })
+        .transpose()
 }
 
 #[derive(Deserialize)]
@@ -157,10 +216,12 @@ pub(crate) struct ArtifactInput {
 struct ArtifactPreview {
     source: String,
     svg: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    builtin: bool,
 }
 
 pub(crate) async fn artifact(
-    renderer: Option<Renderer>,
+    renderers: Renderers,
     discussion: Discussion,
     input: ArtifactInput,
 ) -> Response {
@@ -181,21 +242,32 @@ pub(crate) async fn artifact(
         )
             .into_response();
     };
+    let renderer = renderers.for_format(format);
+    let builtin = matches!(renderer, Some(PreviewRenderer::Browser));
     let svg = match renderer {
-        Some(renderer) => renderer.render(format, source.as_bytes().to_vec()).await,
-        None => None,
+        Some(PreviewRenderer::External(renderer)) => {
+            renderer.render(format, source.as_bytes().to_vec()).await
+        }
+        _ => None,
     };
-    Json(ArtifactPreview { source, svg }).into_response()
+    Json(ArtifactPreview {
+        source,
+        svg,
+        builtin,
+    })
+    .into_response()
 }
 
 pub(crate) async fn comparison(
-    renderer: Option<Renderer>,
+    renderers: Renderers,
     input: ComparisonInput,
     difftool: Option<DifftoolInput>,
 ) -> Response {
     let file = input.selection;
-    let (Some(renderer), Some(format)) = (renderer, DiagramFormat::for_path(Path::new(&file.path)))
-    else {
+    let Some(format) = DiagramFormat::for_path(Path::new(&file.path)) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(renderer) = renderers.for_format(format) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let sources = tokio::task::spawn_blocking(move || {
@@ -221,18 +293,36 @@ pub(crate) async fn comparison(
         Ok(Err(error)) => return (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
-    let render = |source| async {
-        match source {
-            Some(source) => renderer.render(format, source).await.map(Some).ok_or(()),
-            None => Ok(None),
+    match renderer {
+        PreviewRenderer::External(renderer) => {
+            let render = |source| async {
+                match source {
+                    Some(source) => renderer.render(format, source).await.map(Some).ok_or(()),
+                    None => Ok(None),
+                }
+            };
+            match tokio::try_join!(render(sources.before), render(sources.after)) {
+                Ok((before, after)) => Json(ComparisonSides { before, after }).into_response(),
+                Err(()) => unavailable(),
+            }
         }
-    };
-    match tokio::try_join!(render(sources.before), render(sources.after)) {
-        Ok((before, after)) => Json(RenderedComparison { before, after }).into_response(),
-        Err(()) => (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "The renderer could not preview this comparison.",
-        )
+        PreviewRenderer::Browser => match (
+            browser_source(sources.before),
+            browser_source(sources.after),
+        ) {
+            (Ok(before), Ok(after)) => Json(BrowserComparison {
+                sources: ComparisonSides { before, after },
+            })
             .into_response(),
+            _ => unavailable(),
+        },
     }
+}
+
+fn unavailable() -> Response {
+    (
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "The renderer could not preview this comparison.",
+    )
+        .into_response()
 }

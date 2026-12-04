@@ -3024,6 +3024,104 @@ test('built workbench opens a Git difftool snapshot with relative clipboard only
   );
 });
 
+test(
+  'GB2-PJDHH4 Mermaid compares and previews attachments offline in the built Workbench',
+  { timeout: 60_000 },
+  async () => {
+    const flowBefore = 'flowchart LR\n Source[Old state] --> Completion[Review complete]';
+    const flowAfter = 'flowchart LR\n Source[New state] --> Completion[Review complete]';
+    const sequence =
+      'sequenceDiagram\n participant Reviewer\n participant Workbench\n Reviewer->>Workbench: Preview diagram';
+    await withWorkbench(
+      async (page, url) => {
+        const button = (name) => page.getByRole('button', { name, exact: true });
+        const external = [];
+        const assets = [];
+        await page.context().route('**/*', (route) => {
+          const target = new URL(route.request().url());
+          if (target.origin === url || target.protocol === 'data:') {
+            assets.push(target.pathname);
+            return route.continue();
+          }
+          external.push(target.origin);
+          return route.abort();
+        });
+        await page.goto(url);
+        await page.getByRole('heading', { name: 'after.mmd', exact: true }).waitFor();
+        await button('Render Diagram').waitFor();
+        assert(!assets.some((path) => path.endsWith('.wasm')));
+        const worker = page.waitForResponse((response) => /\/assets\/mermaid-worker-.*\.js$/u.test(response.url()));
+        const engine = page.waitForResponse((response) => response.url().endsWith('.wasm'));
+        await button('Render Diagram').click();
+        const script = await worker;
+        assert.match(script.headers()['content-security-policy'], /wasm-unsafe-eval/u);
+        assert((await engine).ok());
+        const picture = page.locator('img[data-media-side="after"]');
+        await picture.waitFor();
+        await picture.evaluate((image) => image.decode());
+        assert.match(decodeURIComponent(await picture.getAttribute('src')), /New state/u);
+        for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+          await page.setViewportSize({ width, height: 900 });
+          await picture.waitFor();
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await capture(page, `GB2-PJDHH4-comparison-${index}-${width}`);
+        }
+        await button('Show Diagram Source').click();
+        await page.locator('.text-diff').waitFor();
+
+        await button('Add Comment to After Line 2').focus();
+        await page.keyboard.press('Enter');
+        const inspector = page.getByRole('region', { name: 'Discussion' });
+        await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Diagram evidence.');
+        await inspector.getByRole('button', { name: 'Add Comment', exact: true }).click();
+        await button('Attach to Thread').waitFor();
+        const attach = async (name, text) => {
+          const response = page.waitForResponse(
+            (reply) =>
+              reply.url().endsWith('/discussion') && reply.request().postDataJSON().operation?.kind === 'attach',
+          );
+          await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+          assert((await response).ok());
+        };
+        await attach('sequence.mmd', sequence);
+        await button('Preview sequence.mmd').click();
+        const attachment = inspector.getByRole('img', { name: 'sequence.mmd', exact: true });
+        await attachment.waitFor();
+        await attachment.evaluate((image) => image.decode());
+        assert.match(decodeURIComponent(await attachment.getAttribute('src')), /Workbench/u);
+        await capture(page, 'GB2-PJDHH4-attachment-1440');
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await attachment.waitFor();
+        await capture(page, 'GB2-PJDHH4-attachment-dark-1440');
+        await page.emulateMedia({ colorScheme: 'light' });
+
+        const malformed = 'this diagram is malformed';
+        await attach('invalid.mmd', malformed);
+        await button('Preview invalid.mmd').click();
+        await inspector.getByText(malformed, { exact: true }).waitFor();
+        assert.equal(await inspector.getByRole('img', { name: 'invalid.mmd', exact: true }).count(), 0);
+        const notice = await page.request.get(new URL('/notices/merman/THIRD_PARTY_NOTICES.md', url).href);
+        assert(notice.ok());
+        assert.match(await notice.text(), /Merman/u);
+        assert.deepEqual(external, []);
+      },
+      {
+        launchArgs: ({ before: fixture }) => {
+          const scratch = dirname(fixture);
+          const before = join(scratch, 'before.mmd');
+          const afterPath = join(scratch, 'after.mmd');
+          writeFileSync(before, flowBefore);
+          writeFileSync(afterPath, flowAfter);
+          return ['--difftool', before, afterPath];
+        },
+        environment: () => ({ GLASSBOX_CONTENT_RENDERER: '', GLASSBOX_MERMAID_EXECUTABLE: '' }),
+      },
+    );
+  },
+);
+
 test('diagram source toggle keeps adjacent review modes unchanged', { timeout: 60_000 }, async () => {
   await withWorkbench(
     async (page, url, paths) => {
@@ -4964,7 +5062,10 @@ test(
       await dialog.getByText('No Renderer Configured', { exact: true }).waitFor();
       // GB2-SWK512: the plain sentence leads; the variable name is one press away.
       await dialog
-        .getByText('Diagram files open as source until a trusted renderer is set up.', { exact: true })
+        .getByText(
+          'Mermaid previews are built in. Other diagram formats open as source until a trusted renderer is set up.',
+          { exact: true },
+        )
         .waitFor();
       assert.equal(
         await dialog.getByText(/GLASSBOX_CONTENT_RENDERER/u).isVisible(),
@@ -4977,12 +5078,13 @@ test(
           exact: true,
         })
         .waitFor();
-      for (const id of ['graphviz', 'mermaid', 'plantuml']) {
+      for (const id of ['graphviz', 'plantuml']) {
         await format(dialog, id).getByText('Needs a Renderer', { exact: true }).waitFor();
       }
+      await format(dialog, 'mermaid').getByText('Built In', { exact: true }).waitFor();
+      assert.equal(await dialog.getByRole('link', { name: 'Install Mermaid', exact: true }).count(), 0);
       for (const [name, href] of [
         ['Graphviz', 'https://graphviz.org/download/'],
-        ['Mermaid', 'https://github.com/mermaid-js/mermaid-cli'],
         ['PlantUML', 'https://plantuml.com/starting'],
       ]) {
         assert.equal(

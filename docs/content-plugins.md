@@ -1,9 +1,9 @@
 # Diagram renderers
 
 Glassbox recognizes Graphviz (`.dot`, `.gv`), Mermaid (`.mmd`, `.mermaid`),
-and PlantUML (`.puml`, `.plantuml`). They open as source comparisons. If the
-host has an approved renderer, Render Diagram opens the available sides in
-the image viewer. Show Diagram Source returns to the text diff. A failed
+and PlantUML (`.puml`, `.plantuml`). They open as source comparisons. Render
+Diagram opens the available sides in the image viewer when Glassbox has a
+built-in or configured renderer. Show Diagram Source returns to the text diff. A failed
 render keeps the text comparison open.
 
 The thread inspector uses the same renderer for diagram attachments. Preview
@@ -26,12 +26,12 @@ On macOS, Glassbox offers optional Homebrew commands for Graphviz and Mermaid
 when Homebrew is in a standard installation location (`GB2-W6XE14`). Copy a
 command to run it yourself. Use the setup disclosure for explicit paths.
 
-| Renderer | What it shows |
-| --- | --- |
-| Not configured | Set `GLASSBOX_CONTENT_RENDERER` to the absolute path of a trusted executable and restart. Every format reads **Needs a Renderer**, and diagram files open as source. |
-| Not found | The configured path is not an absolute path to a file. Fix it and restart. |
-| Local diagram adapter | Each format is **Ready** or **Needs Setup**, with each missing requirement named: the variable to set, whether it is unset, relative or points to no file, and where to install the tool. |
-| Custom renderer | The host cannot tell which formats it supports, so each reads **Not Checked**; every render reports its own failure. |
+| Renderer              | What it shows                                                                                                                                                                                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Not configured        | Mermaid reads **Built In** when the host serves the Workbench and no Mermaid executable is set. Other formats read **Needs a Renderer**. Set `GLASSBOX_CONTENT_RENDERER` to the absolute path of a trusted executable and restart to use an external renderer. |
+| Not found             | The configured path is not an absolute path to a file. Fix it and restart.                                                                                                                                                                                     |
+| Local diagram adapter | Each format is **Ready** or **Needs Setup**, with each missing requirement named: the variable to set, whether it is unset, relative or points to no file, and where to install the tool.                                                                      |
+| Custom renderer       | The host cannot tell which formats it supports, so each reads **Not Checked**; every render reports its own failure.                                                                                                                                           |
 
 The report reads the host's environment and checks the paths, and runs nothing. The **Check Again** refresh icon
 in the dialog header re-reads the paths to find tools installed since Glassbox started. If you change an environment
@@ -40,7 +40,7 @@ trust stay with whoever starts the host. Readiness means the configured file exi
 render failure still falls back to source and is reported where it happens. The host serves the report at
 `GET /api/v1/settings/renderers`.
 
-## Renderer contract
+## External renderer contract
 
 Set `GLASSBOX_CONTENT_RENDERER` to the absolute path of a trusted executable
 before starting the Glassbox host. The executable runs with the host user's
@@ -49,11 +49,17 @@ The executable writes a single reply to stdout and exits. Format IDs are
 `graphviz`, `mermaid`, and `plantuml`.
 
 ```json
-{"version":1,"format":"graphviz","source":"digraph { a -> b }"}
+{ "version": 1, "format": "graphviz", "source": "digraph { a -> b }" }
 ```
 
 ```json
-{"version":1,"outcome":{"status":"rendered","svg":"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"}}
+{
+  "version": 1,
+  "outcome": {
+    "status": "rendered",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"
+  }
+}
 ```
 
 For an unsupported or failed input, reply with
@@ -88,10 +94,10 @@ per-user npm command location for Mermaid. Diagram Renderers distinguishes
 automatically found tools from explicit paths, using the same checks as
 rendering.
 
-| Format | Configuration |
-| --- | --- |
-| Graphviz | `GLASSBOX_GRAPHVIZ_EXECUTABLE` points to [Graphviz dot](https://graphviz.org/doc/info/command.html). |
-| Mermaid | `GLASSBOX_MERMAID_EXECUTABLE` points to [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli). |
+| Format   | Configuration                                                                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Graphviz | `GLASSBOX_GRAPHVIZ_EXECUTABLE` points to [Graphviz dot](https://graphviz.org/doc/info/command.html).                                                                          |
+| Mermaid  | `GLASSBOX_MERMAID_EXECUTABLE` points to [Mermaid CLI](https://github.com/mermaid-js/mermaid-cli).                                                                             |
 | PlantUML | `GLASSBOX_JAVA_EXECUTABLE` points to Java and `GLASSBOX_PLANTUML_JAR` points to the jar. The adapter starts PlantUML in its [SANDBOX profile](https://plantuml.com/security). |
 
 The adapter runs each tool in a fresh temporary directory with a
@@ -165,15 +171,33 @@ locally and blocked requests to other origins. All runs selected strict
 security and disabled HTML labels. The outputs above are sample SVG sizes,
 not estimates of release-download size.
 
-Use the Mermaid library in a locally bundled, isolated browser context
-for the first implementation (`GB2-PJDHH4`). This avoids shipping another
-Chromium installation and uses the same approach for the browser and
-desktop Workbench. Share the implementation across comparisons and
-attachments, using sources authorized by the host. Let explicit external
-renderer configuration take precedence. Bound input, output, and elapsed
-time, and preserve source fallback. Keep SVG display on the existing image
-path. The prototype ran in Playwright Chromium and WebKit. The integrated
-isolation and offline installed-package behavior still need verification.
+The `GB2-PJDHH4` sandbox test rendered official Mermaid in an opaque frame.
+A controlled 225 ms task delayed the parent’s 35 ms timer to at least
+225 ms in Chromium and WebKit. The official library required a document
+and could not render in a dedicated Worker. The maintainer selected Merman
+instead, an independent implementation of Mermaid syntax.
 
+## Built-in Mermaid rendering
+
+The Workbench bundles Merman's render-only WASM and lazily loads it in a
+dedicated module Worker. Both comparison sides and attachment previews
+use the same renderer. The host still checks the selected file and expected
+revision, or the review thread and attachment, before sending the UTF-8
+source to the client. A nonempty explicit host adapter or Mermaid executable
+setting takes precedence. For the external Mermaid executable, configure
+the trusted local adapter as well.
+
+The worker runs with the constrained resource profile and the resvg-safe
+SVG pipeline. The host and Worker cap each source at 1 MiB, the client caps
+each SVG at 4 MiB, and the Workbench terminates the job after ten seconds
+or when the user leaves the preview. Mermaid syntax the built-in renderer
+cannot handle remains readable as source. Images use the existing opaque
+SVG URL and cannot execute the markup in the Workbench document. The
+Worker and its WASM load from the local app with no CDN. The built asset
+bundle includes the dependency license and notices under `notices/merman/`.
+Clean-install verification from signed distribution artifacts is tracked in
+`GB2-8DQGCY`.
+
+- [Merman Web and Worker integration](https://github.com/Latias94/merman/blob/main/platforms/web/README.md)
 - [Mermaid browser API and strict mode](https://mermaid.js.org/config/usage.html)
 - [Mermaid CLI and Chromium usage](https://github.com/mermaid-js/mermaid-cli)

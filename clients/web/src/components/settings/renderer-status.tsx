@@ -45,7 +45,15 @@ export function renderRendererSetup({
   );
 }
 
-export function RendererStatus({ id, renderer }: { id: string; renderer: Readiness['renderer'] }) {
+export function RendererStatus({
+  id,
+  renderer,
+  hasBuiltin = false,
+}: {
+  id: string;
+  renderer: Readiness['renderer'];
+  hasBuiltin?: boolean;
+}) {
   switch (renderer.state) {
     case 'not_configured':
       return (
@@ -53,7 +61,11 @@ export function RendererStatus({ id, renderer }: { id: string; renderer: Readine
           <StateBanner
             tone="info"
             title="No Renderer Configured"
-            detail="Diagram files open as source until a trusted renderer is set up."
+            detail={
+              hasBuiltin
+                ? 'Mermaid previews are built in. Other diagram formats open as source until a trusted renderer is set up.'
+                : 'Diagram files open as source until a trusted renderer is set up.'
+            }
           />
           {renderRendererSetup({ id, variable: renderer.variable, restart: true })}
         </>

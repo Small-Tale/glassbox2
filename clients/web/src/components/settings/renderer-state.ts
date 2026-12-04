@@ -12,7 +12,7 @@ export type Format = {
   id: string;
   name: string;
   extensions: string[];
-  state: 'ready' | 'needs_setup' | 'unavailable' | 'unchecked';
+  state: 'builtin' | 'ready' | 'needs_setup' | 'unavailable' | 'unchecked';
   requirements: Requirement[];
   install: string;
   install_command?: string;

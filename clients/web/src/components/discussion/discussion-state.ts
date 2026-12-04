@@ -1,6 +1,7 @@
 import { batch, effect, signal } from 'kerfjs';
 import { debounce } from 'kerfjs/timing';
 
+import { renderMermaid } from '../../lib/diagrams/mermaid.ts';
 import type { Definition } from '../review/definition-navigation.js';
 import type { CommitLink, CommitTarget } from '../review/review-link.js';
 import type { ReviewSource, ReviewSourceState } from '../review/review-source.js';
@@ -390,9 +391,14 @@ export function createDiscussionState(
         signal: controller.signal,
       });
       if (!response.ok) throw new Error('Could not read the attached diagram.');
-      const { source, svg } = (await response.json()) as { source: string; svg: string | null };
+      const { source, svg, builtin } = (await response.json()) as {
+        source: string;
+        svg: string | null;
+        builtin?: boolean;
+      };
+      const image = builtin === true ? ((await renderMermaid([source], controller.signal))?.[0] ?? null) : svg;
       if (controller.signal.aborted) return;
-      const url = svg === null ? undefined : `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      const url = image === null ? undefined : `data:image/svg+xml,${encodeURIComponent(image)}`;
       artifact.value = { id, label, preview: { source, url } };
     } catch {
       if (!controller.signal.aborted) artifact.value = { id, label, message: 'Could not read the attached diagram.' };
