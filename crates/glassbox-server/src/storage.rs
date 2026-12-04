@@ -6,7 +6,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use glassbox_feedback::{BundleStore, CleanupScope};
+use glassbox_feedback::{BundleStore, CleanupScope, RetentionPolicy, StorageUsage};
 use serde::{Deserialize, Serialize};
 
 pub(crate) fn feedback_store() -> io::Result<BundleStore> {
@@ -29,8 +29,46 @@ pub(crate) struct Cleanup {
     confirmed: bool,
 }
 
+#[derive(Serialize)]
+struct View {
+    #[serde(flatten)]
+    usage: StorageUsage,
+    retention: RetentionPolicy,
+}
+
 pub(crate) async fn usage() -> Response {
-    operation(|| feedback_store()?.usage()).await
+    operation(|| {
+        let store = feedback_store()?;
+        Ok(View {
+            retention: store.retention_policy()?,
+            usage: store.usage()?,
+        })
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Retention {
+    policy: RetentionPolicy,
+    confirmed: bool,
+}
+
+pub(crate) async fn retention(Json(input): Json<Retention>) -> Response {
+    if input.policy != RetentionPolicy::UntilCleared && !input.confirmed {
+        return (
+            StatusCode::BAD_REQUEST,
+            "Confirm automatic removal before applying this retention policy.",
+        )
+            .into_response();
+    }
+    operation(move || feedback_store()?.set_retention(input.policy)).await
+}
+
+pub(crate) async fn apply_retention() {
+    let _ = tokio::task::spawn_blocking(|| {
+        let _ = feedback_store().and_then(|store| store.apply_retention());
+    })
+    .await;
 }
 
 pub(crate) async fn cleanup(Json(input): Json<Cleanup>) -> Response {

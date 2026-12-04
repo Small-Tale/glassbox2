@@ -424,3 +424,113 @@ fn deleting_one_saved_review_removes_only_that_bundle_and_refuses_open_or_foreig
         "the sibling and its attachments are intact"
     );
 }
+
+#[test]
+fn retention_migrates_existing_reviews_and_keeps_open_ones_outside_the_limit() {
+    use std::num::NonZeroU32;
+    use std::time::{Duration, SystemTime};
+
+    use glassbox_feedback::RetentionPolicy::{Count, UntilCleared};
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let store = BundleStore::in_directory(root);
+    assert_eq!(
+        store.retention_policy().unwrap(),
+        Count {
+            count: NonZeroU32::new(50).unwrap()
+        }
+    );
+    let make = |age: u64| {
+        let bundle = store
+            .create(context(root), &ReviewFeedback::default())
+            .unwrap();
+        fs::File::options()
+            .write(true)
+            .open(bundle.path())
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(age))
+            .unwrap();
+        bundle
+    };
+    let open = make(180);
+    let old = make(120).path();
+    let newest = make(60).path();
+    let unrelated = root.join("review-unrelated");
+    fs::create_dir(&unrelated).unwrap();
+    fs::write(
+        unrelated.join("review.md"),
+        "A different program's contents",
+    )
+    .unwrap();
+
+    fs::remove_file(root.join(".retention.json")).unwrap();
+    assert_eq!(store.retention_policy().unwrap(), UntilCleared);
+    assert_eq!(store.apply_retention().unwrap().removed_bundles, 0);
+    assert!(old.is_file());
+
+    let policy = Count {
+        count: NonZeroU32::new(1).unwrap(),
+    };
+    let other_process = BundleStore::in_directory(root);
+    let report = other_process.set_retention(policy).unwrap();
+    assert_eq!((report.removed_bundles, report.active_bundles), (1, 1));
+    assert!(!old.exists());
+    assert!(newest.is_file());
+    assert!(unrelated.is_dir());
+    let open_path = open.path();
+    assert!(open_path.is_file());
+    drop(open);
+
+    assert_eq!(store.retention_policy().unwrap(), policy);
+    assert_eq!(store.apply_retention().unwrap().removed_bundles, 1);
+    assert_eq!(store.apply_retention().unwrap().removed_bundles, 0);
+    assert!(newest.is_file());
+    assert!(!open_path.exists());
+}
+
+#[test]
+fn age_retention_uses_publication_time_and_corrupt_policy_cannot_remove_reviews() {
+    use std::num::NonZeroU32;
+    use std::time::{Duration, SystemTime};
+
+    use glassbox_feedback::RetentionPolicy::Days;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let store = BundleStore::in_directory(root);
+    let expired = store
+        .create(context(root), &ReviewFeedback::default())
+        .unwrap()
+        .path();
+    let recent = store
+        .create(context(root), &ReviewFeedback::default())
+        .unwrap();
+    for path in [&expired, &recent.path()] {
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(2 * 86_400))
+            .unwrap();
+    }
+    recent.publish(&ReviewFeedback::default()).unwrap();
+    let new_path = recent.path();
+    drop(recent);
+
+    fs::write(root.join(".retention.json"), r#"{"kind":"days","days":0}"#).unwrap();
+    assert!(store.apply_retention().is_err());
+    assert!(expired.exists());
+    assert!(new_path.exists());
+    assert_eq!(
+        store
+            .set_retention(Days {
+                days: NonZeroU32::new(1).unwrap()
+            })
+            .unwrap()
+            .removed_bundles,
+        1
+    );
+    assert!(!expired.exists());
+    assert!(new_path.is_file());
+}

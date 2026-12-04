@@ -2303,7 +2303,7 @@
       "id": "storage-dialog",
       "name": "Review Storage",
       "kind": "component",
-      "purpose": "Inspect durable feedback and confirm project or global cleanup.",
+      "purpose": "Inspect saved reviews, set retention, and confirm project or global cleanup.",
       "publicExports": [
         {
           "name": "StorageDialog"
@@ -2343,7 +2343,7 @@
           }
         ],
         "obligations": [
-          "Wire refresh, scope confirmation and storage cleanup."
+          "Wire refresh, retention, scope confirmation and storage cleanup."
         ]
       },
       "responsive": {

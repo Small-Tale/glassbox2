@@ -3282,6 +3282,73 @@ test(
   },
 );
 
+test('GB2-XKXKJ7 Review Storage applies validated retention only after confirmation', { timeout: 45_000 }, async () => {
+  await withWorkbench(async (page, url) => {
+    await page.goto(url);
+    await cancelInitialSource(page);
+    const view = await openSetting(page, 'Review Storage');
+    const selector = view.getByRole('combobox', { name: 'Keep Saved Reviews', exact: true });
+    const apply = view.getByRole('button', { name: /^Apply Retention/u });
+    const confirmation = page.getByRole('alertdialog', { name: 'Apply Automatic Retention?', exact: true });
+    const select = async (name) => {
+      await selector.click();
+      await view.getByRole('option', { name, exact: true }).click();
+    };
+    const limit = (name) => view.getByRole('spinbutton', { name, exact: true });
+    const response = (method) =>
+      page.waitForResponse(
+        (reply) => reply.url().endsWith('/api/v1/feedback/storage/retention') && reply.request().method() === method,
+      );
+
+    await limit('Number of Reviews').waitFor();
+    assert.equal(await limit('Number of Reviews').inputValue(), '50');
+    assert(await apply.isDisabled());
+    await select('Keep for a Number of Days');
+    const days = limit('Number of Days');
+    await days.fill('0');
+    assert(await apply.isDisabled());
+    await days.fill('12');
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      await days.click({ trial: true });
+      assert.equal(await days.inputValue(), '12');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await capture(page, `GB2-XKXKJ7-retention-${index}-${width}`);
+    }
+    if (captures) {
+      await page.setViewportSize({ width: 2048, height: 1128 });
+      await days.click({ trial: true });
+      await capture(page, 'GB2-XKXKJ7-retention-2048');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.setViewportSize({ width: 390, height: 900 });
+    }
+    await apply.click();
+    await confirmation.waitFor();
+    await confirmation.getByText(/Copied AI instructions/).waitFor();
+    await capture(page, 'GB2-XKXKJ7-retention-dark-confirmation-390');
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await confirmation.waitFor({ state: 'hidden' });
+    assert.equal(await days.inputValue(), '12');
+    await apply.click();
+    const saved = response('PUT');
+    await confirmation.getByRole('button', { name: 'Apply Retention', exact: true }).click();
+    const reply = await saved;
+    assert(reply.ok());
+    assert.deepEqual(reply.request().postDataJSON(), { policy: { kind: 'days', days: 12 }, confirmed: true });
+    await view.getByText('Retention Updated', { exact: true }).waitFor();
+    await closeSettings(view);
+    await openSetting(page, 'Review Storage');
+    await days.waitFor();
+    assert.equal(await days.inputValue(), '12');
+    await select('Keep Until Cleared');
+    const manual = response('PUT');
+    await apply.click();
+    assert((await manual).ok());
+    await confirmation.waitFor({ state: 'hidden' });
+    assert.equal(await days.count(), 0);
+  });
+});
+
 // Review Storage uses a dedicated category and a modal confirmation for destructive actions.
 test(
   'GB2-9RC6EJ Review Storage shows saved-review counts, confirms each cleanup scope, and keeps open reviews',
@@ -3330,7 +3397,7 @@ test(
       await dialog.getByText('Project locations', { exact: true }).click();
       for (const width of [1440, 940, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        await dialog.getByText('Reviews stay on disk until you clear them.').waitFor();
+        await dialog.getByRole('combobox', { name: 'Keep Saved Reviews', exact: true }).waitFor();
         await page.evaluate(() => document.fonts.ready);
         await clearAll.click({ trial: true });
         assert.equal(await dialog.locator('footer').count(), 0);

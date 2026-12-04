@@ -42,3 +42,8 @@ for the host approval boundary and cache behavior.
 In **Code Guidance Topics**, each row has a leading checkbox and toggles
 when you click anywhere in the row or press Space on the focused checkbox.
 Save applies the selection and Cancel discards edits (`GB2-JNTCQF`).
+
+Review Storage shows saved review counts and project usage. Its [retention
+policy](feedback.md#review-storage) defaults to the 50 most recent reviews for
+new stores. For existing reviews, Glassbox asks for confirmation before
+applying a count or age limit (`GB2-XKXKJ7`).

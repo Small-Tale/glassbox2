@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Choose how long to keep saved reviews and limit new stores to the 50 most recent by default (`GB2-XKXKJ7`).
+
 - Choose approved backup providers for temporarily unavailable AI analysis (`GB2-RSB3JP`).
 - Find installed diagram tools from the local adapter even when the desktop launches with a reduced PATH (`GB2-C1S8YM`).
 - Link to official renderer installation guides and offer Homebrew commands in Settings (`GB2-W6XE14`).

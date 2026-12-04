@@ -629,6 +629,7 @@ fn start_review(
     let bundle = store
         .create_for_source(context, &saved, identity)
         .map_err(storage_error)?;
+    let _ = store.apply_retention();
     Ok(Review { saved, bundle })
 }
 

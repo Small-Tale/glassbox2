@@ -20,7 +20,9 @@ test('each dialog clears its copy status when it refreshes', async () => {
   const renderer = createRendererState(() =>
     Promise.resolve({ renderer: { state: 'not_configured', variable: 'V' }, formats: [] }),
   );
-  const storage = createStorageState(() => Promise.resolve({ bytes: 0, bundles: 0, projects: [] }));
+  const storage = createStorageState(() =>
+    Promise.resolve({ bytes: 0, bundles: 0, projects: [], retention: { kind: 'until_cleared' } }),
+  );
   const analysis = createAnalysisSettingsState(() =>
     Promise.resolve({
       providers: [],

@@ -1497,6 +1497,76 @@ fn definition_lookup_preserves_git_sides_and_rejects_ambiguous_or_stale_results(
 }
 
 #[test]
+fn feedback_retention_requires_confirmation_and_survives_a_host_restart() {
+    use std::fs;
+    use std::time::SystemTime;
+
+    use glassbox_feedback::{BundleContext, BundleStore};
+    use glassbox_model::feedback::ReviewFeedback;
+    use serde_json::{Value, json};
+
+    let root = tempfile::tempdir().unwrap();
+    let store = BundleStore::in_directory(root.path().join("feedback"));
+    let make = |days: u64| {
+        let bundle = store
+            .create(
+                BundleContext {
+                    project: None,
+                    comparison: "Working tree".into(),
+                    before: None,
+                    after: None,
+                },
+                &ReviewFeedback::default(),
+            )
+            .unwrap();
+        let path = bundle.path();
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(days * 86_400))
+            .unwrap();
+        path
+    };
+    let expired = make(5);
+    let current = make(0);
+    let (host, address) = RunningServer::start_configured(None, &[], Some(root.path()));
+    let save = |policy, confirmed| {
+        exchange(
+            address,
+            "PUT",
+            "/api/v1/feedback/storage/retention",
+            &address.to_string(),
+            "Content-Type: application/json\r\n",
+            &json!({"policy":policy,"confirmed":confirmed}).to_string(),
+        )
+    };
+    let parse = |response: &str| {
+        serde_json::from_str::<Value>(response.split_once("\r\n\r\n").unwrap().1).unwrap()
+    };
+    assert_eq!(
+        parse(&get(address, "/api/v1/feedback/storage"))["retention"],
+        json!({"kind":"count","count":50})
+    );
+    assert!(save(json!({"kind":"days","days":0}), true).starts_with("HTTP/1.1 422"));
+    let days = json!({"kind":"days","days":2});
+    assert!(save(days.clone(), false).starts_with("HTTP/1.1 400"));
+    assert!(expired.is_file());
+    assert_eq!(parse(&save(days.clone(), true))["removed_bundles"], 1);
+    assert!(!expired.exists());
+    assert!(current.is_file());
+    drop(host);
+
+    let between_launches = make(7);
+    let (_host, address) = RunningServer::start_configured(None, &[], Some(root.path()));
+    let report = parse(&get(address, "/api/v1/feedback/storage"));
+    assert_eq!(report["retention"], days);
+    assert_eq!(report["bundles"], 1);
+    assert!(!between_launches.exists());
+    assert!(current.is_file());
+}
+
+#[test]
 fn feedback_cleanup_requires_confirmation_and_protects_active_bundles() {
     use glassbox_feedback::{BundleContext, BundleStore};
     use glassbox_model::feedback::ReviewFeedback;

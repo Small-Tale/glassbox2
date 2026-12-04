@@ -250,12 +250,21 @@ grouped by their canonical location and shown in their ordinary form, so
 Windows lists `C:\Users\me\project`, not `\\?\C:\Users\me\project`
 (`HS2-SX3Q6R`).
 
-First-release retention is manual. A 30-day expiry would make saved
-instructions stop working as they aged. Explicit cleanup can clear one
-project or the entire store. Cleanup skips open bundles, including a
-bundle being edited by another Glassbox process. Each removed bundle
-releases its Markdown and evidence, and copied instructions for it stop
-resolving. A deletion marker keeps partially removed bundles visible to the next cleanup attempt.
+New stores keep the 50 most recently published reviews by default (`GB2-XKXKJ7`).
+Stores with saved reviews from before this setting keep them until cleared.
+In **Settings → Review Storage**, choose to keep reviews until cleared, for a
+number of days after they were last published, or up to a number of recent reviews.
+Applying an automatic setting requires confirmation and can remove existing
+reviews immediately. Glassbox reapplies the policy at host startup, when a new
+review is saved, and at graceful shutdown. Open reviews may temporarily exceed
+the limit because their live leases protect them. A later pass can remove them
+once closed.
+
+Explicit cleanup can clear one project or the entire store. Manual and automatic
+cleanup skip open bundles, including reviews being edited by another Glassbox
+process. Removing a bundle releases its Markdown and evidence, and copied
+instructions for it stop resolving. A deletion marker keeps partially removed
+bundles visible to the next cleanup attempt.
 
 A filesystem lease protects each live bundle and is released when the
 writer exits. Only directories identified as Glassbox bundles are

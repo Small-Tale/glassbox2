@@ -1270,7 +1270,7 @@
       "id": "storage-dialog",
       "name": "Review Storage",
       "kind": "component",
-      "purpose": "Inspect durable feedback and confirm project or global cleanup.",
+      "purpose": "Inspect saved reviews, set retention, and confirm project or global cleanup.",
       "source": "src/components/settings/storage-dialog.tsx",
       "publicExports": [
         {
@@ -1304,7 +1304,7 @@
               "returnsDisposer": true
             }
           ],
-          "obligations": ["Wire refresh, scope confirmation and storage cleanup."]
+          "obligations": ["Wire refresh, retention, scope confirmation and storage cleanup."]
         },
         "responsive": {
           "owner": "component",
@@ -1333,7 +1333,7 @@
         "composition": "src/components/settings/storage-dialog.tsx"
       },
       "selection": {
-        "useWhen": ["Inspect usage or clear saved reviews."],
+        "useWhen": ["Inspect usage, set retention, or clear saved reviews."],
         "avoidWhen": ["Change appearance."],
         "demoSource": "src/ux-demo/demos/settings/storage-dialog.tsx",
         "documentation": "docs/ui-conventions.md",
@@ -1343,13 +1343,16 @@
           "empty-state",
           "list",
           "list-header",
+          "list-inset-control",
           "list-inset-text",
           "list-item",
           "lucide-icon",
           "row",
+          "select",
           "state-banner",
           "surface-scaffold",
           "text",
+          "text-field",
           "toolbar-control-group"
         ]
       }

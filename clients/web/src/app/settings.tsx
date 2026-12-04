@@ -78,7 +78,7 @@ export function createSettingsRuntime(root: HTMLElement) {
     else document.documentElement.dataset.kuiScheme = preference;
   });
   const stopConfirmation = effect(() => {
-    if (settingsView.active.value && settingsView.category.value === 'storage' && storage.scope.value !== null) {
+    if (settingsView.active.value && settingsView.category.value === 'storage' && storage.confirming.value) {
       queueMicrotask(() => {
         const dialog = document.getElementById(storageConfirmationId);
         if (dialog instanceof HTMLDialogElement && !dialog.open) openDialog(dialog);
@@ -92,7 +92,7 @@ export function createSettingsRuntime(root: HTMLElement) {
     if (category === 'renderers') void renderers.refresh();
     if (category === 'storage') {
       storage.confirm(null);
-      void storage.refresh();
+      void storage.refresh(true);
     }
   });
   const stopAppearanceChoices = wireAppearanceChoices(
@@ -112,16 +112,17 @@ export function createSettingsRuntime(root: HTMLElement) {
 
   function render() {
     if (!settingsView.active.value) return null;
-    const scope = settingsView.category.value === 'storage' ? storage.scope.value : null;
     const storageConfirmation =
-      scope === null ? null : renderStorageSettingsSection(storageId, storage, 'confirmation');
+      settingsView.category.value === 'storage' && storage.confirming.value
+        ? renderStorageSettingsSection(storageId, storage, 'confirmation')
+        : null;
     return (
       <>
         <SettingsView id={settingsViewId} state={settingsView} section={selectedSettings()} />
         {storageConfirmation === null ? null : (
           <DialogSurface
             id={storageConfirmationId}
-            label={scope?.kind === 'all' ? 'Clear All Saved Reviews?' : 'Clear Saved Project Reviews?'}
+            label={storageConfirmation.confirmationTitle}
             describedBy={`${storageId}-confirmation-details`}
             bodyInset="none"
             alert

@@ -189,6 +189,22 @@ test('GB2-JKAS6E the Settings View catalog selects categories and returns to its
   });
 });
 
+test('GB2-XKXKJ7 the Review Storage specimen applies a count limit without a host', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('storage-dialog');
+    const example = page.getByRole('region', { name: 'Usage and Cleanup', exact: true });
+    const count = example.getByRole('spinbutton', { name: 'Number of Reviews', exact: true });
+    await count.waitFor();
+    assert.equal(await count.inputValue(), '50');
+    await count.fill('23');
+    await example.getByRole('button', { name: 'Apply Retention…', exact: true }).click();
+    await example.getByText('Apply Automatic Retention?', { exact: true }).waitFor();
+    await example.getByRole('button', { name: 'Apply Retention', exact: true }).click();
+    await example.getByText('Retention Updated', { exact: true }).waitFor();
+    assert.equal(await count.inputValue(), '23');
+  });
+});
+
 test('GB2-JFHNMS the Appearance Choices catalog changes scheme and resets to System', async () => {
   await withCatalog(async (page, visit) => {
     await visit('appearance-choices');

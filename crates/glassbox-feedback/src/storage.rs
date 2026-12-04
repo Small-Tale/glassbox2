@@ -1,15 +1,20 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read};
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use fs2::FileExt;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use super::{BUNDLE_HEADER, BUNDLE_PREFIX, BundleContext, BundleStore, CONTEXT, HANDOFF};
+use super::{
+    BUNDLE_HEADER, BUNDLE_PREFIX, BundleContext, BundleStore, CONTEXT, HANDOFF, write_replace,
+};
 
 const LEASE: &str = ".active.lock";
 const CLEANUP_LOCK: &str = ".cleanup.lock";
+const RETENTION: &str = ".retention.json";
 const RETIRING: &str = ".deleting-review.md";
 
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
@@ -45,6 +50,18 @@ pub struct CleanupProblem {
     pub bundle: String,
     pub message: String,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RetentionPolicy {
+    UntilCleared,
+    Days { days: NonZeroU32 },
+    Count { count: NonZeroU32 },
+}
+
+const NEW_STORE_POLICY: RetentionPolicy = RetentionPolicy::Count {
+    count: NonZeroU32::new(50).unwrap(),
+};
 
 struct BundleDirectory {
     path: PathBuf,
@@ -88,24 +105,114 @@ impl BundleStore {
             if project.is_some() && project != bundle.project {
                 continue;
             }
-            match remove_idle_bundle(&bundle.path) {
-                Ok(Some(bytes)) => {
-                    report.removed_bundles += 1;
-                    report.reclaimed_bytes = report.reclaimed_bytes.saturating_add(bytes);
-                }
-                Ok(None) => report.active_bundles += 1,
-                Err(error) => report.problems.push(CleanupProblem {
-                    bundle: bundle
-                        .path
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned(),
-                    message: error.to_string(),
-                }),
+            report.remove(&bundle.path);
+        }
+        Ok(report)
+    }
+
+    pub fn retention_policy(&self) -> io::Result<RetentionPolicy> {
+        let _lock = match lock_cleanup(&self.root) {
+            Ok(lock) => lock,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(NEW_STORE_POLICY),
+            Err(error) => return Err(error),
+        };
+        self.initialize_retention()
+    }
+
+    pub fn set_retention(&self, policy: RetentionPolicy) -> io::Result<CleanupReport> {
+        let root = &self.root;
+        fs::create_dir_all(root)?;
+        let _lock = lock_cleanup(root)?;
+        write_replace(root, RETENTION, &serde_json::to_vec(&policy)?)?;
+        self.apply_policy(policy)
+    }
+
+    pub fn apply_retention(&self) -> io::Result<CleanupReport> {
+        let _lock = match lock_cleanup(&self.root) {
+            Ok(lock) => lock,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(CleanupReport::default());
+            }
+            Err(error) => return Err(error),
+        };
+        self.apply_policy(self.initialize_retention()?)
+    }
+
+    /// The caller holds the store lock. Record the migration before the first new review exists.
+    pub(super) fn initialize_retention(&self) -> io::Result<RetentionPolicy> {
+        let root = &self.root;
+        match fs::read(root.join(RETENTION)) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let policy = if bundle_directories(root)?.is_empty() {
+                    NEW_STORE_POLICY
+                } else {
+                    RetentionPolicy::UntilCleared
+                };
+                write_replace(root, RETENTION, &serde_json::to_vec(&policy)?)?;
+                Ok(policy)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    fn apply_policy(&self, policy: RetentionPolicy) -> io::Result<CleanupReport> {
+        let mut report = CleanupReport::default();
+        if policy == RetentionPolicy::UntilCleared {
+            return Ok(report);
+        }
+
+        let mut published = Vec::new();
+        for bundle in bundle_directories(&self.root)? {
+            let path = bundle.path;
+            if has_header(&path.join(RETIRING))? {
+                report.remove(&path);
+                continue;
+            }
+            match fs::metadata(path.join(HANDOFF)).and_then(|metadata| metadata.modified()) {
+                Ok(modified) => published.push((modified, path)),
+                Err(error) => report.problem(&path, error),
+            }
+        }
+        let now = SystemTime::now();
+        published.sort_unstable_by(|a, b| b.cmp(a));
+        for (rank, (modified, path)) in published.into_iter().enumerate() {
+            let expired = match policy {
+                RetentionPolicy::UntilCleared => false,
+                RetentionPolicy::Count { count } => rank >= count.get() as usize,
+                RetentionPolicy::Days { days } => now
+                    .duration_since(modified)
+                    .is_ok_and(|age| age >= Duration::from_secs(u64::from(days.get()) * 86_400)),
+            };
+            if expired {
+                report.remove(&path);
             }
         }
         Ok(report)
+    }
+}
+
+impl CleanupReport {
+    fn remove(&mut self, path: &Path) {
+        match remove_idle_bundle(path) {
+            Ok(Some(bytes)) => {
+                self.removed_bundles += 1;
+                self.reclaimed_bytes = self.reclaimed_bytes.saturating_add(bytes);
+            }
+            Ok(None) => self.active_bundles += 1,
+            Err(error) => self.problem(path, error),
+        }
+    }
+
+    fn problem(&mut self, path: &Path, error: io::Error) {
+        self.problems.push(CleanupProblem {
+            bundle: path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
+            message: error.to_string(),
+        });
     }
 }
 

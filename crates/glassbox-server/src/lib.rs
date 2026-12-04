@@ -10,7 +10,7 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::{
     Json, Router,
-    routing::{get, post},
+    routing::{get, post, put},
 };
 pub use glassbox_model::DifftoolInput;
 use glassbox_model::{Appearance, ApplicationSettings, ServiceHealth};
@@ -53,14 +53,17 @@ impl LocalHost {
         let listener = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)).await?;
         let address = listener.local_addr()?;
         let (router, analysis) = router(address, assets, difftool);
+        storage::apply_retention().await;
         let (shutdown, closing) = oneshot::channel();
         let task = tokio::spawn(async move {
-            axum::serve(listener, router)
+            let result = axum::serve(listener, router)
                 .with_graceful_shutdown(async move {
                     let _ = closing.await;
                     analysis.shutdown();
                 })
-                .await
+                .await;
+            storage::apply_retention().await;
+            result
         });
         Ok(Self {
             address,
@@ -162,6 +165,10 @@ fn router(
         .route("/api/v1/settings/renderers", get(renderers::report))
         .route("/api/v1/feedback/storage", get(storage::usage))
         .route("/api/v1/feedback/storage/cleanup", post(storage::cleanup))
+        .route(
+            "/api/v1/feedback/storage/retention",
+            put(storage::retention),
+        )
         .route(
             "/api/v1/review/definition",
             post(|Json(input)| symbols::lookup(input)),

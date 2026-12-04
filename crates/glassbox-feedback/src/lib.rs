@@ -29,7 +29,9 @@ pub use hotsheet::{
     ExportReceipt, ExportRequest, ExportTarget, HotSheetClient, PreparedExport, RecentTicket,
 };
 pub use snapshots::SavedReview;
-pub use storage::{CleanupProblem, CleanupReport, CleanupScope, ProjectStorage, StorageUsage};
+pub use storage::{
+    CleanupProblem, CleanupReport, CleanupScope, ProjectStorage, RetentionPolicy, StorageUsage,
+};
 
 const HANDOFF: &str = "review.md";
 const CONTEXT: &str = "context.json";
@@ -86,6 +88,11 @@ impl BundleStore {
         let root = std::path::absolute(&self.root)?;
         context.project = context.project.map(std::path::absolute).transpose()?;
         fs::create_dir_all(&root)?;
+        {
+            let _lock = storage::lock_cleanup(&root)?;
+            // If the policy cannot be read, preserve the ability to save a review.
+            let _ = self.initialize_retention();
+        }
         let directory = Builder::new().prefix(BUNDLE_PREFIX).tempdir_in(root)?;
         let bundle = FeedbackBundle {
             directory: directory.path().to_owned(),
