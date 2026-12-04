@@ -30,13 +30,18 @@ type ToolbarOptions = {
   analysis: { id: string; state: AnalysisState };
   outlineId: string;
   toolsId: string;
-  settings: SafeHtml;
+  settings: () => SafeHtml;
 };
 
 export function createComparisonToolbar({ text, media, find, analysis, outlineId, toolsId, settings }: ToolbarOptions) {
-  function render(content: ComparisonToolbarContent | undefined, loading: boolean, diagramPending: boolean) {
+  function render(
+    content: ComparisonToolbarContent | undefined,
+    loading: boolean,
+    diagramPending: boolean,
+    settingsActive: boolean,
+  ) {
     if (content === undefined) return {};
-    const disabledReason = loading ? 'Loading comparison' : undefined;
+    const disabledReason = settingsActive ? 'Available in the comparison' : loading ? 'Loading comparison' : undefined;
     const diagramShown = content.kind === 'media' && content.diagram;
     const diagramAvailable = content.kind === 'text' ? content.diagramAvailable : content.diagram;
     const diagramLabel = diagramShown ? 'Show Diagram Source' : 'Render Diagram';
@@ -44,8 +49,8 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
       <ToolbarControlGroup label="Diagram View" content="icon">
         <ToolbarButton
           action="toggle-diagram"
-          disabled={loading || diagramPending}
-          pressed={diagramShown}
+          disabled={disabledReason !== undefined || diagramPending}
+          pressed={!settingsActive && diagramShown}
           ariaLabel={diagramLabel}
           title={disabledReason ?? diagramLabel}
           icon={diagramShown ? <LucideIcon icon={Code} name="code" /> : <LucideIcon icon={Workflow} name="workflow" />}
@@ -62,7 +67,8 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
               state={media.state}
               allowRegions={!content.diagram}
               disabledReason={disabledReason}
-              settings={settings}
+              settings={settings()}
+              settingsActive={settingsActive}
             />
             {diagramControl}
           </>
@@ -119,14 +125,40 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
     return {
       controls: (
         <>
-          <TextDiffToolbar id={text.id} state={text.state} settings={settings} disabledReason={disabledReason} />
+          <TextDiffToolbar
+            id={text.id}
+            state={text.state}
+            settings={settings()}
+            disabledReason={disabledReason}
+            settingsActive={settingsActive}
+          />
           <ComparisonToolsMenu
             id={toolsId}
-            tools={tools.map((tool) =>
-              loading && tool.action !== settingsActions.open ? { ...tool, disabled: true, disabledReason } : tool,
-            )}
+            tools={
+              settingsActive
+                ? tools
+                    .filter(
+                      ({ action }) => ![settingsActions.open, `${text.id}:split`, `${text.id}:inline`].includes(action),
+                    )
+                    .map((tool) => ({
+                      ...tool,
+                      checked: tool.checked === undefined ? undefined : false,
+                      disabled: true,
+                      disabledReason,
+                    }))
+                : tools.map((tool) =>
+                    loading && tool.action !== settingsActions.open
+                      ? { ...tool, disabled: true, disabledReason }
+                      : tool,
+                  )
+            }
           />
-          <AnalysisControls id={analysis.id} state={analysis.state} disabledReason={disabledReason} />
+          <AnalysisControls
+            id={analysis.id}
+            state={analysis.state}
+            disabledReason={disabledReason}
+            showSelection={!settingsActive}
+          />
           {diagramControl}
         </>
       ),
@@ -143,7 +175,7 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
       outline: (
         <SymbolOutlineAction
           id={outlineId}
-          enabled={!loading && content.symbolsAvailable}
+          enabled={disabledReason === undefined && content.symbolsAvailable}
           disabledReason={disabledReason}
         />
       ),

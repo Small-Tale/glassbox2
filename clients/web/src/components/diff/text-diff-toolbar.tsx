@@ -11,29 +11,35 @@ export function TextDiffToolbar({
   state,
   settings,
   disabledReason,
+  settingsActive = false,
 }: {
   id: string;
   state: TextDiffState;
   settings?: SafeHtml;
   disabledReason?: string;
+  settingsActive?: boolean;
 }) {
   return (
     <>
-      <ToolbarControlGroup label="Diff Layout" content="icon" hideBelow={toolsCollapseBelow}>
+      <ToolbarControlGroup
+        label="Diff Layout"
+        content="icon"
+        hideBelow={settingsActive ? undefined : toolsCollapseBelow}
+      >
         <ToolbarButton
           action={`${id}:split`}
-          pressed={effectiveLayout(state) === 'split'}
-          disabled={disabledReason !== undefined}
+          pressed={!settingsActive && effectiveLayout(state) === 'split'}
+          disabled={!settingsActive && disabledReason !== undefined}
           ariaLabel="Side by Side"
-          title={disabledReason ?? 'Side by Side'}
+          title={settingsActive ? 'Side by Side' : (disabledReason ?? 'Side by Side')}
           icon={<LucideIcon icon={Columns2} name="columns-2" />}
         />
         <ToolbarButton
           action={`${id}:inline`}
-          pressed={effectiveLayout(state) === 'inline'}
-          disabled={disabledReason !== undefined}
+          pressed={!settingsActive && effectiveLayout(state) === 'inline'}
+          disabled={!settingsActive && disabledReason !== undefined}
           ariaLabel="Inline"
-          title={disabledReason ?? 'Inline'}
+          title={settingsActive ? 'Inline' : (disabledReason ?? 'Inline')}
           icon={<LucideIcon icon={Rows2} name="rows-2" />}
         />
         {settings}
@@ -41,7 +47,7 @@ export function TextDiffToolbar({
       <ToolbarControlGroup label="Line Wrapping" content="icon" hideBelow={toolsCollapseBelow}>
         <ToolbarButton
           action={`${id}:wrap`}
-          pressed={state.wrap.value}
+          pressed={!settingsActive && state.wrap.value}
           disabled={disabledReason !== undefined}
           ariaLabel="Wrap"
           title={disabledReason ?? 'Wrap'}

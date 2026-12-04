@@ -73,6 +73,7 @@ export function wireReviewHistory(
   history: History,
   contentReady: () => boolean,
   beforeMove: () => Promise<boolean>,
+  reviewVisible: () => boolean,
 ) {
   const controller = new AbortController();
   const { signal: abort } = controller;
@@ -174,10 +175,10 @@ export function wireReviewHistory(
   });
 
   function move(direction: Direction) {
-    if (source.pending.value || !history.canMove(direction)) return;
+    if (!reviewVisible() || source.pending.value || !history.canMove(direction)) return;
     const visit = history.current();
     void beforeMove().then((saved) => {
-      if (abort.aborted || !saved || source.pending.value || history.current() !== visit) return;
+      if (abort.aborted || !saved || !reviewVisible() || source.pending.value || history.current() !== visit) return;
       saveVisible();
       batch(() => {
         const destination = history.move(direction);
@@ -233,7 +234,13 @@ export function wireReviewHistory(
   document.addEventListener(
     'keydown',
     (event) => {
-      if (event.defaultPrevented || event.ctrlKey || event.shiftKey || root.querySelector('dialog[open]') !== null)
+      if (
+        !reviewVisible() ||
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        root.querySelector('dialog[open]') !== null
+      )
         return;
       if (
         event.target instanceof Element &&

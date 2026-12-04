@@ -1812,7 +1812,7 @@
           }
         ],
         "obligations": [
-          "Wire category selection, the rail overlay and return-to-review navigation."
+          "Wire category selection, the rail overlay, and return through the shared toolbar modes."
         ]
       },
       "responsive": {

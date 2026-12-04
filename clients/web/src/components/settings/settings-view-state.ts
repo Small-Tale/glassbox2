@@ -5,7 +5,6 @@ export type SettingsCategory = 'general' | 'ai' | 'renderers' | 'storage';
 
 export const settingsActions = {
   open: 'settings:open',
-  close: 'settings:close',
   choose: 'settings:choose',
   appearance: 'settings:appearance',
 } as const;
@@ -29,11 +28,15 @@ export function wireSettingsView(
   id: string,
   state: SettingsViewState,
   activate: (category: SettingsCategory) => void,
-  { browserHistory = true }: { browserHistory?: boolean } = {},
+  {
+    browserHistory = true,
+    reviewModeActions,
+  }: { browserHistory?: boolean; reviewModeActions?: ReadonlySet<string> } = {},
 ) {
   const controller = new AbortController();
   const { signal } = controller;
   const stopWorkbench = wireWorkbench(root, { id, panels: { leftRail: state.rail } });
+  let requestedReviewMode: string | undefined;
 
   function choose(category: SettingsCategory) {
     state.category.value = category;
@@ -45,12 +48,19 @@ export function wireSettingsView(
     if (shown === state.active.value) return;
     state.active.value = shown;
     if (shown) choose('general');
+    const actions =
+      requestedReviewMode === undefined ? [settingsActions.open] : [requestedReviewMode, settingsActions.open];
+    requestedReviewMode = undefined;
     requestAnimationFrame(() => {
       if (shown !== state.active.value) return;
-      const selector = shown ? settingsActions.close : settingsActions.open;
-      const button = root.querySelector<HTMLElement>(`[data-action="${selector}"]`);
-      if (button && button.getClientRects().length > 0) button.focus();
-      else if (!shown) root.querySelector<HTMLElement>('[data-comparison-tools] button[aria-haspopup="menu"]')?.focus();
+      for (const target of actions) {
+        const button = root.querySelector<HTMLElement>(`[data-action="${CSS.escape(target)}"]`);
+        if (button && !button.matches(':disabled') && button.getClientRects().length > 0) {
+          button.focus();
+          return;
+        }
+      }
+      if (!shown) root.querySelector<HTMLElement>('[data-comparison-tools] button[aria-haspopup="menu"]')?.focus();
     });
   }
 
@@ -79,8 +89,13 @@ export function wireSettingsView(
     (event) => {
       if (!(event.target instanceof Element)) return;
       const control = event.target.closest<HTMLElement>('[data-action]');
-      const action = control?.dataset.action;
-      if (action === settingsActions.open && !state.active.value) {
+      if (control === null || control.matches(':disabled')) return;
+      const action = control.dataset.action;
+      if (action === undefined) return;
+      if (state.active.value && (action === settingsActions.open || reviewModeActions?.has(action) === true)) {
+        if (action !== settingsActions.open) requestedReviewMode = action;
+        close();
+      } else if (action === settingsActions.open) {
         if (browserHistory) {
           const url = new URL(window.location.href);
           url.searchParams.set('settings', '');
@@ -88,8 +103,7 @@ export function wireSettingsView(
         }
         show(true);
       }
-      if (action === settingsActions.close) close();
-      if (action === settingsActions.choose && isSettingsCategory(control?.dataset.itemId)) {
+      if (action === settingsActions.choose && isSettingsCategory(control.dataset.itemId)) {
         choose(control.dataset.itemId);
       }
       if (action === `${id}:categories`) {

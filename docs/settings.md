@@ -5,9 +5,12 @@ where `~` is the home directory resolved for the current OS account. The
 shared `ApplicationSettings` model supports the appearance values `system`,
 `light`, and `dark`. The default is `system`. The browser and Tauri use the same store.
 Open Settings from the comparison toolbar and choose General, AI Settings,
-Diagram Renderers, or Review Storage in its sidebar (`GB2-JKAS6E`). Back to
-Review returns to the same comparison. On narrow screens, show Settings
-Categories to choose another section.
+Diagram Renderers, or Review Storage in its sidebar (`GB2-JKAS6E`). The
+toolbar keeps Settings selected and disables actions that need the visible
+comparison, including Find in Diff. Select Settings again to return to the
+same comparison, or choose another view mode to return in that mode
+(`GB2-V2FW0A`). On narrow screens, show Settings Categories to choose another
+section.
 
 Choose System, Light, or Dark under Appearance in General (`HS2-9T7RCB`, `GB2-8S6WPV`). System follows OS
 changes without a reload. The choices preview the Workbench in their respective schemes. System shows both previews together (`GB2-JFHNMS`).

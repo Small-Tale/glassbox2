@@ -119,7 +119,7 @@ async function openSetting(page, category) {
 }
 
 async function closeSettings(view) {
-  await view.getByRole('button', { name: 'Back to Review', exact: true }).click();
+  await view.getByRole('button', { name: 'Settings', exact: true, pressed: true }).click();
   await view.waitFor({ state: 'hidden' });
 }
 
@@ -2257,7 +2257,7 @@ test(
   },
 );
 
-test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settings view', async () => {
+test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review state in Settings', async () => {
   await withWorkbench(async (page, url, { repo }) => {
     await page.goto(url);
     await cancelInitialSource(page);
@@ -2280,23 +2280,60 @@ test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settin
     });
     await action.waitFor();
     await capture(page, 'GB2-JKAS6E-comparison-entry-1440');
+    if (captures) {
+      await page.setViewportSize({ width: 2048, height: 1128 });
+      await capture(page, 'GB2-V2FW0A-comparison-2048');
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
     const title = review.getByRole('heading', { name: 'long.txt', exact: true });
     await title.waitFor();
     const scroll = review.locator('.review-comparison-scroll .text-diff');
     const offset = await scroll.evaluate((element) => element.scrollTop);
     assert(offset > 0);
     const view = await openSetting(page, 'AI Settings');
+    const settingsLayout = view.getByRole('group', { name: 'Diff Layout', exact: true });
+    const mode = (scope, name) => scope.getByRole('button', { name, exact: true });
+    assert.equal(await mode(settingsLayout, 'Settings').getAttribute('aria-pressed'), 'true');
+    assert.equal(await mode(settingsLayout, 'Side by Side').getAttribute('aria-pressed'), 'false');
+    assert.equal(await mode(settingsLayout, 'Inline').getAttribute('aria-pressed'), 'false');
+    assert.equal(await mode(view, 'Back to Review').count(), 0);
+    for (const label of ['Wrap', 'Risk Analysis', 'Code Guidance', 'Previous File Visit', 'Next File Visit']) {
+      assert(await mode(view, label).isDisabled(), label);
+    }
+    assert.equal(await mode(view, 'Wrap').getAttribute('aria-pressed'), 'false');
+    assert(await mode(view, 'Find in Diff').isDisabled());
     const nav = view.getByRole('navigation', { name: 'Settings Categories', exact: true });
     await nav.getByRole('button', { name: 'AI Settings', exact: true }).locator('svg[data-lucide="bot"]').waitFor();
     await page.keyboard.press('Control+f');
     assert.equal(await review.locator('[data-action="glassbox-diff-find:next"]').count(), 0);
+    await page.evaluate(() => {
+      document.addEventListener('keydown', function recordReviewShortcut(event) {
+        if (!event.altKey || event.key !== 'ArrowLeft') return;
+        document.body.dataset.historyShortcutPrevented = String(event.defaultPrevented);
+        document.removeEventListener('keydown', recordReviewShortcut);
+      });
+    });
+    await page.keyboard.press('Alt+ArrowLeft');
+    await page.waitForFunction(() => document.body.dataset.historyShortcutPrevented === 'false');
+    await openSetting(page, 'AI Settings');
     for (const [index, width] of [1440, 940, 390, 1440].entries()) {
       await page.setViewportSize({ width, height: 900 });
       await nav.waitFor({ state: width === 390 ? 'hidden' : 'visible' });
       await view.getByRole('combobox', { name: 'Default Provider', exact: true }).waitFor();
+      await mode(settingsLayout, 'Settings').waitFor();
+      assert(await mode(settingsLayout, 'Side by Side').isEnabled());
+      assert(await mode(settingsLayout, 'Inline').isEnabled());
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-      await capture(page, `GB2-JKAS6E-settings-${index}-${width}`);
+      await capture(page, `GB2-V2FW0A-settings-${index}-${width}`);
       if (width === 390) {
+        await mode(view, 'More Tools').click();
+        const menu = page.getByRole('menu', { name: 'More Tools', exact: true }).and(page.locator(':popover-open'));
+        await menu.waitFor();
+        assert(await menu.getByRole('menuitem', { name: 'Find in Diff', exact: true }).isDisabled());
+        assert(await menu.getByRole('menuitemcheckbox', { name: 'Wrap', exact: true, checked: false }).isDisabled());
+        await capture(page, 'GB2-V2FW0A-more-tools-390');
+        await page.keyboard.press('Escape');
+        await menu.waitFor({ state: 'hidden' });
         await view.getByRole('button', { name: 'Show Settings Categories', exact: true }).click();
         await nav.waitFor();
         await nav.getByRole('button', { name: 'Diagram Renderers', exact: true }).click();
@@ -2309,6 +2346,26 @@ test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settin
     await view.waitFor({ state: 'hidden' });
     await title.waitFor();
     assert.equal(await scroll.evaluate((element) => element.scrollTop), offset);
+    await page.goForward();
+    await view.getByRole('heading', { name: 'General', exact: true }).waitFor();
+    if (captures) {
+      await page.setViewportSize({ width: 2048, height: 1128 });
+      await capture(page, 'GB2-V2FW0A-general-2048');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await capture(page, 'GB2-V2FW0A-general-dark-2048');
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+    await mode(settingsLayout, 'Inline').press('Space');
+    await view.waitFor({ state: 'hidden' });
+    await review.getByRole('button', { name: 'Inline', exact: true, pressed: true }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Inline');
+    await openSetting(page, 'General');
+    await mode(settingsLayout, 'Side by Side').click();
+    await view.waitFor({ state: 'hidden' });
+    await review.getByRole('button', { name: 'Side by Side', exact: true, pressed: true }).waitFor();
+    assert.equal(await mode(review, 'Wrap').getAttribute('aria-pressed'), 'true');
+    assert.equal(new URL(page.url()).searchParams.has('settings'), false);
     await page.setViewportSize({ width: 390, height: 900 });
     const moreTools = review.getByRole('button', { name: 'More Tools', exact: true });
     await moreTools.waitFor();
@@ -2321,8 +2378,11 @@ test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settin
     const media = review.getByRole('group', { name: 'Image Comparison', exact: true });
     await media.getByRole('button', { name: 'Settings', exact: true }).click();
     await view.getByRole('heading', { name: 'General', exact: true }).waitFor();
-    await closeSettings(view);
+    assert(await mode(view, 'Zoom In').isDisabled());
+    await mode(view, 'Over and Under').click();
+    await view.waitFor({ state: 'hidden' });
     await review.getByRole('heading', { name: 'mark.svg', exact: true }).waitFor();
+    await media.getByRole('button', { name: 'Over and Under', exact: true, pressed: true }).waitFor();
   });
 });
 

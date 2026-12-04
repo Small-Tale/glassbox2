@@ -444,7 +444,7 @@ const stepRunners = {
     await settings.getByRole('radio', { name: step.scheme === 'dark' ? 'Dark' : 'Light', exact: true }).check();
     await saved;
     await page.waitForFunction((scheme) => document.documentElement.dataset.kuiScheme === scheme, step.scheme);
-    await settings.getByRole('button', { name: 'Back to Review', exact: true }).click();
+    await settings.getByRole('button', { name: 'Settings', exact: true, pressed: true }).click();
     await settings.waitFor({ state: 'hidden' });
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();

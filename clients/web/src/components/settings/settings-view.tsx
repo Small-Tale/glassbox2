@@ -6,9 +6,9 @@ import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { Row } from '@kerfjs/ui/row';
 import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
 import { ToolbarText } from '@kerfjs/ui/toolbar-text';
-import { Workbench } from '@kerfjs/ui/workbench';
+import { Workbench, type WorkbenchMainToolbar } from '@kerfjs/ui/workbench';
 import type { SafeHtml } from 'kerfjs';
-import { ArrowLeft, Bot, HardDrive, PlugZap, SlidersHorizontal } from 'lucide';
+import { Bot, HardDrive, PlugZap, Settings, SlidersHorizontal } from 'lucide';
 
 import { settingsActions, type SettingsViewState } from './settings-view-state.js';
 
@@ -27,14 +27,28 @@ export interface SettingsSection {
   footer?: SafeHtml | undefined;
 }
 
+export function renderSettingsModeButton(active: boolean) {
+  return (
+    <ToolbarButton
+      action={settingsActions.open}
+      ariaLabel="Settings"
+      title={active ? 'Return to Review' : 'Settings'}
+      pressed={active}
+      icon={<LucideIcon icon={Settings} name="settings" />}
+    />
+  );
+}
+
 export function SettingsView({
   id,
   state,
   section,
+  toolbar,
 }: {
   id: string;
   state: SettingsViewState;
   section: SettingsSection;
+  toolbar?: Pick<WorkbenchMainToolbar, 'leading' | 'trailing' | 'end'>;
 }) {
   const selected = state.category.value;
   const title = categories.find((category) => category.value === selected)?.label ?? 'Settings';
@@ -55,17 +69,21 @@ export function SettingsView({
           responsive: 'wrap',
           leading: (
             <>
-              <ToolbarControlGroup label="Return to Review" content="icon" appearance="borderless" single>
-                <ToolbarButton
-                  action={settingsActions.close}
-                  ariaLabel="Back to Review"
-                  icon={<LucideIcon icon={ArrowLeft} name="arrow-left" />}
-                />
-              </ToolbarControlGroup>
+              {toolbar?.leading}
               <ToolbarText text={title} size="xlarge-fixed" headingLevel={1} />
             </>
           ),
-          trailing: section.headerActions,
+          trailing: (
+            <>
+              {section.headerActions}
+              {toolbar?.trailing ?? (
+                <ToolbarControlGroup label="Review Settings" content="icon" single>
+                  {renderSettingsModeButton(true)}
+                </ToolbarControlGroup>
+              )}
+            </>
+          ),
+          end: toolbar?.end,
         }}
         mainFooter={
           section.footer === undefined ? undefined : (

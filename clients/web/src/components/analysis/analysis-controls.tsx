@@ -15,10 +15,12 @@ export function AnalysisControls({
   id,
   state,
   disabledReason,
+  showSelection = true,
 }: {
   id: string;
   state: AnalysisState;
   disabledReason?: string;
+  showSelection?: boolean;
 }) {
   return (
     <>
@@ -29,7 +31,7 @@ export function AnalysisControls({
             ariaLabel={labels[mode]}
             title={disabledReason ?? labels[mode]}
             disabled={disabledReason !== undefined}
-            pressed={state.modes[mode].enabled.value}
+            pressed={showSelection && state.modes[mode].enabled.value}
             icon={<LucideIcon icon={icon} name={name} />}
           />
         </ToolbarControlGroup>

@@ -1,12 +1,11 @@
 import { List } from '@kerfjs/ui/list';
 import { ListHeader } from '@kerfjs/ui/list-header';
 import { ListInsetControl } from '@kerfjs/ui/list-inset-control';
-import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
-import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
+import { ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
+import type { WorkbenchMainToolbar } from '@kerfjs/ui/workbench';
 import { effect } from 'kerfjs';
-import { Settings } from 'lucide';
 
 import {
   renderAnalysisSettingsSection,
@@ -17,12 +16,17 @@ import { AppearanceChoices, wireAppearanceChoices } from '../components/settings
 import { createAppearanceState } from '../components/settings/appearance-state.js';
 import { renderRendererSettingsSection, wireRendererDialog } from '../components/settings/renderer-dialog.js';
 import { createRendererState } from '../components/settings/renderer-state.js';
-import { type SettingsSection, SettingsView, wireSettingsView } from '../components/settings/settings-view.js';
+import {
+  renderSettingsModeButton,
+  type SettingsSection,
+  SettingsView,
+  wireSettingsView,
+} from '../components/settings/settings-view.js';
 import { createSettingsViewState, settingsActions } from '../components/settings/settings-view-state.js';
 import { renderStorageSettingsSection, wireStorageDialog } from '../components/settings/storage-dialog.js';
 import { createStorageState } from '../components/settings/storage-state.js';
 
-export function createSettingsRuntime(root: HTMLElement) {
+export function createSettingsRuntime(root: HTMLElement, reviewModeActions: ReadonlySet<string>) {
   const appearance = createAppearanceState();
   const settingsViewId = 'glassbox-settings';
   const settingsView = createSettingsViewState();
@@ -33,16 +37,9 @@ export function createSettingsRuntime(root: HTMLElement) {
   const storage = createStorageState();
   const analysisSettings = createAnalysisSettingsState();
   const analysisSettingsId = 'glassbox-analysis-settings';
-  const settingsButton = (
-    <ToolbarButton
-      action={settingsActions.open}
-      ariaLabel="Settings"
-      icon={<LucideIcon icon={Settings} name="settings" />}
-    />
-  );
   const settingsGroup = (
     <ToolbarControlGroup label="Review Settings" content="icon" single>
-      {settingsButton}
+      {renderSettingsModeButton(false)}
     </ToolbarControlGroup>
   );
 
@@ -86,15 +83,21 @@ export function createSettingsRuntime(root: HTMLElement) {
     }
   });
   let sectionVisit = 0;
-  const settingsNavigation = wireSettingsView(root, settingsViewId, settingsView, (category) => {
-    sectionVisit++;
-    if (category === 'ai' && analysisSettings.pending.value !== 'save') void analysisSettings.refresh();
-    if (category === 'renderers') void renderers.refresh();
-    if (category === 'storage') {
-      storage.confirm(null);
-      void storage.refresh(true);
-    }
-  });
+  const settingsNavigation = wireSettingsView(
+    root,
+    settingsViewId,
+    settingsView,
+    (category) => {
+      sectionVisit++;
+      if (category === 'ai' && analysisSettings.pending.value !== 'save') void analysisSettings.refresh();
+      if (category === 'renderers') void renderers.refresh();
+      if (category === 'storage') {
+        storage.confirm(null);
+        void storage.refresh(true);
+      }
+    },
+    { reviewModeActions },
+  );
   const stopAppearanceChoices = wireAppearanceChoices(
     root,
     settingsActions.appearance,
@@ -110,7 +113,7 @@ export function createSettingsRuntime(root: HTMLElement) {
   const stopStorage = wireStorageDialog(root, storageId, storage, storageConfirmationId);
   void appearance.load();
 
-  function render() {
+  function render(toolbar: Pick<WorkbenchMainToolbar, 'leading' | 'trailing' | 'end'>) {
     if (!settingsView.active.value) return null;
     const storageConfirmation =
       settingsView.category.value === 'storage' && storage.confirming.value
@@ -118,7 +121,7 @@ export function createSettingsRuntime(root: HTMLElement) {
         : null;
     return (
       <>
-        <SettingsView id={settingsViewId} state={settingsView} section={selectedSettings()} />
+        <SettingsView id={settingsViewId} state={settingsView} section={selectedSettings()} toolbar={toolbar} />
         {storageConfirmation === null ? null : (
           <DialogSurface
             id={storageConfirmationId}
@@ -138,7 +141,7 @@ export function createSettingsRuntime(root: HTMLElement) {
 
   return {
     active: settingsView.active,
-    button: settingsButton,
+    button: () => renderSettingsModeButton(settingsView.active.value),
     group: settingsGroup,
     render,
     dispose() {

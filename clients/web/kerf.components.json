@@ -182,7 +182,7 @@
               "returnsDisposer": false
             }
           ],
-          "obligations": ["Wire category selection, the rail overlay and return-to-review navigation."]
+          "obligations": ["Wire category selection, the rail overlay, and return through the shared toolbar modes."]
         },
         "responsive": {
           "owner": "component",

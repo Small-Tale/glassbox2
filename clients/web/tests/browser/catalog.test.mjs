@@ -180,10 +180,13 @@ test('GB2-JKAS6E the Settings View catalog selects categories and returns to its
     await nav.getByRole('button', { name: 'General', exact: true }).waitFor();
     await nav.getByRole('button', { name: 'Review Storage', exact: true }).click();
     await specimen.getByText('Saved Reviews', { exact: true }).waitFor();
-    await specimen.getByRole('button', { name: 'Back to Review', exact: true }).click();
+    await specimen.getByRole('button', { name: 'Settings', exact: true, pressed: true }).click();
     await open.waitFor();
     await open.click();
     await specimen.getByText('Appearance', { exact: true }).waitFor();
+    assert(await specimen.getByRole('button', { name: 'Wrap', exact: true }).isDisabled());
+    await specimen.getByRole('button', { name: 'Inline', exact: true }).press('Space');
+    await open.waitFor();
     await specimen.getByRole('button', { name: 'Reset Example', exact: true }).click();
     await specimen.getByText('Appearance', { exact: true }).waitFor();
   });

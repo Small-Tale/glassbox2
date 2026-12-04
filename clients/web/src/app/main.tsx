@@ -14,6 +14,7 @@ import { createContextExpansion, diffBlocks, resetContextOnChange } from '../com
 import { createFindState, findMatches, resetFindOnChange } from '../components/diff/diff-find.js';
 import { createMediaDiffState, mediaModeLabel } from '../components/diff/media-diff.js';
 import { modeForImages } from '../components/diff/media-mode.js';
+import { mediaModes } from '../components/diff/media-tools.js';
 import { selectedDiff } from '../components/diff/selected-diff.js';
 import { createTextDiffState } from '../components/diff/text-diff.js';
 import { DiscussionInspector, wireDiscussion } from '../components/discussion/discussion-inspector.js';
@@ -130,7 +131,10 @@ function selectedAnalysis() {
 const diffToolbarId = 'glassbox-text-diff';
 const contextId = 'glassbox-diff-context';
 const findId = 'glassbox-diff-find';
-const settings = createSettingsRuntime(root);
+const settings = createSettingsRuntime(
+  root,
+  new Set([`${diffToolbarId}:split`, `${diffToolbarId}:inline`, ...mediaModes.map(({ key }) => `${mediaId}:${key}`)]),
+);
 const handoff = createHandoffState();
 const shareId = 'glassbox-share';
 const exportId = 'glassbox-export';
@@ -167,13 +171,41 @@ mount(root, () => {
   const result = diff.result.value;
   const definition = history.active()?.definition;
   const { comparison, toolbarContent, snapshot } = comparisonView.render(file, index, definition);
-  const toolbar = comparisonToolbar.render(toolbarContent, result?.kind === 'loading', diff.diagramPending.value);
+  const inSettings = settings.active.value;
+  const toolbar = comparisonToolbar.render(
+    toolbarContent,
+    result?.kind === 'loading',
+    diff.diagramPending.value,
+    inSettings,
+  );
   const selected = snapshot ? undefined : selectedAnalysis();
+  const navigation =
+    review === null ? undefined : (
+      <>
+        <ToolbarControlGroup label="Review History" content="icon">
+          <ToolbarButton
+            action="review-history-back"
+            disabled={inSettings || !history.canMove(-1)}
+            ariaLabel="Previous File Visit"
+            title={inSettings ? 'Available in the comparison' : 'Previous File Visit'}
+            icon={<LucideIcon icon={ChevronLeft} name="chevron-left" />}
+          />
+          <ToolbarButton
+            action="review-history-forward"
+            disabled={inSettings || !history.canMove(1)}
+            ariaLabel="Next File Visit"
+            title={inSettings ? 'Available in the comparison' : 'Next File Visit'}
+            icon={<LucideIcon icon={ChevronRight} name="chevron-right" />}
+          />
+        </ToolbarControlGroup>
+        {toolbar.outline}
+      </>
+    );
   return (
     <>
       <ReviewWorkbench
         id="glassbox-workbench"
-        hidden={settings.active.value}
+        hidden={inSettings}
         state={workbench}
         projectTitle={review?.identity ?? 'Changed Files'}
         comparisonTitle={(definition?.path ?? file?.path)?.split(/[\\/]/u).at(-1) ?? 'Review'}
@@ -200,31 +232,9 @@ mount(root, () => {
         navigatorToolbar={renderReviewFileActions('glassbox-review-navigator', source, progress)}
         navigatorFooter={renderReviewProgressFooter(progress, review?.files.length ?? 0)}
         comparison={comparison}
-        comparisonToolbar={toolbar.controls ?? settings.group}
-        comparisonToolbarEnd={toolbar.end}
-        comparisonNavigation={
-          review === null ? undefined : (
-            <>
-              <ToolbarControlGroup label="Review History" content="icon">
-                <ToolbarButton
-                  action="review-history-back"
-                  disabled={!history.canMove(-1)}
-                  ariaLabel="Previous File Visit"
-                  title="Previous File Visit"
-                  icon={<LucideIcon icon={ChevronLeft} name="chevron-left" />}
-                />
-                <ToolbarButton
-                  action="review-history-forward"
-                  disabled={!history.canMove(1)}
-                  ariaLabel="Next File Visit"
-                  title="Next File Visit"
-                  icon={<LucideIcon icon={ChevronRight} name="chevron-right" />}
-                />
-              </ToolbarControlGroup>
-              {toolbar.outline}
-            </>
-          )
-        }
+        comparisonToolbar={inSettings ? undefined : (toolbar.controls ?? settings.group)}
+        comparisonToolbarEnd={inSettings ? undefined : toolbar.end}
+        comparisonNavigation={inSettings ? undefined : navigation}
         comparisonHeader={
           selected === undefined ? undefined : <AnalysisContext id={analysisId} state={analysis} selection={selected} />
         }
@@ -255,7 +265,7 @@ mount(root, () => {
           )
         }
       />
-      {settings.render()}
+      {settings.render({ leading: navigation, trailing: toolbar.controls, end: toolbar.end })}
       <SourceDialog id={sourceDialogId} state={source} />
       <ExportDialog id={exportId} state={delivery} />
       <SymbolOutlineDialog id={outlineId} state={outline} path={file?.path ?? ''} status={file?.status ?? 'modified'} />
@@ -293,6 +303,7 @@ const historyNavigation = wireReviewHistory(
     return content !== null && content.kind !== 'loading';
   },
   discussion.saveEdit,
+  () => !settings.active.peek(),
 );
 void wireDefinitionNavigation(
   root,
@@ -333,7 +344,7 @@ void comparisonToolbar.wire(
           .length
       : 0;
   },
-  () => diff.result.peek()?.kind === 'text' && !diff.showDiagram.peek(),
+  () => !settings.active.peek() && diff.result.peek()?.kind === 'text' && !diff.showDiagram.peek(),
   selectedAnalysis,
 );
 root.addEventListener('click', (event) => {

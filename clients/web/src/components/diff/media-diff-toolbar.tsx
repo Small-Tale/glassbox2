@@ -14,6 +14,7 @@ export function MediaDiffToolbar({
   allowRegions = true,
   settings,
   disabledReason,
+  settingsActive = false,
 }: {
   id: string;
   images: MediaDiffImages;
@@ -21,6 +22,7 @@ export function MediaDiffToolbar({
   allowRegions?: boolean;
   settings?: SafeHtml;
   disabledReason?: string;
+  settingsActive?: boolean;
 }) {
   return (
     <>
@@ -30,10 +32,10 @@ export function MediaDiffToolbar({
           .map(({ key, label, icon, name }) => (
             <ToolbarButton
               action={`${id}:${key}`}
-              pressed={state.mode.value === key}
-              disabled={disabledReason !== undefined}
+              pressed={!settingsActive && state.mode.value === key}
+              disabled={!settingsActive && disabledReason !== undefined}
               ariaLabel={label}
-              title={disabledReason ?? label}
+              title={settingsActive ? label : (disabledReason ?? label)}
               icon={<LucideIcon icon={icon} name={name} />}
             />
           ))}
@@ -57,7 +59,7 @@ export function MediaDiffToolbar({
           />
           <ToolbarButton
             action={`${id}:region`}
-            pressed={state.drawing.value}
+            pressed={!settingsActive && state.drawing.value}
             ariaLabel="Add Region Comment"
             title={disabledReason ?? 'Add Region Comment'}
             disabled={
