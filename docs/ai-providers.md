@@ -130,6 +130,20 @@ Disabling analysis with an available provider leaves that provider in the
 selector. The Settings response reports these discovery states separately
 from the saved selection (`GB2-VKSE5E`).
 
+Choose a **Default Provider** and optionally select approved **Backup
+Providers** in Settings (`GB2-RSB3JP`). Each selected backup displays its
+execution priority, which follows the order of selection. Each backup uses its advertised first model. Starting a review
+analysis authorizes the default and any selected backups to receive its
+text diffs when needed. If the default times out, cannot be found, or
+reports temporary unavailability, Glassbox tries the next approved backup.
+The loopback adapter reports rate limiting and HTTP 502, 503, and 504 as
+temporary unavailability. GB2-P10SC5 tracks equivalent status reporting for
+structured tools.
+Authentication and request errors do not trigger fallback. The retry
+uses one provider for the same comparison, and a changed comparison makes
+the in-flight result stale. Cached results belong to the provider that
+generated them. Selecting Disabled clears the backups and disables analysis.
+
 Send the active comparison source and `mode` (`risk`, `narrative`, or
 `guidance`) to `POST /api/v1/review/analysis`. The response identifies the
 analysis job. `GET /api/v1/review/analysis/{id}` reports progress and results,

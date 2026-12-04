@@ -49,6 +49,7 @@ impl RunningServer {
             .env_remove("GLASSBOX_AI_MODEL_REVISION")
             .env_remove("GLASSBOX_ANALYSIS_CACHE_DIRECTORY")
             .env_remove("GLASSBOX_TEST_GENERATIONS")
+            .env_remove("GLASSBOX_FIXTURE_ATTEMPTS")
             .env_remove("GLASSBOX_AI_PROVIDER_SETTINGS")
             .env_remove("GLASSBOX_AI_TRUSTED_PROVIDERS")
             .env_remove("GLASSBOX_CONTENT_RENDERER");
@@ -1062,6 +1063,123 @@ fn analysis_uses_provider_jobs_with_progress_results_cancellation_stale_and_unav
         wait_for(address, &start(address, "risk"), done)["status"],
         "unavailable"
     );
+
+    let fallback_settings = root.path().join("fallback-settings");
+    let attempts = root.path().join("attempts");
+    for id in [
+        "primary-unavailable",
+        "primary-rejected",
+        "backup-unavailable",
+        "backup-ready",
+    ] {
+        let executable = root
+            .path()
+            .join(format!("{id}{}", std::env::consts::EXE_SUFFIX));
+        std::fs::copy(&program, &executable).unwrap();
+        let manifest = json!({"version":1,"id":id,"name":id,"executable":executable});
+        std::fs::write(registry.join(format!("{id}.json")), manifest.to_string()).unwrap();
+    }
+    let fallback_environment = [
+        ("GLASSBOX_AI_PROVIDER_DIRECTORY", registry.as_os_str()),
+        (
+            "GLASSBOX_AI_TRUSTED_PROVIDERS",
+            OsStr::new("primary-unavailable,primary-rejected,backup-unavailable,backup-ready"),
+        ),
+        ("GLASSBOX_FIXTURE_ATTEMPTS", attempts.as_os_str()),
+    ];
+    let (_fallback_host, fallback_address) = RunningServer::start_in_environment(
+        None,
+        &[],
+        Some(&fallback_settings),
+        &fallback_environment,
+    );
+    let set = |provider: Option<&str>, backups: &[&str]| {
+        exchange(
+            fallback_address,
+            "PUT",
+            route,
+            &fallback_address.to_string(),
+            "Content-Type: application/json\r\n",
+            &json!({"provider":provider,"model":null,"backup_providers":backups}).to_string(),
+        )
+    };
+    for (provider, backups) in [
+        (Some("primary-unavailable"), vec!["unapproved"]),
+        (Some("primary-unavailable"), vec!["primary-unavailable"]),
+        (
+            Some("primary-unavailable"),
+            vec!["backup-ready", "backup-ready"],
+        ),
+        (None, vec!["backup-ready"]),
+    ] {
+        assert!(set(provider, &backups).starts_with("HTTP/1.1 400"));
+    }
+
+    assert!(
+        set(
+            Some("primary-unavailable"),
+            &["backup-unavailable", "backup-ready"]
+        )
+        .starts_with("HTTP/1.1 204")
+    );
+    assert_eq!(
+        call(fallback_address, "GET", route, Value::Null)["preferences"]["backup_providers"],
+        json!(["backup-unavailable", "backup-ready"])
+    );
+    assert!(
+        !attempts.exists(),
+        "saving settings must not call a provider"
+    );
+    let job = start(fallback_address, "risk");
+    assert_eq!(wait_for(fallback_address, &job, done)["status"], "complete");
+    assert_eq!(
+        std::fs::read_to_string(&attempts)
+            .unwrap()
+            .lines()
+            .collect::<Vec<_>>(),
+        ["primary-unavailable", "backup-unavailable", "backup-ready"]
+    );
+
+    std::fs::write(&attempts, "").unwrap();
+    assert!(set(Some("primary-unavailable"), &["backup-ready"]).starts_with("HTTP/1.1 204"));
+    let job = start(fallback_address, "risk");
+    assert_eq!(wait_for(fallback_address, &job, done)["status"], "complete");
+    assert_eq!(
+        std::fs::read_to_string(&attempts)
+            .unwrap()
+            .lines()
+            .collect::<Vec<_>>(),
+        ["primary-unavailable"],
+        "cached backup results belong to the successful backup"
+    );
+
+    for (provider, backups, status, expected) in [
+        (
+            Some("primary-rejected"),
+            vec!["backup-ready"],
+            "failed",
+            vec!["primary-rejected"],
+        ),
+        (
+            Some("primary-unavailable"),
+            vec!["backup-unavailable"],
+            "failed",
+            vec!["primary-unavailable", "backup-unavailable"],
+        ),
+        (None, vec![], "unavailable", vec![]),
+    ] {
+        std::fs::write(&attempts, "").unwrap();
+        assert!(set(provider, &backups).starts_with("HTTP/1.1 204"));
+        let job = start(fallback_address, "risk");
+        assert_eq!(wait_for(fallback_address, &job, done)["status"], status);
+        assert_eq!(
+            std::fs::read_to_string(&attempts)
+                .unwrap()
+                .lines()
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
 }
 
 #[test]

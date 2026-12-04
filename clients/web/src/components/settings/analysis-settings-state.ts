@@ -10,7 +10,12 @@ export const guidanceTopics = [
 
 type Topic = (typeof guidanceTopics)[number]['value'];
 type Provider = { id: string; name: string; executable: string };
-export type AnalysisPreferences = { provider: string | null; model: string | null; guidance_topics: Topic[] };
+export type AnalysisPreferences = {
+  provider: string | null;
+  model: string | null;
+  backup_providers?: string[];
+  guidance_topics: Topic[];
+};
 type View = {
   preferences: AnalysisPreferences;
   provider_setup: 'unconfigured' | 'not_found' | 'available';
@@ -48,6 +53,13 @@ async function persist(prefs: AnalysisPreferences) {
   );
 }
 
+function withBackups(preferences: AnalysisPreferences, backups: string[]): AnalysisPreferences {
+  if (backups.length > 0) return { ...preferences, backup_providers: backups };
+  const withoutBackups = { ...preferences };
+  delete withoutBackups.backup_providers;
+  return withoutBackups;
+}
+
 export function createAnalysisSettingsState(read = load, list = fetchModels, write = persist) {
   const view = signal<View | null>(null);
   const draft = signal<AnalysisPreferences>({ provider: null, model: null, guidance_topics: [] });
@@ -83,7 +95,17 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     error.value = '';
     pending.value = null;
     models.value = null;
-    draft.value = { ...draft.value, provider: id, model: null };
+    const backups = id === null ? [] : (draft.value.backup_providers ?? []).filter((backup) => backup !== id);
+    draft.value = withBackups({ ...draft.value, provider: id, model: null }, backups);
+  }
+
+  function chooseBackup(id: string, enabled: boolean) {
+    if (draft.value.provider === null || id === draft.value.provider) return;
+    if (enabled && view.value?.providers.some((provider) => provider.id === id) !== true) return;
+    const backups = new Set(draft.value.backup_providers);
+    if (enabled) backups.add(id);
+    else backups.delete(id);
+    draft.value = withBackups(draft.value, [...backups]);
   }
 
   async function loadModels() {
@@ -142,6 +164,7 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     copied,
     refresh,
     chooseProvider,
+    chooseBackup,
     loadModels,
     chooseModel,
     chooseTopic,

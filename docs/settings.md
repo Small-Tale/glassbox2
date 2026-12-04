@@ -31,7 +31,7 @@ The host accepts `GLASSBOX_SETTINGS_DIRECTORY` to use a separate store,
 including during isolated desktop and browser verification.
 
 The **AI Settings** section saves a provider, a model choice,
-and Code Guidance topics in the same file (`HS2-ZVZGNM`). These fields and
+ordered backups, and Code Guidance topics in the same file (`HS2-ZVZGNM`). These fields and
 appearance are updated independently using the shared lock. Before a choice
 is saved, the host's launch configuration supplies the default. Selecting
 Disabled explicitly overrides a launch default. The section loads the model

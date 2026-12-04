@@ -111,10 +111,22 @@ fn view() -> Result<PreferencesView, String> {
 fn save_preferences(preferences: AnalysisPreferences) -> Result<(), (StatusCode, String)> {
     let invalid = |message: &str| (StatusCode::BAD_REQUEST, message.to_owned());
     if let Some(id) = &preferences.provider {
-        registry()
-            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?
-            .get(id)
-            .ok_or_else(|| invalid("The provider has not been approved by the host."))?;
+        let registry = registry().map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        if !registry.contains_key(id) {
+            return Err(invalid("The provider has not been approved by the host."));
+        }
+        let mut seen = BTreeSet::from([id]);
+        for backup in &preferences.backup_providers {
+            if !registry.contains_key(backup) || !seen.insert(backup) {
+                return Err(invalid(
+                    "Choose distinct backup providers approved by the host.",
+                ));
+            }
+        }
+    } else if !preferences.backup_providers.is_empty() {
+        return Err(invalid(
+            "Choose a default provider before selecting backups.",
+        ));
     }
     if preferences.model.as_ref().is_some_and(|model| {
         preferences.provider.is_none()

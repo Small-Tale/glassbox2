@@ -25,6 +25,15 @@ function fixtureRead(
 }
 const fixtures = [
   { id, label: 'Provider and Guidance Preferences', read: fixtureRead([provider]) },
+  {
+    id: `${id}-backups`,
+    label: 'Backup Providers',
+    read: fixtureRead([
+      provider,
+      { id: 'backup-local', name: 'Local Backup', executable: '/opt/glassbox/local-backup' },
+      { id: 'backup-remote', name: 'Remote Backup', executable: '/opt/glassbox/remote-backup' },
+    ]),
+  },
   { id: `${id}-empty`, label: 'No Available Providers', read: fixtureRead([], 'unconfigured') },
   { id: `${id}-missing`, label: 'Configured Provider Missing', read: fixtureRead([], 'not_found') },
   {

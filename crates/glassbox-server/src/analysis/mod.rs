@@ -16,7 +16,11 @@ use glassbox_model::analysis::{
 use serde::Deserialize;
 use tokio::task::AbortHandle;
 
-use self::{cache::Cache, input::capture, provider::Provider};
+use self::{
+    cache::Cache,
+    input::capture,
+    provider::{AttemptFailure, Provider},
+};
 use crate::discussion::Discussion;
 use crate::review_files::ReviewSource;
 
@@ -150,14 +154,77 @@ impl Analysis {
     }
 
     async fn run(&self, id: u64, request: Start) -> AnalysisStatus {
-        let provider = match Provider::configured().await {
-            Ok(provider) => provider,
+        let configured = match preferences::active() {
+            Ok(configured) => configured,
+            Err(message) => return AnalysisStatus::Unavailable { message },
+        };
+        let Some(default) = configured.provider else {
+            return AnalysisStatus::Unavailable {
+                message: "Choose an AI provider before running optional review analysis.".into(),
+            };
+        };
+        let mut registry = match preferences::registry() {
+            Ok(registry) => registry,
             Err(message) => return AnalysisStatus::Unavailable { message },
         };
         let snapshot = match capture(request.source.clone(), self.difftool.clone()).await {
             Ok(snapshot) => snapshot,
             Err(error) => return failed(error),
         };
+        let mut candidates = std::iter::once((default, configured.model))
+            .chain(
+                configured
+                    .backup_providers
+                    .into_iter()
+                    .map(|backup| (backup, None)),
+            )
+            .peekable();
+        while let Some((provider_id, model)) = candidates.next() {
+            let has_backup = candidates.peek().is_some();
+            let provider = match Provider::for_candidate(
+                &provider_id,
+                model.as_deref(),
+                &configured.guidance_topics,
+                &mut registry,
+            )
+            .await
+            {
+                Ok(provider) => provider,
+                Err(error) if has_backup && error.retryable => continue,
+                Err(error) => {
+                    return AnalysisStatus::Unavailable {
+                        message: error.message,
+                    };
+                }
+            };
+            match self
+                .run_attempt(id, &request, &snapshot, &provider, has_backup)
+                .await
+            {
+                Ok(state) => return state,
+                Err(error) if has_backup && error.retryable => {
+                    match capture(request.source.clone(), self.difftool.clone()).await {
+                        Ok(current) if current == snapshot => continue,
+                        Ok(_) => return AnalysisStatus::Stale,
+                        Err(error) => return failed(error),
+                    }
+                }
+                Err(error) => return failed(error.message),
+            }
+        }
+        AnalysisStatus::Unavailable {
+            message: "No configured AI provider is available.".into(),
+        }
+    }
+
+    async fn run_attempt(
+        &self,
+        id: u64,
+        request: &Start,
+        snapshot: &input::Snapshot,
+        provider: &Provider,
+        has_backup: bool,
+    ) -> Result<AnalysisStatus, AttemptFailure> {
         let total = match request.mode {
             AnalysisMode::Narrative => usize::from(!snapshot.files.is_empty()),
             AnalysisMode::Risk | AnalysisMode::Guidance => snapshot.files.len(),
@@ -169,7 +236,7 @@ impl Analysis {
                 total,
             },
         );
-        let key = Cache::key(&provider, &request.source, request.mode, &snapshot).await;
+        let key = Cache::key(provider, &request.source, request.mode, snapshot).await;
         let persistent = provider.can_persist();
         let gate = match key.as_deref() {
             Some(key) => Some(self.cache.acquire(key).await),
@@ -181,27 +248,25 @@ impl Analysis {
         let was_cached = cached.is_some();
         let result = match cached {
             Some(result) => result,
-            None => match self
-                .generate(id, request.mode, &snapshot, &provider, total)
-                .await
-            {
-                Ok(result) => result,
-                Err(error) => return failed(error),
-            },
+            None => {
+                self.generate(id, request.mode, snapshot, provider, total, has_backup)
+                    .await?
+            }
         };
         match capture(request.source.clone(), self.difftool.clone()).await {
-            Ok(current) if current == snapshot => (),
-            Ok(_) => return AnalysisStatus::Stale,
-            Err(error) => return failed(error),
+            Ok(current) if &current == snapshot => (),
+            Ok(_) => return Ok(AnalysisStatus::Stale),
+            Err(error) => return Ok(failed(error)),
         }
         let analysis = self.clone();
+        let source = request.source.clone();
         match tokio::task::spawn_blocking(move || {
             let _gate = gate;
             let mut result = result;
             if !was_cached {
-                pin_related_locations(&request.source, &mut result);
+                pin_related_locations(&source, &mut result);
             }
-            let state = analysis.publish(id, request.source, result);
+            let state = analysis.publish(id, source, result);
             if !was_cached {
                 if let (Some(key), AnalysisStatus::Complete { result }) = (key, &state) {
                     analysis.cache.save(&key, persistent, result);
@@ -211,8 +276,8 @@ impl Analysis {
         })
         .await
         {
-            Ok(state) => state,
-            Err(error) => failed(error),
+            Ok(state) => Ok(state),
+            Err(error) => Ok(failed(error)),
         }
     }
 
@@ -223,7 +288,8 @@ impl Analysis {
         snapshot: &input::Snapshot,
         provider: &Provider,
         total: usize,
-    ) -> Result<AnalysisResult, String> {
+        has_backup: bool,
+    ) -> Result<AnalysisResult, AttemptFailure> {
         let mut result = AnalysisResult {
             mode,
             files: Vec::new(),
@@ -240,9 +306,10 @@ impl Analysis {
             for (index, file) in snapshot.files.iter().enumerate() {
                 match provider.analyze_file(mode, file).await {
                     Ok(file) => result.files.push(file),
-                    Err(message) => result.failures.push(FileAnalysisFailure {
+                    Err(error) if has_backup && error.retryable => return Err(error),
+                    Err(error) => result.failures.push(FileAnalysisFailure {
                         path: file.path.clone(),
-                        message,
+                        message: error.message,
                     }),
                 }
                 self.update(
@@ -256,7 +323,7 @@ impl Analysis {
         }
         if result.files.is_empty() {
             if let Some(first) = result.failures.first() {
-                return Err(format!("{}: {}", first.path, first.message));
+                return Err(format!("{}: {}", first.path, first.message).into());
             }
         }
         Ok(result)

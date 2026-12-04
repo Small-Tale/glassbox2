@@ -107,6 +107,7 @@ fn decode<T: serde::de::DeserializeOwned>(
     let response = result.map_err(|error| match error {
         ureq::Error::Status(401 | 403, _) => Failure::AuthenticationRequired,
         ureq::Error::Status(404, _) => Failure::UnknownModel,
+        ureq::Error::Status(429 | 502 | 503 | 504, _) => Failure::Unavailable,
         ureq::Error::Status(400..=499, _) => Failure::RequestRejected,
         ureq::Error::Status(_, _) => Failure::BackendFailure,
         ureq::Error::Transport(_) => Failure::Unavailable,

@@ -313,6 +313,8 @@ async function withWorkbench(
       execFileSync('rustc', ['--edition=2024', fixture, '-o', executable], { windowsHide: true });
       for (const [id, name] of [
         ['desktop', 'Desktop Fixture'],
+        ['backup-alpha', 'Alpha Fixture'],
+        ['backup-beta', 'Beta Fixture'],
         ['unapproved', 'Unapproved Fixture'],
       ]) {
         await writeFile(join(providerHome, `${id}.json`), JSON.stringify({ version: 1, id, name, executable }));
@@ -2291,7 +2293,7 @@ test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settin
     for (const [index, width] of [1440, 940, 390, 1440].entries()) {
       await page.setViewportSize({ width, height: 900 });
       await nav.waitFor({ state: width === 390 ? 'hidden' : 'visible' });
-      await view.getByRole('combobox', { name: 'Provider', exact: true }).waitFor();
+      await view.getByRole('combobox', { name: 'Default Provider', exact: true }).waitFor();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       await capture(page, `GB2-JKAS6E-settings-${index}-${width}`);
       if (width === 390) {
@@ -2518,7 +2520,7 @@ test('GB2-VKSE5E AI Settings explains why provider choices are unavailable', { t
         const view = await openSetting(page, 'AI Settings');
         const condition = view.getByText(message, { exact: true });
         await condition.waitFor();
-        const selector = view.getByRole('combobox', { name: 'Provider', exact: true });
+        const selector = view.getByRole('combobox', { name: 'Default Provider', exact: true });
         if (status === 'registry-error') {
           assert.equal(await selector.count(), 0);
           await view
@@ -2559,6 +2561,74 @@ test('GB2-VKSE5E AI Settings explains why provider choices are unavailable', { t
   }
 });
 
+test('GB2-RSB3JP AI Settings persists ordered approved backups under a default', { timeout: 35_000 }, async () => {
+  await withWorkbench(
+    async (page, url, _paths, settings) => {
+      await page.goto(url);
+      await cancelInitialSource(page);
+      const view = await openSetting(page, 'AI Settings');
+      const selector = view.getByRole('combobox', { name: 'Default Provider', exact: true });
+      const backups = view.getByRole('group', { name: 'Backup Providers', exact: true });
+      const choice = (name) => backups.getByRole('checkbox', { name, exact: true });
+      const select = async (name) => {
+        await selector.click();
+        await view.getByRole('option', { name, exact: true }).click();
+      };
+      const save = async () => {
+        const completed = page.waitForResponse(
+          (response) => response.url().endsWith('/api/v1/settings/analysis') && response.request().method() === 'PUT',
+        );
+        await view.getByRole('button', { name: 'Save', exact: true }).click();
+        assert((await completed).ok());
+        await view.waitFor({ state: 'hidden' });
+        return JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8')).analysis;
+      };
+      await selector.waitFor();
+      assert.equal(await backups.count(), 0);
+      await select('Desktop Fixture');
+      assert.equal(await choice('Unapproved Fixture').count(), 0);
+      assert.equal(await choice('Desktop Fixture').count(), 0);
+      await choice('Beta Fixture').check();
+      await choice('Alpha Fixture').check();
+      const priority = (name) => choice(name).getAttribute('aria-description');
+      async function assertOrder() {
+        assert(await choice('Beta Fixture').isChecked());
+        assert(await choice('Alpha Fixture').isChecked());
+        assert.equal(await priority('Beta Fixture'), 'Backup 1');
+        assert.equal(await priority('Alpha Fixture'), 'Backup 2');
+      }
+      await assertOrder();
+
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        await view.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
+          state: width === 390 ? 'hidden' : 'visible',
+        });
+        await choice('Beta Fixture').click({ trial: true });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await capture(page, `GB2-RSB3JP-backups-${index}-${width}`);
+      }
+      if (captures) {
+        await page.setViewportSize({ width: 2048, height: 1128 });
+        await choice('Beta Fixture').click({ trial: true });
+        await capture(page, 'GB2-RSB3JP-backups-2048');
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.setViewportSize({ width: 940, height: 900 });
+        await choice('Beta Fixture').click({ trial: true });
+        await capture(page, 'GB2-RSB3JP-backups-dark-940');
+      }
+      assert.deepEqual((await save()).backup_providers, ['backup-beta', 'backup-alpha']);
+      await openSetting(page, 'AI Settings');
+      await choice('Beta Fixture').waitFor();
+      await assertOrder();
+      await select('Disabled');
+      await backups.waitFor({ state: 'hidden' });
+      assert.deepEqual(await save(), { provider: null, model: null, guidance_topics: [] });
+    },
+    { provider: true, environment: () => ({ GLASSBOX_AI_TRUSTED_PROVIDERS: 'desktop,backup-alpha,backup-beta' }) },
+  );
+});
+
 test('AI settings select an approved model and keep analysis opt-in', { timeout: 60_000 }, async () => {
   await withWorkbench(
     async (page, url, { repo }, settings) => {
@@ -2575,7 +2645,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await page.goto(url);
       await cancelInitialSource(page);
       await openSetting(page, 'AI Settings');
-      await combo('Provider').click();
+      await combo('Default Provider').click();
       assert.equal(await option('Unapproved Fixture').count(), 0);
       await option('Desktop Fixture').click();
       await page.getByText('Provider Data Destination', { exact: true }).waitFor();

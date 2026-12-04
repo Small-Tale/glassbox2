@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use glassbox_ai::{Outcome, Provider as AiProvider, Request};
+use glassbox_ai::{Failure, Outcome, Provider as AiProvider, ProviderError, Request};
 use glassbox_model::analysis::{
     AnalysisMode, AnalyzedFile, FileAnalysis, NarrativeStep, Observation, RiskScores,
 };
@@ -19,32 +19,85 @@ pub(super) struct Provider {
     guidance_topics: BTreeSet<GuidanceTopic>,
 }
 
+pub(super) struct AttemptFailure {
+    pub(super) message: String,
+    pub(super) retryable: bool,
+}
+
+impl AttemptFailure {
+    fn unavailable(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            retryable: true,
+        }
+    }
+}
+
+impl From<String> for AttemptFailure {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            retryable: false,
+        }
+    }
+}
+
+impl From<&str> for AttemptFailure {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
+}
+
+impl From<ProviderError> for AttemptFailure {
+    fn from(error: ProviderError) -> Self {
+        let retryable = matches!(
+            error,
+            ProviderError::Timeout | ProviderError::Backend(Failure::Unavailable)
+        ) || matches!(&error, ProviderError::Io(error) if error.kind() == std::io::ErrorKind::NotFound);
+        Self {
+            message: format!("AI provider failed: {error:?}"),
+            retryable,
+        }
+    }
+}
+
 impl Provider {
-    pub(super) async fn configured() -> Result<Self, String> {
-        let configured = preferences::active()?;
-        let id = configured
-            .provider
-            .ok_or("Choose an AI provider before running optional review analysis.")?;
-        let adapter = preferences::registry()?
-            .remove(&id)
-            .ok_or("The configured AI provider is unavailable or no longer approved.")?;
-        let settings = preferences::adapter_settings(&id)?;
-        let models = preferences::list_models(&adapter, settings.clone()).await?;
-        let model_revision = preferences::model_revision(&id, configured.model.as_deref());
-        let model = match configured.model {
-            Some(model) if models.contains(&model) => model,
+    pub(super) async fn for_candidate(
+        id: &str,
+        requested_model: Option<&str>,
+        guidance_topics: &BTreeSet<GuidanceTopic>,
+        registry: &mut BTreeMap<String, AiProvider>,
+    ) -> Result<Self, AttemptFailure> {
+        let adapter = registry.remove(id).ok_or_else(|| {
+            AttemptFailure::unavailable(
+                "The configured AI provider is unavailable or no longer approved.",
+            )
+        })?;
+        let settings = preferences::adapter_settings(id)?;
+        let Outcome::Models { models } = adapter
+            .invoke(
+                Request::ListModels,
+                settings.clone(),
+                preferences::PROVIDER_TIMEOUT,
+            )
+            .await?
+        else {
+            return Err("The AI provider returned an unexpected reply.".into());
+        };
+        let model_revision = preferences::model_revision(id, requested_model);
+        let model = match requested_model {
+            Some(model) if models.iter().any(|advertised| advertised == model) => model.to_owned(),
             Some(_) => return Err("The configured AI model is not available.".into()),
-            None => models
-                .into_iter()
-                .next()
-                .ok_or("The AI provider has no available model.")?,
+            None => models.into_iter().next().ok_or_else(|| {
+                AttemptFailure::unavailable("The AI provider has no available model.")
+            })?,
         };
         Ok(Self {
             adapter,
             model_revision,
             model,
             settings,
-            guidance_topics: configured.guidance_topics,
+            guidance_topics: guidance_topics.clone(),
         })
     }
 
@@ -88,7 +141,7 @@ impl Provider {
         shape: &str,
         system: &str,
         prompt: String,
-    ) -> Result<T, String> {
+    ) -> Result<T, AttemptFailure> {
         let mut settings = self.settings.clone();
         settings.insert("glassbox_analysis_shape".into(), shape.into());
         let topics = if shape == "guidance" && !self.guidance_topics.is_empty() {
@@ -128,8 +181,7 @@ impl Provider {
             let output = self
                 .adapter
                 .invoke(request, settings.clone(), preferences::PROVIDER_TIMEOUT)
-                .await
-                .map_err(|error| format!("AI provider failed: {error:?}"))?;
+                .await?;
             let Outcome::Generated { text } = output else {
                 return Err("The provider returned an unexpected result.".into());
             };
@@ -144,7 +196,7 @@ impl Provider {
         &self,
         mode: AnalysisMode,
         file: &InputFile,
-    ) -> Result<AnalyzedFile, String> {
+    ) -> Result<AnalyzedFile, AttemptFailure> {
         let prompt = format!("Relative path: {}\n{}", file.path, file.prompt);
         let analysis = match mode {
             AnalysisMode::Risk => {
@@ -189,7 +241,7 @@ impl Provider {
     pub(super) async fn narrative(
         &self,
         files: &[InputFile],
-    ) -> Result<Vec<NarrativeStep>, String> {
+    ) -> Result<Vec<NarrativeStep>, AttemptFailure> {
         let mut prompt = String::new();
         for (index, file) in files.iter().enumerate() {
             let summary = file

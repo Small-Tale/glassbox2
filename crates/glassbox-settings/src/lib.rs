@@ -23,6 +23,8 @@ pub type ReviewedFiles = BTreeMap<String, String>;
 pub struct AnalysisPreferences {
     pub provider: Option<String>,
     pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub backup_providers: Vec<String>,
     #[serde(default)]
     pub guidance_topics: BTreeSet<GuidanceTopic>,
 }

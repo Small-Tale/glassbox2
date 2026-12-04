@@ -32,6 +32,21 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
   const saving = pending === 'save';
   const modelChoices = models.includes(draft.model ?? '') || draft.model === null ? models : [draft.model, ...models];
   const unavailable = draft.provider !== null && approved === undefined;
+  const backups = draft.backup_providers ?? [];
+  const backupChoices =
+    view === null || draft.provider === null
+      ? []
+      : [
+          ...view.providers
+            .filter(({ id: value }) => value !== draft.provider)
+            .map(({ id: value, name: label }) => {
+              const position = backups.indexOf(value);
+              return position < 0 ? { value, label } : { value, label, hint: `Backup ${position + 1}` };
+            }),
+          ...backups
+            .filter((id) => !view.providers.some((provider) => provider.id === id))
+            .map((value) => ({ value, label: 'Unavailable Backup' })),
+        ];
   const footer = (
     <>
       <Button action={`${id}:cancel`} emphasis="secondary" disabled={saving}>
@@ -53,7 +68,7 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
           <ListInsetControl>
             <Select
               name="analysis-provider"
-              label="Provider"
+              label="Default Provider"
               value={draft.provider ?? ''}
               disabled={saving}
               choices={[
@@ -80,8 +95,8 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
             <>
               <ListHeader label="Provider Data Destination" />
               <Text controlMargins="rl">
-                Glassbox sends text diffs to this provider only when you start an analysis. The provider controls where
-                the data is processed.
+                Glassbox sends text diffs to the default provider only when you start an analysis. An enabled backup can
+                receive the same diffs if the default provider is unavailable.
               </Text>
               <Disclosure title="Where this provider runs" size="compact" appearance="plain">
                 <Row vAlign="middle">
@@ -128,6 +143,19 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
                 </Text>
               ) : null}
             </>
+          )}
+          {backupChoices.length === 0 ? null : (
+            <ListInsetControl>
+              <CheckboxGroup
+                label="Backup Providers"
+                name="analysis-backup"
+                appearance="list-row"
+                choices={backupChoices}
+                value={backups}
+                disabled={saving}
+                hint="Glassbox tries backups in the order you select them."
+              />
+            </ListInsetControl>
           )}
           <ListInsetControl>
             <CheckboxGroup
@@ -220,6 +248,10 @@ export function wireAnalysisSettingsDialog(
         target.closest<HTMLElement>('[data-analysis-settings]')?.dataset.analysisSettings !== id
       )
         return;
+      if (target instanceof HTMLInputElement && target.name === 'analysis-backup') {
+        state.chooseBackup(target.value, target.checked);
+        return;
+      }
       if (target instanceof HTMLInputElement && target.name === 'analysis-topic') {
         state.chooseTopic(target.value, target.checked);
       }

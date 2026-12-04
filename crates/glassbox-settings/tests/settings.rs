@@ -52,6 +52,7 @@ fn analysis_preferences_distinguish_launch_defaults_from_explicitly_disabled() {
     let configured = AnalysisPreferences {
         provider: Some("fixture".into()),
         model: Some("model".into()),
+        backup_providers: vec!["fallback".into(), "last-resort".into()],
         guidance_topics: [GuidanceTopic::Testing].into(),
     };
     store.save_analysis(configured.clone()).unwrap();

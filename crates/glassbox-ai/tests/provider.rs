@@ -94,6 +94,10 @@ async fn adapter_discovers_models_generates_and_maps_rejections() {
         let (stream, _) = http.accept().await.unwrap();
         let (stream, _, _) = read_request(stream).await;
         respond(stream, "401 Unauthorized", json!({})).await;
+
+        let (stream, _) = http.accept().await.unwrap();
+        let (stream, _, _) = read_request(stream).await;
+        respond(stream, "429 Too Many Requests", json!({})).await;
     });
     let executable = Path::new(EXECUTABLE);
     assert_eq!(
@@ -123,8 +127,18 @@ async fn adapter_discovers_models_generates_and_maps_rejections() {
         },
     );
     assert!(matches!(
-        invoke(executable, Request::ListModels, config, TEST_TIMEOUT).await,
+        invoke(
+            executable,
+            Request::ListModels,
+            config.clone(),
+            TEST_TIMEOUT
+        )
+        .await,
         Err(ProviderError::Backend(Failure::AuthenticationRequired)),
+    ));
+    assert!(matches!(
+        invoke(executable, Request::ListModels, config, TEST_TIMEOUT).await,
+        Err(ProviderError::Backend(Failure::Unavailable)),
     ));
     fixture.await.unwrap();
 }

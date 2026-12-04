@@ -9,6 +9,26 @@ fn main() {
         println!(r#"{{"version":1,"outcome":{{"status":"models","models":["fixture"]}}}}"#);
         return;
     }
+    if let Some(path) = std::env::var_os("GLASSBOX_FIXTURE_ATTEMPTS") {
+        use std::io::Write;
+        let executable = std::env::current_exe().unwrap();
+        let provider = executable.file_stem().unwrap().to_str().unwrap();
+        let mut attempts = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .unwrap();
+        writeln!(attempts, "{provider}").unwrap();
+        let failure = match provider {
+            "primary-unavailable" | "backup-unavailable" => Some("unavailable"),
+            "primary-rejected" => Some("request_rejected"),
+            _ => None,
+        };
+        if let Some(code) = failure {
+            println!(r#"{{"version":1,"outcome":{{"status":"error","code":"{code}"}}}}"#);
+            return;
+        }
+    }
     if let Some(path) = std::env::var_os("GLASSBOX_TEST_GENERATIONS") {
         use std::io::Write;
         let mut counter = std::fs::OpenOptions::new()

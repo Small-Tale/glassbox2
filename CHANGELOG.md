@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Choose approved backup providers for temporarily unavailable AI analysis (`GB2-RSB3JP`).
 - Find installed diagram tools from the local adapter even when the desktop launches with a reduced PATH (`GB2-C1S8YM`).
 - Link to official renderer installation guides and offer Homebrew commands in Settings (`GB2-W6XE14`).
 - Explain why AI provider options are missing in Settings (`GB2-VKSE5E`).

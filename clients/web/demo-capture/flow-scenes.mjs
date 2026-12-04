@@ -112,7 +112,7 @@ export const flowScenes = [
         key('Escape'),
         button('Settings'),
         button('AI Settings'),
-        control('combobox', 'Provider'),
+        control('combobox', 'Default Provider'),
         control('option', 'Demo Analysis Fixture'),
         button('Load Models'),
         control('combobox', 'Model'),
