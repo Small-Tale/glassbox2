@@ -123,6 +123,18 @@ Unchanged lines, whether or not the diff shows them, are valid destinations (`GB
 
 ### Saved reviews
 
+Use **Saved Reviews** for the records Glassbox keeps locally and **Review
+Storage** for the Settings area that manages them (`GB2-A0AW45`). A saved review
+stores feedback for a comparison. Saved Reviews in the Share Feedback menu
+lists the editable reviews for that comparison. Storage totals cover the
+whole local store, including earlier bundles that contain only the Markdown
+handoff and its evidence.
+
+Use **feedback** for review comments, replies, and their evidence, including
+when sharing that material through Share Feedback. The storage settings
+currently use the labels **Feedback Storage** and **Saved Feedback**.
+`GB2-9RC6EJ` tracks updating those labels.
+
 The open comparison retains its editable discussions as files are switched.
 Each successful change publishes the current review to its stable local
 handoff bundle, which survives the Glassbox process. New bundle publications
