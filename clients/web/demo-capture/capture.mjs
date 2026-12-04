@@ -596,6 +596,22 @@ async function measureImageCommentCapture(page, browser) {
   return { layout, renderer: await captureRendererStatus(browser) };
 }
 
+async function measureShareFeedbackCapture(page, browser) {
+  const button = page.getByRole('button', { name: 'Share Feedback', exact: true });
+  const layout = await button.evaluate((element) => {
+    const { backgroundColor, borderRadius, boxShadow, transform } = getComputedStyle(element);
+    return {
+      button: element.getBoundingClientRect().toJSON(),
+      pixelRatio: window.devicePixelRatio,
+      backgroundColor,
+      borderRadius,
+      boxShadow,
+      transform,
+    };
+  });
+  return { layout, renderer: await captureRendererStatus(browser) };
+}
+
 async function catalogExampleClip(page, scene, frame) {
   const demo = page.locator(`[data-demo="${scene.catalog}"]`);
   const example = demo.getByRole('region', { name: frame.example, exact: true });
@@ -653,7 +669,7 @@ async function catalogExampleClip(page, scene, frame) {
  * `<id>.svg` (animated) plus one `<id>-<frame>.png` per frame for an animation. Catalog examples
  * each produce a cropped `<id>-<frame>.png` and `<id>-<frame>.svg` pair.
  */
-async function captureScene(scene, analysisFixture, rendererFixture, signal, { outlineLayouts, imageCommentCaptures }) {
+async function captureScene(scene, analysisFixture, rendererFixture, signal, { outlineLayouts, edgeCaptures }) {
   signal?.throwIfAborted();
   const host = await startHost(analysisFixture, {
     overflow: scene.frames.some((frame) => frame.state === 'overflow'),
@@ -676,8 +692,11 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, { o
     const compact = scene.viewport.width < 730;
     // GB2-Q71QW4: keep the capture compositor on the bundled software driver across CI machines.
     const args = ['--use-gl=angle', '--use-angle=swiftshader'];
-    if (process.platform === 'win32' && (scene.id === 'workbench-image-comment' || scene.id === 'review-tour')) {
-      // GB2-Q7WS1F and GB2-NPZYV9: stabilize comment edges across Windows launches.
+    if (
+      process.platform === 'win32' &&
+      ['workbench-image-comment', 'review-tour', 'workbench-publish-feedback'].includes(scene.id)
+    ) {
+      // GB2-Q7WS1F, GB2-NPZYV9, and GB2-2FE6N9: stabilize rounded edges across Windows launches.
       args.push('--disable-skia-graphite');
     }
     if (scene.frames.some((frame) => frame.ready === 'outline')) {
@@ -765,9 +784,11 @@ async function captureScene(scene, analysisFixture, rendererFixture, signal, { o
       }
       const png = await captureWorkbenchPng(page, browser, scene, outlineLayouts);
       artifacts[scene.kind === 'still' ? `${scene.id}.png` : `${scene.id}-${frame.name}.png`] = png;
-      if (imageCommentCaptures !== undefined) {
+      if (edgeCaptures !== undefined && (scene.id === 'workbench-image-comment' || frame.name === 'attachment')) {
         const repeatPng = await captureWorkbenchPng(page, browser, scene);
-        imageCommentCaptures.push({ repeatPng, ...(await measureImageCommentCapture(page, browser)) });
+        const measure =
+          scene.id === 'workbench-image-comment' ? measureImageCommentCapture : measureShareFeedbackCapture;
+        edgeCaptures.push({ repeatPng, ...(await measure(page, browser)) });
       }
       trees.push({ tree: await frameTree(page, scene.viewport), hold: frame.hold ?? 1600 });
       if (state.release) {
