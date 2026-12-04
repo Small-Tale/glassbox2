@@ -327,8 +327,29 @@ pub fn discover_providers(
 
 #[derive(Deserialize)]
 struct StructuredReply {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    subtype: Option<String>,
     is_error: bool,
+    api_error_status: Option<u16>,
     structured_output: Option<StructuredText>,
+}
+
+impl StructuredReply {
+    fn reported_api_failure(&self) -> Option<Failure> {
+        if !self.is_error
+            || self.kind.as_deref() != Some("result")
+            || self.subtype.as_deref() != Some("success")
+        {
+            return None;
+        }
+        match self.api_error_status? {
+            401 | 403 => Some(Failure::AuthenticationRequired),
+            400 | 404 | 413 | 422 => Some(Failure::RequestRejected),
+            429 | 502 | 503 | 504 | 529 => Some(Failure::Unavailable),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -388,10 +409,27 @@ async fn generate(
             "--no-session-persistence",
         ])
         .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
-    let output = tokio::time::timeout(timeout, exchange(command, prompt.as_bytes()))
+    let (status, output) = tokio::time::timeout(timeout, exchange(command, prompt.as_bytes()))
         .await
         .map_err(|_| ProviderError::Timeout)??;
-    let reply: StructuredReply = serde_json::from_slice(&output)?;
+    let success = status.success();
+    // GB2-P10SC5: Claude Code exits 1 after emitting a final API error result.
+    if !success && status.code() != Some(1) {
+        return Err(ProviderError::ProcessFailed);
+    }
+    let reply: StructuredReply = serde_json::from_slice(&output).map_err(|error| {
+        if success {
+            ProviderError::Json(error)
+        } else {
+            ProviderError::ProcessFailed
+        }
+    })?;
+    if let Some(failure) = reply.reported_api_failure() {
+        return Err(ProviderError::Backend(failure));
+    }
+    if !success {
+        return Err(ProviderError::ProcessFailed);
+    }
     if reply.is_error {
         return Err(ProviderError::Backend(Failure::BackendFailure));
     }

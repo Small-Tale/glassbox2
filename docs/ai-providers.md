@@ -137,8 +137,9 @@ analysis authorizes the default and any selected backups to receive its
 text diffs when needed. If the default times out, cannot be found, or
 reports temporary unavailability, Glassbox tries the next approved backup.
 The loopback adapter reports rate limiting and HTTP 502, 503, and 504 as
-temporary unavailability. GB2-P10SC5 tracks equivalent status reporting for
-structured tools.
+temporary unavailability. Claude Code also reports those statuses and HTTP
+529 through its [final JSON result](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage)
+when the installed CLI exposes `api_error_status` (`GB2-P10SC5`).
 Authentication and request errors do not trigger fallback. The retry
 uses one provider for the same comparison, and a changed comparison makes
 the in-flight result stale. Cached results belong to the provider that

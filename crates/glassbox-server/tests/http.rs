@@ -1419,11 +1419,20 @@ binaries = ["fixture-tool"]
 program = "fixture-tool"
 transport = "claude-channel"
 structured_call_args = ["{prompt}", "{schema}", "{system_prompt}"]
-models = [{ id = "fixture-default" }, { id = "fixture-chosen" }]
+models = [{ id = "fixture-default" }, { id = "fixture-chosen" }, { id = "fixture-rate-limited" }, { id = "fixture-authentication-required" }]
 default_model = "fixture-default"
 "#;
     for (directory, manifest) in [
         ("fixture", manifest.to_owned()),
+        (
+            "backup",
+            manifest
+                .replace("id = \"fixture\"", "id = \"backup\"")
+                .replace(
+                    "default_model = \"fixture-default\"",
+                    "default_model = \"fixture-chosen\"",
+                ),
+        ),
         (
             "unapproved",
             manifest.replace("id = \"fixture\"", "id = \"unapproved\""),
@@ -1446,7 +1455,7 @@ default_model = "fixture-default"
         ("GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY", tools.as_os_str()),
         (
             "GLASSBOX_AI_TRUSTED_PROVIDERS",
-            OsStr::new("hotsheet-fixture"),
+            OsStr::new("hotsheet-fixture,hotsheet-backup"),
         ),
         ("GLASSBOX_TOOL_FIXTURE_INVOCATIONS", marker.as_os_str()),
         ("GLASSBOX_ANALYSIS_CACHE_DIRECTORY", cache.as_os_str()),
@@ -1469,14 +1478,24 @@ default_model = "fixture-default"
         serde_json::from_str::<Value>(response.split_once("\r\n\r\n").unwrap().1).unwrap()
     };
     let view = body(get(address, settings));
-    assert_eq!(view["providers"].as_array().unwrap().len(), 1);
-    assert_eq!(view["providers"][0]["id"], "hotsheet-fixture");
+    let ids: Vec<_> = view["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["hotsheet-backup", "hotsheet-fixture"]);
     assert!(
         call("POST", models, json!({"provider":"hotsheet-unapproved"})).starts_with("HTTP/1.1 400")
     );
     assert_eq!(
         body(call("POST", models, json!({"provider":"hotsheet-fixture"}))),
-        json!(["fixture-default", "fixture-chosen"])
+        json!([
+            "fixture-default",
+            "fixture-chosen",
+            "fixture-rate-limited",
+            "fixture-authentication-required"
+        ])
     );
     assert!(
         call(
@@ -1488,33 +1507,66 @@ default_model = "fixture-default"
     );
     assert!(!marker.exists());
 
-    let result = body(call(
-        "POST",
-        "/api/v1/review/analysis",
-        json!({
-            "mode":"risk", "source":{"kind":"paths","before":before,"after":after},
-        }),
-    ));
-    assert_eq!(result["status"], "running");
-    let endpoint = format!("/api/v1/review/analysis/{}", result["id"]);
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
-    let result = loop {
-        let status = body(get(address, &endpoint));
-        if status["status"] != "running" {
-            break status;
+    let analyze = || {
+        let result = body(call(
+            "POST",
+            "/api/v1/review/analysis",
+            json!({
+                "mode":"risk", "source":{"kind":"paths","before":before,"after":after},
+            }),
+        ));
+        assert_eq!(result["status"], "running");
+        let endpoint = format!("/api/v1/review/analysis/{}", result["id"]);
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            let status = body(get(address, &endpoint));
+            if status["status"] != "running" {
+                break status;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "analysis did not finish"
+            );
+            std::thread::yield_now();
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "analysis did not finish"
-        );
-        std::thread::yield_now();
     };
+    let result = analyze();
     assert_eq!(result["status"], "complete", "{result}");
     assert_eq!(
         result["result"]["files"][0]["analysis"]["rationale"],
         "Reviewed the synthetic change."
     );
-    assert_eq!(std::fs::read_to_string(marker).unwrap().lines().count(), 1);
+    assert_eq!(
+        std::fs::read_to_string(&marker).unwrap(),
+        "fixture-chosen\n"
+    );
+
+    for (model, status, expected) in [
+        (
+            "fixture-rate-limited",
+            "complete",
+            "fixture-rate-limited\nfixture-chosen\n",
+        ),
+        (
+            "fixture-authentication-required",
+            "failed",
+            "fixture-authentication-required\n",
+        ),
+    ] {
+        std::fs::write(&marker, "").unwrap();
+        assert!(
+            call(
+                "PUT",
+                settings,
+                json!({"provider":"hotsheet-fixture","model":model,"backup_providers":["hotsheet-backup"]})
+            )
+            .starts_with("HTTP/1.1 204")
+        );
+        assert_eq!(std::fs::read_to_string(&marker).unwrap(), "");
+        let result = analyze();
+        assert_eq!(result["status"], status, "{result}");
+        assert_eq!(std::fs::read_to_string(&marker).unwrap(), expected);
+    }
 }
 
 #[test]

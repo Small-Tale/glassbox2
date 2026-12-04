@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -157,9 +157,13 @@ pub async fn invoke(
     if bytes.len() > MAX_MESSAGE_BYTES {
         return Err(ProviderError::MessageTooLarge);
     }
-    let output = tokio::time::timeout(timeout, exchange(Command::new(approved_executable), &bytes))
-        .await
-        .map_err(|_| ProviderError::Timeout)??;
+    let (status, output) =
+        tokio::time::timeout(timeout, exchange(Command::new(approved_executable), &bytes))
+            .await
+            .map_err(|_| ProviderError::Timeout)??;
+    if !status.success() {
+        return Err(ProviderError::ProcessFailed);
+    }
     let reply: Reply = serde_json::from_slice(&output)?;
     if reply.version != PROTOCOL_VERSION {
         return Err(ProviderError::UnsupportedVersion(reply.version));
@@ -172,7 +176,10 @@ pub async fn invoke(
     }
 }
 
-async fn exchange(mut command: Command, bytes: &[u8]) -> Result<Vec<u8>, ProviderError> {
+async fn exchange(
+    mut command: Command,
+    bytes: &[u8],
+) -> Result<(ExitStatus, Vec<u8>), ProviderError> {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -196,8 +203,5 @@ async fn exchange(mut command: Command, bytes: &[u8]) -> Result<Vec<u8>, Provide
     if output.len() > MAX_MESSAGE_BYTES {
         return Err(ProviderError::MessageTooLarge);
     }
-    if !child.wait().await?.success() {
-        return Err(ProviderError::ProcessFailed);
-    }
-    Ok(output)
+    Ok((child.wait().await?, output))
 }

@@ -161,6 +161,16 @@ async fn hotsheet_structured_tool_honors_request_boundaries_and_cancellation() {
     for (model, prompt, expected) in [
         ("unknown", "error reply", "unknown_model"),
         ("fixture-secondary", "error reply", "backend_failure"),
+        ("fixture-secondary", "rate limit", "unavailable"),
+        ("fixture-secondary", "overload", "unavailable"),
+        ("fixture-secondary", "temporary gateway", "unavailable"),
+        ("fixture-secondary", "auth failure", "authentication"),
+        ("fixture-secondary", "request failure", "request_rejected"),
+        ("fixture-secondary", "unclassified server error", "process"),
+        ("fixture-secondary", "unexpected exit", "process"),
+        ("fixture-secondary", "unrelated result kind", "process"),
+        ("fixture-secondary", "untyped rate limit text", "process"),
+        ("fixture-secondary", "malformed failed reply", "process"),
         ("fixture-secondary", "missing result", "process"),
         ("fixture-secondary", "malformed reply", "json"),
         ("fixture-secondary", "failed process", "process"),
@@ -171,6 +181,9 @@ async fn hotsheet_structured_tool_honors_request_boundaries_and_cancellation() {
             .unwrap_err();
         let kind = match error {
             ProviderError::Backend(Failure::UnknownModel) => "unknown_model",
+            ProviderError::Backend(Failure::Unavailable) => "unavailable",
+            ProviderError::Backend(Failure::AuthenticationRequired) => "authentication",
+            ProviderError::Backend(Failure::RequestRejected) => "request_rejected",
             ProviderError::Backend(Failure::BackendFailure) => "backend_failure",
             ProviderError::ProcessFailed => "process",
             ProviderError::Json(_) => "json",

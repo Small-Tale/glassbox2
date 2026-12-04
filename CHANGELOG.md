@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Try approved AI backup providers when Claude Code reports rate limiting or temporary API unavailability (`GB2-P10SC5`).
+
 - Preview Graphviz comparisons and feedback attachments offline without installing Graphviz (`GB2-E6WHK0`).
 
 - Preview Mermaid comparisons and feedback attachments offline without installing a CLI (`GB2-PJDHH4`).
