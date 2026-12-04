@@ -125,3 +125,36 @@ preview surfaces.
 - [Graphviz license](https://graphviz.org/license/)
 - [Viz.js API and Graphviz configuration](https://viz-js.com/api/)
 - [HPCC Graphviz package](https://github.com/hpcc-systems/hpcc-js-wasm/tree/main/packages/graphviz)
+
+## Built-in Mermaid evaluation
+
+GB2-MR6SYM compared the official Mermaid JavaScript library with the Mermaid
+CLI on macOS. The experiment used an ordinary flowchart with a labeled
+decision and a sequence diagram showing a request and reply. An XML parser
+verified SVG structure, a view box, and expected labels in all six outputs.
+
+| Candidate                                 |     Flowchart | Sequence diagram | Distribution                                                                                                                  |
+| ----------------------------------------- | ------------: | ---------------: | ----------------------------------------------------------------------------------------------------------------------------- |
+| Mermaid 12.4.1 JavaScript API in Chromium |  34,472 bytes |     23,349 bytes | ES module and its local chunks, using the browser already hosting the Workbench.                                              |
+| Mermaid 12.4.1 JavaScript API in WebKit   |  34,458 bytes |     23,349 bytes | Same module and chunks. The flowchart view box differed slightly between browsers.                                            |
+| Mermaid CLI 12.2.0 with local Chromium    | 199,976 bytes |    190,102 bytes | A Node CLI with a Puppeteer peer dependency and a compatible Chromium installation. It fits the existing subprocess protocol. |
+
+Both Mermaid packages declare MIT. The tested Puppeteer peer was 25.19.0
+and declares Apache-2.0. Distribution must include notices for the selected
+package and its bundled dependencies. The browser run served the modules
+locally and blocked requests to other origins. All runs selected strict
+security and disabled HTML labels. The outputs above are sample SVG sizes,
+not estimates of release-download size.
+
+Use the Mermaid library in a locally bundled, isolated browser context
+for the first implementation (`GB2-PJDHH4`). This avoids shipping another
+Chromium installation and uses the same approach for the browser and
+desktop Workbench. Share the implementation across comparisons and
+attachments, using sources authorized by the host. Let explicit external
+renderer configuration take precedence. Bound input, output, and elapsed
+time, and preserve source fallback. Keep SVG display on the existing image
+path. The prototype ran in Playwright Chromium and WebKit. The integrated
+isolation and offline installed-package behavior still need verification.
+
+- [Mermaid browser API and strict mode](https://mermaid.js.org/config/usage.html)
+- [Mermaid CLI and Chromium usage](https://github.com/mermaid-js/mermaid-cli)
