@@ -91,3 +91,37 @@ to smoke test the installed engines.
 The **Local diagram tools** workflow runs that smoke test on macOS, Linux,
 and Windows with installed engines. The regular CI runs the adapter
 fixtures on all three platforms.
+
+## Built-in Graphviz evaluation
+
+GB2-JQE7NC compared native Graphviz with two WebAssembly packages. A local
+macOS run tested one synthetic DOT graph with a cluster, an HTML-style node
+label, shaped nodes, and labeled directed edges. An XML parser confirmed that
+all six labels appeared in each SVG. The layouts differed slightly.
+
+| Candidate                       | Observed SVG                       | Packaging and license                                                                                                                                                                 |
+| ------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Native `dot` 12.2.1             | 2,432 bytes, view box 362.80 × 101 | Fits the adapter already used by comparisons and attachments. Requires platform-specific executables, runtime libraries, Graphviz notices, and installed-package smoke tests.         |
+| `@viz-js/viz` 3.31.0            | 2,557 bytes, view box 371 × 101    | The ESM entry is 1,188,719 bytes and bundles Graphviz 16.1.0. The JavaScript wrapper declares MIT. Review included component provenance and Graphviz's license before redistribution. |
+| `@hpcc-js/wasm-graphviz` 1.32.0 | 2,545 bytes, view box 371 × 101    | The ESM entry is 830,549 bytes and bundles Graphviz 16.1.0. The wrapper declares Apache-2.0. The tarball includes third-party notices for Graphviz and its dependencies.              |
+
+The test used `dot -Tsvg`, Viz.js `renderString(source, { format: 'svg' })`,
+and HPCC `Graphviz.load()` followed by `dot(source)`. It covered ordinary
+directed DOT and SVG output. It did not check font parity, image-bearing
+graphs, other layout engines, or installed Glassbox packages.
+
+Use a packaged native Graphviz adapter as the first implementation path
+(`GB2-E6WHK0`). It preserves the shared host and subprocess limits for both
+preview surfaces. Resolve built-in tools only from the installed package.
+An explicitly configured renderer or Graphviz executable takes precedence.
+Keep source available on render failure and show SVG through the existing
+image path. Verify offline operation, bundled library resolution, and notices
+in clean macOS and Linux installs. Neither JavaScript package can run directly
+inside the current Rust subprocess adapter. A JavaScript integration would
+need to define its execution and timeout boundary and how it reaches both
+preview surfaces.
+
+- [Native Graphviz SVG support](https://graphviz.org/docs/outputs/svg/)
+- [Graphviz license](https://graphviz.org/license/)
+- [Viz.js API and Graphviz configuration](https://viz-js.com/api/)
+- [HPCC Graphviz package](https://github.com/hpcc-systems/hpcc-js-wasm/tree/main/packages/graphviz)
