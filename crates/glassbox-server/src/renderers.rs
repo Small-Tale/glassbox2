@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use axum::Json;
 use axum::response::{IntoResponse, Response};
+use glassbox_render_local::{Location, Tool};
 use serde::Serialize;
 
 const RENDERER: &str = "GLASSBOX_CONTENT_RENDERER";
@@ -48,6 +49,8 @@ struct Requirement {
     variable: &'static str,
     /// `ok`, `unset`, `relative` (not an absolute path) or `missing` (no such file).
     state: &'static str,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    detected: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     path: Option<String>,
 }
@@ -55,39 +58,27 @@ struct Requirement {
 struct Environment {
     renderer: Option<OsString>,
     homebrew: bool,
-    variables: Vec<(&'static str, Option<OsString>)>,
+    tools: Vec<(Tool, Location)>,
 }
 
-fn requirement(
-    environment: &Environment,
-    label: &'static str,
-    variable: &'static str,
-) -> Requirement {
-    let value = environment
-        .variables
+fn requirement(environment: &Environment, label: &'static str, tool: Tool) -> Requirement {
+    let location = environment
+        .tools
         .iter()
-        .find_map(|(name, value)| (*name == variable).then_some(value.as_ref()))
-        .flatten()
-        .filter(|value| !value.is_empty());
-    let (state, path) = match value {
-        None => ("unset", None),
-        Some(value) => {
-            let path = PathBuf::from(value);
-            let state = if !path.is_absolute() {
-                "relative"
-            } else if path.is_file() {
-                "ok"
-            } else {
-                "missing"
-            };
-            (state, Some(path.to_string_lossy().into_owned()))
-        }
+        .find_map(|(candidate, location)| (*candidate == tool).then_some(location));
+    let (state, path, detected) = match location {
+        Some(Location::Configured(path)) => ("ok", Some(path), false),
+        Some(Location::Detected(path)) => ("ok", Some(path), true),
+        Some(Location::Relative(path)) => ("relative", Some(path), false),
+        Some(Location::Missing(path)) => ("missing", Some(path), false),
+        Some(Location::Unset) | None => ("unset", None, false),
     };
     Requirement {
         label,
-        variable,
+        variable: tool.variable(),
         state,
-        path,
+        detected,
+        path: path.map(|path| path.to_string_lossy().into_owned()),
     }
 }
 
@@ -108,7 +99,7 @@ fn readiness(environment: &Environment) -> Readiness {
             "graphviz",
             "Graphviz",
             &[".dot", ".gv"][..],
-            vec![("Graphviz dot executable", "GLASSBOX_GRAPHVIZ_EXECUTABLE")],
+            vec![("Graphviz dot executable", Tool::Graphviz)],
             "https://graphviz.org/download/",
             Some("brew install graphviz"),
         ),
@@ -116,7 +107,7 @@ fn readiness(environment: &Environment) -> Readiness {
             "mermaid",
             "Mermaid",
             &[".mmd", ".mermaid"][..],
-            vec![("Mermaid CLI executable", "GLASSBOX_MERMAID_EXECUTABLE")],
+            vec![("Mermaid CLI executable", Tool::Mermaid)],
             "https://github.com/mermaid-js/mermaid-cli",
             Some("brew install mermaid-cli"),
         ),
@@ -125,8 +116,8 @@ fn readiness(environment: &Environment) -> Readiness {
             "PlantUML",
             &[".puml", ".plantuml"][..],
             vec![
-                ("Java executable", "GLASSBOX_JAVA_EXECUTABLE"),
-                ("PlantUML jar", "GLASSBOX_PLANTUML_JAR"),
+                ("Java executable", Tool::Java),
+                ("PlantUML jar", Tool::PlantumlJar),
             ],
             "https://plantuml.com/starting",
             None,
@@ -136,7 +127,7 @@ fn readiness(environment: &Environment) -> Readiness {
     .map(|(id, name, extensions, needs, install, homebrew_command)| {
         let requirements: Vec<Requirement> = needs
             .into_iter()
-            .map(|(label, variable)| requirement(environment, label, variable))
+            .map(|(label, tool)| requirement(environment, label, tool))
             .collect();
         let state = match state {
             "not_configured" | "missing" => "unavailable",
@@ -177,23 +168,22 @@ fn is_local_adapter(path: &Path) -> bool {
 /// Re-reads the paths each call, so a tool installed after launch is noticed; the variables themselves are
 /// those the host started with.
 pub(crate) async fn report() -> Response {
-    let environment = Environment {
-        renderer: std::env::var_os(RENDERER),
-        homebrew: cfg!(target_os = "macos")
-            && ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
+    match tokio::task::spawn_blocking(|| {
+        let environment = Environment {
+            renderer: std::env::var_os(RENDERER),
+            homebrew: cfg!(target_os = "macos")
+                && ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
+                    .into_iter()
+                    .any(|path| Path::new(path).is_file()),
+            tools: Tool::ALL
                 .into_iter()
-                .any(|path| Path::new(path).is_file()),
-        variables: [
-            "GLASSBOX_GRAPHVIZ_EXECUTABLE",
-            "GLASSBOX_MERMAID_EXECUTABLE",
-            "GLASSBOX_JAVA_EXECUTABLE",
-            "GLASSBOX_PLANTUML_JAR",
-        ]
-        .into_iter()
-        .map(|name| (name, std::env::var_os(name)))
-        .collect(),
-    };
-    match tokio::task::spawn_blocking(move || readiness(&environment)).await {
+                .map(|tool| (tool, tool.locate()))
+                .collect(),
+        };
+        readiness(&environment)
+    })
+    .await
+    {
         Ok(report) => Json(report).into_response(),
         Err(_) => axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
@@ -207,20 +197,18 @@ mod tests {
         Environment {
             renderer: renderer.map(|path| path.as_os_str().to_owned()),
             homebrew: false,
-            variables: [
-                "GLASSBOX_GRAPHVIZ_EXECUTABLE",
-                "GLASSBOX_MERMAID_EXECUTABLE",
-                "GLASSBOX_JAVA_EXECUTABLE",
-                "GLASSBOX_PLANTUML_JAR",
-            ]
-            .into_iter()
-            .map(|name| {
-                let value = tools.iter().find_map(|(variable, path)| {
-                    (*variable == name).then(|| path.as_os_str().to_owned())
-                });
-                (name, value)
-            })
-            .collect(),
+            tools: Tool::ALL
+                .into_iter()
+                .map(|tool| {
+                    let location = tools
+                        .iter()
+                        .find(|(variable, _)| *variable == tool.variable())
+                        .map_or(Location::Unset, |(_, path)| {
+                            Location::from_setting(path.as_os_str())
+                        });
+                    (tool, location)
+                })
+                .collect(),
         }
     }
 
@@ -236,6 +224,21 @@ mod tests {
         let path = directory.join(name);
         std::fs::write(&path, b"x").unwrap();
         path
+    }
+
+    #[test]
+    fn detected_tools_make_the_shared_local_adapter_ready_and_name_the_source() {
+        let scratch = tempfile::tempdir().unwrap();
+        let adapter = file(scratch.path(), LOCAL_ADAPTER);
+        let dot = file(scratch.path(), "dot");
+        let mut environment = environment(Some(&adapter), &[]);
+        environment.tools = vec![(Tool::Graphviz, Location::Detected(dot.clone()))];
+        let report = readiness(&environment);
+        let graphviz = format(&report, "graphviz");
+        assert_eq!(graphviz.state, "ready");
+        assert!(graphviz.requirements[0].detected);
+        assert_eq!(graphviz.requirements[0].path.as_deref(), dot.to_str());
+        assert_eq!(format(&report, "mermaid").state, "needs_setup");
     }
 
     #[test]

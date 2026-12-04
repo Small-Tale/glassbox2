@@ -4,7 +4,7 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
-fn invoke(format: &str, source: &str, environment: &[(&str, &Path)]) -> Value {
+fn isolated_adapter() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_glassbox-render-local"));
     for name in [
         "GLASSBOX_GRAPHVIZ_EXECUTABLE",
@@ -12,9 +12,18 @@ fn invoke(format: &str, source: &str, environment: &[(&str, &Path)]) -> Value {
         "GLASSBOX_JAVA_EXECUTABLE",
         "GLASSBOX_PLANTUML_JAR",
     ] {
-        command.env_remove(name);
+        command.env(name, "");
     }
+    command
+}
+
+fn invoke(format: &str, source: &str, environment: &[(&str, &Path)]) -> Value {
+    let mut command = isolated_adapter();
     command.envs(environment.iter().copied());
+    request(command, format, source)
+}
+
+fn request(mut command: Command, format: &str, source: &str) -> Value {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -84,6 +93,42 @@ fn renders_three_formats_and_rejects_missing_invalid_and_oversized_results() {
     assert_eq!(
         invoke("graphviz", &"x".repeat(1024 * 1024 + 1), &environment)["outcome"]["status"],
         "unavailable"
+    );
+}
+
+#[test]
+fn local_adapter_discovers_java_home_with_a_reduced_path() {
+    let scratch = tempfile::tempdir().unwrap();
+    let bin = scratch.path().join("bin");
+    std::fs::create_dir(&bin).unwrap();
+    let java = bin.join(format!("java{}", std::env::consts::EXE_SUFFIX));
+    let jar = scratch.path().join("fixture.jar");
+    std::fs::write(&jar, "").unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tool.rs");
+    let compiler = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    assert!(
+        Command::new(compiler)
+            .arg(fixture)
+            .args(["--edition", "2024", "-o"])
+            .arg(&java)
+            .status()
+            .unwrap()
+            .success()
+    );
+
+    let mut command = isolated_adapter();
+    command
+        .env_remove("GLASSBOX_JAVA_EXECUTABLE")
+        .env("JAVA_HOME", scratch.path())
+        .env("GLASSBOX_PLANTUML_JAR", &jar)
+        .env("PATH", scratch.path());
+    let reply = request(command, "plantuml", "discovery fixture");
+    assert_eq!(reply["outcome"]["status"], "rendered");
+    assert!(
+        reply["outcome"]["svg"]
+            .as_str()
+            .unwrap()
+            .contains("discovery fixture")
     );
 }
 

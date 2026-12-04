@@ -13,6 +13,7 @@ glassbox-ai = { path = "../glassbox-ai", default-features = false }
 glassbox-comparison = { path = "../glassbox-comparison" }
 glassbox-feedback = { path = "../glassbox-feedback" }
 glassbox-model.workspace = true
+glassbox-render-local = { path = "../glassbox-render-local" }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"

@@ -76,7 +76,17 @@ attachment fallback.
 Build the optional adapter with
 `cargo build --locked -p glassbox-render-local`. Point
 `GLASSBOX_CONTENT_RENDERER` at the resulting executable in `target/debug`
-(`.exe` on Windows). Set the absolute paths for the formats you use.
+(`.exe` on Windows). The adapter checks explicit paths first, then known absolute installation
+locations (`GB2-C1S8YM`). An empty or invalid explicit setting prevents
+automatic lookup for that requirement. Discovery does not use the review
+directory or search PATH. For Java it uses an absolute JAVA_HOME when one
+is set. On macOS it
+checks the standard Homebrew prefixes. On Linux it checks system binary
+directories and the system PlantUML JAR locations. On Windows it checks
+installed Graphviz and PlantUML locations under Program Files and the
+per-user npm command location for Mermaid. Diagram Renderers distinguishes
+automatically found tools from explicit paths, using the same checks as
+rendering.
 
 | Format | Configuration |
 | --- | --- |

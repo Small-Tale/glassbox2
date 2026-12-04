@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -4755,6 +4755,57 @@ test(
     });
   },
 );
+
+test('GB2-C1S8YM the local adapter notices installed Java without searching PATH', async () => {
+  await withWorkbench(
+    async (page, url, _paths, settings) => {
+      const home = join(dirname(settings), 'java-home');
+      const java = join(home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
+      await page.goto(url);
+      await cancelInitialSource(page);
+      const view = await openSetting(page, 'Diagram Renderers');
+      const plantuml = view.locator('[data-renderer-format="plantuml"]');
+      await plantuml.getByText('Needs Setup', { exact: true }).waitFor();
+      await writeFile(java, 'synthetic executable metadata', { mode: 0o700 });
+      await view.getByRole('button', { name: 'Check Again', exact: true }).click();
+      await plantuml.getByText('Ready', { exact: true }).waitFor();
+      await plantuml.getByText('Found Java executable automatically.', { exact: true }).waitFor();
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        await view.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
+          state: width === 390 ? 'hidden' : 'visible',
+        });
+        await plantuml.getByText('Found Java executable automatically.', { exact: true }).waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await capture(page, `GB2-C1S8YM-discovery-${index}-${width}`);
+      }
+      if (captures) {
+        await page.setViewportSize({ width: 2048, height: 1128 });
+        await capture(page, 'GB2-C1S8YM-discovery-2048');
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.setViewportSize({ width: 940, height: 900 });
+        await capture(page, 'GB2-C1S8YM-discovery-dark-940');
+      }
+    },
+    {
+      environment: ({ scratch }) => {
+        const adapter = join(scratch, `glassbox-render-local${process.platform === 'win32' ? '.exe' : ''}`);
+        const javaHome = join(scratch, 'java-home');
+        const jar = join(scratch, 'plantuml.jar');
+        mkdirSync(join(javaHome, 'bin'), { recursive: true });
+        writeFileSync(adapter, 'synthetic adapter metadata');
+        writeFileSync(jar, 'synthetic jar');
+        return {
+          GLASSBOX_CONTENT_RENDERER: adapter,
+          GLASSBOX_JAVA_EXECUTABLE: undefined,
+          JAVA_HOME: javaHome,
+          PATH: scratch,
+          GLASSBOX_PLANTUML_JAR: jar,
+        };
+      },
+    },
+  );
+});
 
 // HS2-Q9TXER: the Diagram Renderers settings page reports what the host can render with and what is missing.
 test(

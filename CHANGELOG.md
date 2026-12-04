@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Find installed diagram tools from the local adapter even when the desktop launches with a reduced PATH (`GB2-C1S8YM`).
 - Link to official renderer installation guides and offer Homebrew commands in Settings (`GB2-W6XE14`).
 - Explain why AI provider options are missing in Settings (`GB2-VKSE5E`).
 - Preview System, Light, and Dark using the Glassbox Workbench (`GB2-JFHNMS`).

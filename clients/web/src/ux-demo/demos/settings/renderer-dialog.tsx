@@ -34,7 +34,12 @@ const fixtures: { id: string; label: string; readiness: Readiness }[] = [
         {
           ...format('graphviz', 'Graphviz', ['.dot', '.gv'], 'ready'),
           requirements: [
-            { label: 'Graphviz dot executable', variable: 'GLASSBOX_GRAPHVIZ_EXECUTABLE', state: 'ok' as const },
+            {
+              label: 'Graphviz dot executable',
+              variable: 'GLASSBOX_GRAPHVIZ_EXECUTABLE',
+              state: 'ok' as const,
+              detected: true,
+            },
           ],
         },
         {

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use glassbox_render_local::Tool;
 use serde::{Deserialize, Serialize};
 
 const VERSION: u32 = 1;
@@ -75,17 +76,13 @@ fn read_bounded(reader: impl Read, max: usize) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn configured(name: &str) -> io::Result<PathBuf> {
-    let value = std::env::var_os(name)
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    if !value.is_absolute() || !value.is_file() {
-        return Err(io::Error::new(
+fn tool_path(tool: Tool) -> io::Result<PathBuf> {
+    tool.locate().usable().ok_or_else(|| {
+        io::Error::new(
             io::ErrorKind::NotFound,
-            format!("Configure {name} with an absolute file path"),
-        ));
-    }
-    Ok(value)
+            format!("Configure {} with an absolute file path", tool.variable()),
+        )
+    })
 }
 
 fn render(request: Request) -> io::Result<String> {
@@ -121,7 +118,7 @@ fn tool_command(
         Format::Graphviz => {
             let input = scratch.join("source.dot");
             fs::write(&input, source)?;
-            let mut command = Command::new(configured("GLASSBOX_GRAPHVIZ_EXECUTABLE")?);
+            let mut command = Command::new(tool_path(Tool::Graphviz)?);
             command.args([
                 OsStr::new("-Tsvg"),
                 OsStr::new("-o"),
@@ -136,7 +133,7 @@ fn tool_command(
             let config = scratch.join("mermaid.json");
             fs::write(&input, source)?;
             fs::write(&config, r#"{"securityLevel":"strict"}"#)?;
-            let mut command = Command::new(configured("GLASSBOX_MERMAID_EXECUTABLE")?);
+            let mut command = Command::new(tool_path(Tool::Mermaid)?);
             command
                 .arg("-i")
                 .arg(input)
@@ -150,12 +147,12 @@ fn tool_command(
         Format::Plantuml => {
             let input = scratch.join("source.puml");
             fs::write(&input, source)?;
-            let mut command = Command::new(configured("GLASSBOX_JAVA_EXECUTABLE")?);
+            let mut command = Command::new(tool_path(Tool::Java)?);
             command
                 .arg("-DPLANTUML_SECURITY_PROFILE=SANDBOX")
                 .arg("-Djava.awt.headless=true")
                 .arg("-jar")
-                .arg(configured("GLASSBOX_PLANTUML_JAR")?)
+                .arg(tool_path(Tool::PlantumlJar)?)
                 .args(["-tsvg", "-charset", "UTF-8", "-pipe"]);
             command
                 .stdin(File::open(input)?)

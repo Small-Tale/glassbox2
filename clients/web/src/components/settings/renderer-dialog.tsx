@@ -33,8 +33,9 @@ const plainProblems: Record<Exclude<RequirementState, 'ok'>, string> = {
   missing: 'file not found',
 };
 
-function need({ label, state }: Requirement) {
-  return state === 'ok' ? `${label}: found` : `${label}: ${plainProblems[state]}.`;
+function need({ label, state, detected }: Requirement) {
+  if (state !== 'ok') return `${label}: ${plainProblems[state]}.`;
+  return detected === true ? `Found ${label} automatically.` : `${label}: found`;
 }
 
 export function renderRendererSettingsSection(id: string, state: RendererState) {

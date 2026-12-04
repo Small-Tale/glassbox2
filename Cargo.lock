@@ -338,6 +338,7 @@ dependencies = [
  "glassbox-comparison",
  "glassbox-feedback",
  "glassbox-model",
+ "glassbox-render-local",
  "glassbox-settings",
  "serde",
  "serde_json",

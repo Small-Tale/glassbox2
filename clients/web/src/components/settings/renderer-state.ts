@@ -1,7 +1,13 @@
 import { signal } from 'kerfjs';
 
 export type RequirementState = 'ok' | 'unset' | 'relative' | 'missing';
-export type Requirement = { label: string; variable: string; state: RequirementState; path?: string };
+export type Requirement = {
+  label: string;
+  variable: string;
+  state: RequirementState;
+  detected?: boolean;
+  path?: string;
+};
 export type Format = {
   id: string;
   name: string;
