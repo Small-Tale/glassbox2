@@ -106,7 +106,7 @@ const examples = {
   },
   'storage-dialog': {
     populated: 'Usage and Cleanup',
-    empty: 'No Saved Feedback',
+    empty: 'No Saved Reviews',
     loading: 'Loading Storage Usage',
     error: 'Storage Read Error',
     overflow: 'Long Project Name',

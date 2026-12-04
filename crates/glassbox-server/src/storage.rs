@@ -37,7 +37,7 @@ pub(crate) async fn cleanup(Json(input): Json<Cleanup>) -> Response {
     if !input.confirmed {
         return (
             StatusCode::BAD_REQUEST,
-            "Confirm feedback cleanup before continuing.",
+            "Confirm review cleanup before continuing.",
         )
             .into_response();
     }
@@ -59,7 +59,7 @@ async fn operation<T: Serialize + Send + 'static>(
         Ok(Err(error)) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
         Err(_) => (
             StatusCode::INTERNAL_SERVER_ERROR,
-            "Could not manage feedback storage.",
+            "Could not manage review storage.",
         )
             .into_response(),
     }

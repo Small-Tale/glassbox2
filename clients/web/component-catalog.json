@@ -683,7 +683,7 @@
         "Reopen a saved review or find a discussion on an unchanged file."
       ],
       "avoidWhen": [
-        "Clear all saved feedback for a project or send a review to Hot Sheet."
+        "Clear all saved reviews for a project or send a review to Hot Sheet."
       ],
       "publicClasses": [
         "saved-review-dialog"
@@ -899,9 +899,9 @@
       "id": "storage-action",
       "name": "Storage Action",
       "kind": "component",
-      "purpose": "Open feedback storage settings from the Workbench.",
+      "purpose": "Open review storage settings from the Workbench.",
       "useWhen": [
-        "Open feedback storage settings from the Workbench."
+        "Open review storage settings from the Workbench."
       ],
       "avoidWhen": [
         "Delete or inspect feedback directly."
@@ -923,11 +923,11 @@
     },
     {
       "id": "storage-dialog",
-      "name": "Feedback Storage",
+      "name": "Review Storage",
       "kind": "component",
       "purpose": "Inspect durable feedback and confirm project or global cleanup.",
       "useWhen": [
-        "Inspect usage or clear saved feedback bundles."
+        "Inspect usage or clear saved reviews."
       ],
       "avoidWhen": [
         "Change appearance."

@@ -127,15 +127,15 @@ export const flowScenes = [
     ],
     { analysis: 'fixture' },
   ),
-  flow('workbench-storage', 'Review feedback storage and its cleanup confirmation', [
+  flow('workbench-storage', 'Inspect saved reviews and the cleanup confirmation', [
     evidence('usage', matchText('By Project'), [
       open,
       select('review.ts'),
       comment,
       button('Settings'),
-      button('Feedback Storage'),
+      button('Review Storage'),
     ]),
-    evidence('confirm', matchText('Clear All Saved Feedback?'), [button('Clear All')]),
+    evidence('confirm', matchText('Clear All Saved Reviews?'), [button('Clear All')]),
   ]),
   flow('workbench-renderer-settings', 'Check diagram renderer setup', [
     evidence('status', matchText('No Renderer Configured'), [

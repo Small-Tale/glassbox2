@@ -52,7 +52,7 @@ export function createStorageState(read = load, cleanup = remove) {
     try {
       usage.value = await read();
     } catch (failure) {
-      error.value = failure instanceof Error ? failure.message : 'Could not read feedback storage.';
+      error.value = failure instanceof Error ? failure.message : 'Could not read review storage.';
     } finally {
       loading.value = false;
     }
@@ -73,7 +73,7 @@ export function createStorageState(read = load, cleanup = remove) {
       scope.value = null;
       await refresh();
     } catch (failure) {
-      error.value = failure instanceof Error ? failure.message : 'Could not clear saved feedback.';
+      error.value = failure instanceof Error ? failure.message : 'Could not clear saved reviews.';
     } finally {
       deleting.value = false;
     }

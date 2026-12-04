@@ -155,7 +155,7 @@ digraph client_flow {
            URL="../../clients/web/src/components/settings/analysis-settings-state.ts"];
     renderers [label="Diagram Renderers\nRead readiness and missing-tool details",
                URL="../../clients/web/src/components/settings/renderer-state.ts"];
-    storage [label="Feedback Storage\nLoad usage; confirm project or global cleanup,\nthen show report and refresh",
+    storage [label="Review Storage\nLoad usage; confirm project or global cleanup,\nthen show report and refresh",
              URL="../../clients/web/src/components/settings/storage-state.ts"];
     share [label="Share for the active comparison",
            URL="../../clients/web/src/components/handoff/share-menu.tsx"];

@@ -18,7 +18,7 @@ const categories = [
   { value: 'appearance', label: 'Appearance', icon: SunMoon, glyph: 'sun-moon' },
   { value: 'ai', label: 'AI Settings', icon: Bot, glyph: 'bot' },
   { value: 'renderers', label: 'Diagram Renderers', icon: PlugZap, glyph: 'plug-zap' },
-  { value: 'storage', label: 'Feedback Storage', icon: HardDrive, glyph: 'hard-drive' },
+  { value: 'storage', label: 'Review Storage', icon: HardDrive, glyph: 'hard-drive' },
 ] as const;
 
 export interface SettingsSection {

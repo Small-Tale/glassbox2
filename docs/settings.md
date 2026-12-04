@@ -5,7 +5,7 @@ where `~` is the home directory resolved for the current OS account. The
 shared `ApplicationSettings` model supports the appearance values `system`,
 `light`, and `dark`. The default is `system`. The browser and Tauri use the same store.
 Open Settings from the comparison toolbar and choose Appearance, AI Settings,
-Diagram Renderers, or Feedback Storage in its sidebar (`GB2-JKAS6E`). Back to
+Diagram Renderers, or Review Storage in its sidebar (`GB2-JKAS6E`). Back to
 Review returns to the same comparison. On narrow screens, show Settings
 Categories to choose another section.
 

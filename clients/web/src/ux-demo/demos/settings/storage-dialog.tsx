@@ -26,7 +26,7 @@ function fixtureState(read: () => Promise<Usage>) {
 const state = fixtureState(() => Promise.resolve(usage));
 const empty = fixtureState(() => Promise.resolve(emptyUsage));
 const loading = fixtureState(() => new Promise<Usage>(() => undefined));
-const error = fixtureState(() => Promise.reject(new Error('Feedback storage is temporarily unavailable.')));
+const error = fixtureState(() => Promise.reject(new Error('Review storage is temporarily unavailable.')));
 const overflow = fixtureState(() =>
   Promise.resolve({
     bytes: 48_000,
@@ -42,7 +42,7 @@ const overflow = fixtureState(() =>
 );
 const fixtures = [
   { label: 'Usage and Cleanup', id, state },
-  { label: 'No Saved Feedback', id: `${id}-empty`, state: empty },
+  { label: 'No Saved Reviews', id: `${id}-empty`, state: empty },
   { label: 'Loading Storage Usage', id: `${id}-loading`, state: loading },
   { label: 'Storage Read Error', id: `${id}-error`, state: error },
   { label: 'Long Project Name', id: `${id}-overflow`, state: overflow },
@@ -50,7 +50,7 @@ const fixtures = [
 
 export function StorageDialogDemo() {
   return (
-    <CatalogExampleStack label="Feedback Storage" rootAttributes={{ 'data-demo': 'storage-dialog' }}>
+    <CatalogExampleStack label="Review Storage" rootAttributes={{ 'data-demo': 'storage-dialog' }}>
       {fixtures.map((fixture) => (
         <CatalogExample label={fixture.label} viewport={{ width: 'full' }}>
           <StorageDialog id={fixture.id} state={fixture.state} embedded />

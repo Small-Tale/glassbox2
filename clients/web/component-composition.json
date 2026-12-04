@@ -1645,7 +1645,7 @@
           }
         ],
         "obligations": [
-          "Load and restore saved feedback for the current comparison."
+          "Load and restore saved reviews for the current comparison."
         ]
       },
       "responsive": {
@@ -2155,7 +2155,7 @@
       "id": "storage-action",
       "name": "Storage Action",
       "kind": "component",
-      "purpose": "Open feedback storage settings from the Workbench.",
+      "purpose": "Open review storage settings from the Workbench.",
       "publicExports": [
         {
           "name": "StorageAction"
@@ -2218,7 +2218,7 @@
       "key": "glassbox2:storage-dialog",
       "package": "glassbox2",
       "id": "storage-dialog",
-      "name": "Feedback Storage",
+      "name": "Review Storage",
       "kind": "component",
       "purpose": "Inspect durable feedback and confirm project or global cleanup.",
       "publicExports": [

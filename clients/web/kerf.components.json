@@ -1128,7 +1128,7 @@
               "returnsDisposer": true
             }
           ],
-          "obligations": ["Load and restore saved feedback for the current comparison."]
+          "obligations": ["Load and restore saved reviews for the current comparison."]
         },
         "responsive": {
           "owner": "component",
@@ -1160,7 +1160,7 @@
       },
       "selection": {
         "useWhen": ["Reopen a saved review or find a discussion on an unchanged file."],
-        "avoidWhen": ["Clear all saved feedback for a project or send a review to Hot Sheet."],
+        "avoidWhen": ["Clear all saved reviews for a project or send a review to Hot Sheet."],
         "demoSource": "src/ux-demo/demos/discussion/saved-review-dialog.tsx",
         "documentation": "docs/ui-conventions.md",
         "uses": [
@@ -1268,7 +1268,7 @@
     },
     {
       "id": "storage-dialog",
-      "name": "Feedback Storage",
+      "name": "Review Storage",
       "kind": "component",
       "purpose": "Inspect durable feedback and confirm project or global cleanup.",
       "source": "src/components/settings/storage-dialog.tsx",
@@ -1333,7 +1333,7 @@
         "composition": "src/components/settings/storage-dialog.tsx"
       },
       "selection": {
-        "useWhen": ["Inspect usage or clear saved feedback bundles."],
+        "useWhen": ["Inspect usage or clear saved reviews."],
         "avoidWhen": ["Change appearance."],
         "demoSource": "src/ux-demo/demos/settings/storage-dialog.tsx",
         "documentation": "docs/ui-conventions.md",
@@ -1729,7 +1729,7 @@
       "id": "storage-action",
       "name": "Storage Action",
       "kind": "component",
-      "purpose": "Open feedback storage settings from the Workbench.",
+      "purpose": "Open review storage settings from the Workbench.",
       "source": "src/components/settings/storage-action.tsx",
       "publicExports": [
         {
@@ -1782,7 +1782,7 @@
         "composition": "src/components/settings/storage-action.tsx"
       },
       "selection": {
-        "useWhen": ["Open feedback storage settings from the Workbench."],
+        "useWhen": ["Open review storage settings from the Workbench."],
         "avoidWhen": ["Delete or inspect feedback directly."],
         "uses": ["lucide-icon", "toolbar-control-group"],
         "demoSource": "src/ux-demo/demos/settings/storage-action.tsx",

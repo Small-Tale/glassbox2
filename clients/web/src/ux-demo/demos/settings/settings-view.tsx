@@ -14,7 +14,7 @@ const fields = {
   appearance: 'Color Scheme',
   ai: 'Code Guidance Topics',
   renderers: 'Diagram Formats',
-  storage: 'Saved Feedback',
+  storage: 'Saved Reviews',
 };
 
 export function SettingsViewDemo() {

@@ -2181,7 +2181,7 @@ test('GB2-JKAS6E GB2-CGPX0D keeps the review mounted behind the dedicated Settin
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
     await settings.waitFor();
     await review.getByRole('button', { name: 'Share Feedback', exact: true }).waitFor();
-    for (const name of ['Appearance', 'AI Settings', 'Diagram Renderers', 'Feedback Storage']) {
+    for (const name of ['Appearance', 'AI Settings', 'Diagram Renderers', 'Review Storage']) {
       assert.equal(await review.getByRole('button', { name, exact: true }).count(), 0, name);
     }
     await page.getByRole('button', { name: 'Choose Comparison', exact: true }).click();
@@ -2935,20 +2935,20 @@ test(
   },
 );
 
-// Feedback Storage uses a dedicated category and a modal confirmation for destructive actions.
+// Review Storage uses a dedicated category and a modal confirmation for destructive actions.
 test(
-  'Feedback Storage lists usage, confirms each cleanup scope and keeps open bundles',
+  'GB2-9RC6EJ Review Storage shows saved-review counts, confirms each cleanup scope, and keeps open reviews',
   { timeout: 60_000 },
   async () => {
     await withWorkbench(async (page, url, { repo }) => {
       const button = (name) => page.getByRole('button', { name, exact: true });
       const dialog = page.locator('.settings-view');
-      const confirmation = page.getByRole('alertdialog', { name: /^Clear (All Saved|Saved Project) Feedback\?$/u });
+      const confirmation = page.getByRole('alertdialog', { name: /^Clear (All Saved|Saved Project) Reviews\?$/u });
       await page.goto(url);
       await cancelInitialSource(page);
       const clearAll = dialog.getByRole('button', { name: 'Clear All', exact: true });
-      await openSetting(page, 'Feedback Storage');
-      await dialog.getByText('0 B · 0 bundles', { exact: true }).waitFor();
+      await openSetting(page, 'Review Storage');
+      await dialog.getByText('0 B · 0 reviews', { exact: true }).waitFor();
       assert(await clearAll.isDisabled());
       await closeSettings(dialog);
       await button('Choose Comparison').click();
@@ -2966,10 +2966,10 @@ test(
       await inspector.getByRole('button', { name: 'Add Comment', exact: true }).click();
       assert((await created).ok());
 
-      await openSetting(page, 'Feedback Storage');
-      await dialog.getByText('Saved Feedback', { exact: true }).waitFor();
+      await openSetting(page, 'Review Storage');
+      await dialog.getByText('Saved Reviews', { exact: true }).waitFor();
       await dialog.getByText('By Project', { exact: true }).waitFor();
-      const totals = dialog.getByText(/^\d+(\.\d+)? \w+ · 1 bundle$/);
+      const totals = dialog.getByText(/^\d+(\.\d+)? \w+ · 1 review$/);
       assert.equal(await totals.count(), 2);
       const refresh = dialog.locator('header').getByRole('button', { name: 'Refresh', exact: true });
       assert.equal(await refresh.locator('svg').count(), 1); // GB2-9F0ZA7
@@ -2983,7 +2983,7 @@ test(
       await dialog.getByText('Project locations', { exact: true }).click();
       for (const width of [1440, 940, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        await dialog.getByText('Bundles stay on disk until you clear them.').waitFor();
+        await dialog.getByText('Reviews stay on disk until you clear them.').waitFor();
         await page.evaluate(() => document.fonts.ready);
         await clearAll.click({ trial: true });
         assert.equal(await dialog.locator('footer').count(), 0);
@@ -3002,28 +3002,39 @@ test(
           `GB2-807KF5: the total and its Clear All action share a row ${geometry}`,
         );
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-        await capture(page, `GB2-807KF5-clear-all-summary-${width}`);
+        await capture(page, `GB2-9RC6EJ-storage-${width}`);
+      }
+      if (captures) {
+        await page.setViewportSize({ width: 2048, height: 1128 });
+        await clearAll.click({ trial: true });
+        await capture(page, 'GB2-9RC6EJ-storage-2048');
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.setViewportSize({ width: 940, height: 900 });
+        await clearAll.click({ trial: true });
+        await capture(page, 'GB2-9RC6EJ-storage-dark-940');
+        await page.emulateMedia({ colorScheme: 'light' });
+        await page.setViewportSize({ width: 1440, height: 900 });
       }
       await dialog.getByRole('button', { name: /^Clear Fieldnotes/ }).click();
-      await confirmation.getByText('Clear Saved Project Feedback?', { exact: true }).waitFor();
+      await confirmation.getByText('Clear Saved Project Reviews?', { exact: true }).waitFor();
       await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await dialog.getByText('Saved Feedback', { exact: true }).waitFor();
+      await dialog.getByText('Saved Reviews', { exact: true }).waitFor();
       await clearAll.click();
-      await confirmation.getByText('Clear All Saved Feedback?', { exact: true }).waitFor();
+      await confirmation.getByText('Clear All Saved Reviews?', { exact: true }).waitFor();
       assert.equal(await confirmation.getByRole('button', { name: 'Refresh', exact: true }).count(), 0);
       await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
       await totals.first().waitFor();
       await clearAll.click();
-      await confirmation.getByText('Clear All Saved Feedback?', { exact: true }).waitFor();
+      await confirmation.getByText('Clear All Saved Reviews?', { exact: true }).waitFor();
       await assertDialogInset(
         confirmation,
-        'Copied AI instructions for deleted bundles will stop working. Bundles open in Glassbox are kept.',
+        'Copied AI instructions for deleted reviews will stop working. Reviews open in Glassbox are kept.',
       );
-      await capture(page, 'GB2-807KF5-clear-all-confirmation-1440');
-      await confirmation.getByRole('button', { name: 'Clear Saved Feedback', exact: true }).click();
-      await dialog.getByText('Open Bundles Kept', { exact: true }).waitFor();
+      await capture(page, 'GB2-9RC6EJ-confirmation-1440');
+      await confirmation.getByRole('button', { name: 'Clear Saved Reviews', exact: true }).click();
+      await dialog.getByText('Open Reviews Kept', { exact: true }).waitFor();
       await closeSettings(dialog);
-      await openSetting(page, 'Feedback Storage');
+      await openSetting(page, 'Review Storage');
       await dialog.waitFor();
       await page.goBack();
       await dialog.waitFor({ state: 'hidden' });

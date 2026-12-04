@@ -136,7 +136,7 @@ export function createSettingsRuntime(root: HTMLElement) {
         {storageConfirmation === null ? null : (
           <DialogSurface
             id={storageConfirmationId}
-            label={scope?.kind === 'all' ? 'Clear All Saved Feedback?' : 'Clear Saved Project Feedback?'}
+            label={scope?.kind === 'all' ? 'Clear All Saved Reviews?' : 'Clear Saved Project Reviews?'}
             describedBy={`${storageId}-confirmation-details`}
             bodyInset="none"
             alert

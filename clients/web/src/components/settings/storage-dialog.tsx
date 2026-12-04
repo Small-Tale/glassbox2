@@ -21,7 +21,7 @@ import { formatBytes, type StorageState } from './storage-state.js';
 const device = deviceClass();
 
 function count(number: number) {
-  return `${number} ${number === 1 ? 'bundle' : 'bundles'}`;
+  return `${number} ${number === 1 ? 'review' : 'reviews'}`;
 }
 
 function projectName(project: string) {
@@ -56,19 +56,17 @@ export function renderStorageSettingsSection(
         Cancel
       </Button>
       <Button action={`${id}:delete`} tone="danger" loading={deleting} disabled={deleting}>
-        Clear Saved Feedback
+        Clear Saved Reviews
       </Button>
     </>
   ) : undefined;
   const content = (
     <List gap>
-      {error === '' ? null : (
-        <StateBanner tone="danger" urgency="alert" title="Feedback Storage Error" detail={error} />
-      )}
+      {error === '' ? null : <StateBanner tone="danger" urgency="alert" title="Review Storage Error" detail={error} />}
       {scope !== null ? (
         <>
           {layout === 'confirmation' ? null : (
-            <ListHeader label={scope.kind === 'all' ? 'Clear All Saved Feedback?' : 'Clear Saved Project Feedback?'} />
+            <ListHeader label={scope.kind === 'all' ? 'Clear All Saved Reviews?' : 'Clear Saved Project Reviews?'} />
           )}
           {scope.kind === 'project' ? (
             <ListInsetText>
@@ -81,12 +79,12 @@ export function renderStorageSettingsSection(
             </ListInsetText>
           ) : null}
           <Text id={`${id}-confirmation-details`} controlMargins="rl">
-            Copied AI instructions for deleted bundles will stop working. Bundles open in Glassbox are kept.
+            Copied AI instructions for deleted reviews will stop working. Reviews open in Glassbox are kept.
           </Text>
         </>
       ) : (
         <>
-          <ListHeader label="Saved Feedback" />
+          <ListHeader label="Saved Reviews" />
           {usage === null ? (
             <EmptyState
               busy={loading}
@@ -102,7 +100,7 @@ export function renderStorageSettingsSection(
                 </Button>
               </Row>
               <Text tone="quiet" controlMargins="rl">
-                Bundles stay on disk until you clear them.
+                Reviews stay on disk until you clear them.
               </Text>
             </>
           )}
@@ -174,7 +172,7 @@ export function renderStorageSettingsSection(
           {report.active_bundles > 0 ? (
             <StateBanner
               tone="info"
-              title="Open Bundles Kept"
+              title="Open Reviews Kept"
               detail={`Kept ${count(report.active_bundles)} open in Glassbox.`}
             />
           ) : null}
@@ -183,7 +181,7 @@ export function renderStorageSettingsSection(
               <StateBanner
                 tone="warning"
                 urgency="alert"
-                title="Some Bundles Could Not Be Cleared"
+                title="Some Reviews Could Not Be Cleared"
                 detail="Run cleanup again to retry."
               />
               {report.problems.map(({ bundle, message }) => (
@@ -214,7 +212,7 @@ export function StorageDialog({
     <DialogSurface
       id={id}
       className="feedback-storage"
-      label="Feedback Storage"
+      label="Review Storage"
       presentation={embedded ? 'embedded' : device.value.compact ? 'fullscreen' : 'modal'}
       preferredWidth={px(580)}
       bodyInset="none"

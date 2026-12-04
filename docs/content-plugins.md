@@ -14,7 +14,7 @@ into the workbench document.
 
 ## Renderer readiness
 
-Choose **Diagram Renderers** (the plug icon beside Feedback Storage) to see what the host can render with
+Choose **Diagram Renderers** (the plug icon beside Review Storage) to see what the host can render with
 (`HS2-Q9TXER`). The dialog reports the renderer, then each format:
 
 | Renderer | What it shows |

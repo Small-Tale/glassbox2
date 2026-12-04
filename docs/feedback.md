@@ -131,9 +131,8 @@ whole local store, including earlier bundles that contain only the Markdown
 handoff and its evidence.
 
 Use **feedback** for review comments, replies, and their evidence, including
-when sharing that material through Share Feedback. The storage settings
-currently use the labels **Feedback Storage** and **Saved Feedback**.
-`GB2-9RC6EJ` tracks updating those labels.
+when sharing that material through Share Feedback. Settings uses **Review
+Storage** for the category and **Saved Reviews** for its totals (`GB2-9RC6EJ`).
 
 The open comparison retains its editable discussions as files are switched.
 Each successful change publishes the current review to its stable local
@@ -242,7 +241,7 @@ The isolated real-store check can run with
 `cargo test -p glassbox-feedback real_hotsheet -- --ignored` when a
 current Hot Sheet 2 CLI is installed.
 
-## Feedback storage
+## Review storage
 
 Glassbox measures bundle counts and logical file bytes per project
 and across the local store (`HS2-D518Y2`). Reports include evidence,
@@ -260,9 +259,9 @@ resolving. A deletion marker keeps partially removed bundles visible to the next
 
 A filesystem lease protects each live bundle and is released when the
 writer exits. Only directories identified as Glassbox bundles are
-eligible for cleanup. Open **Settings** and select **Feedback Storage** to inspect
+eligible for cleanup. Open **Settings** and select **Review Storage** to inspect
 total and per-project usage (`GB2-YXSXAZ`). Choose **Refresh** to update the totals.
-Choose Clear All beside the Saved Feedback totals or select a project under By Project.
+Choose Clear All beside the Saved Reviews totals or select a project under By Project.
 Both actions confirm the cleanup scope and explain that affected copied instructions will stop working. Cleanup
 refreshes the totals and reports kept active bundles and any failed removals.
 Cancel leaves storage untouched.

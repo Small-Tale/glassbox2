@@ -142,8 +142,8 @@ The Hot Sheet delivery dialog groups project, ticket, review summary, and
 included feedback. Change and Recent are borderless brand-colored actions.
 The delivery and cancel controls stay in the dialog footer. See HS2-6DE0XA.
 
-The Feedback Storage dialog distinguishes usage, the selected deletion
-scope, and cleanup results. Clear All sits beside the Saved Feedback totals
+The Review Storage dialog distinguishes usage, the selected deletion
+scope, and cleanup results. Clear All sits beside the Saved Reviews totals
 (`GB2-807KF5`). The confirmation footer holds Cancel and the final cleanup action.
 The header has a Refresh icon when viewing usage (`GB2-9F0ZA7`). The header Close and Escape dismiss the dialog
 (`GB2-6J04FY`). See HS2-5TN81D.
@@ -166,7 +166,7 @@ pages).
   while the footer kept Kerf's own inset: the title, content and footer did not share an edge (`HS2-04T93G`).
   A `DialogSurface` with `bodyInset="none"` and a `List` body gives one edge for header, rows and footer with no
   CSS. Saved Reviews and Send to Hot Sheet 2 are `DialogSurface` dialogs
-  (`GB2-FRH9JJ`, `GB2-806ABB`). Feedback Storage uses an alert dialog for cleanup confirmation inside Settings
+  (`GB2-FRH9JJ`, `GB2-806ABB`). Review Storage uses an alert dialog for cleanup confirmation inside Settings
   (`GB2-JKAS6E`). Title, content and footer share one edge (`HS2-04T93G`).
 - **Rows are rows, text is `Text`, states are components.** A saved review is a `ListActionRow` with a trailing
   overflow `PopupMenu` whose "Delete…" entry has an icon; a row whose only action is the row itself (a storage

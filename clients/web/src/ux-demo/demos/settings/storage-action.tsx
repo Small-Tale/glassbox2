@@ -15,11 +15,11 @@ export function StorageActionDemo() {
       {focusedExamples({
         populated: (
           <>
-            <Toolbar label="Feedback Storage" trailing={<StorageAction id={id} />} />
+            <Toolbar label="Review Storage" trailing={<StorageAction id={id} />} />
             <Text role="status">{activated.value ? 'Open action dispatched.' : 'Ready.'}</Text>
           </>
         ),
-        overflow: <Toolbar label="Feedback Storage" trailing={<StorageAction id={id} />} />,
+        overflow: <Toolbar label="Review Storage" trailing={<StorageAction id={id} />} />,
         viewport: { width: 'compact' },
       })}
       {resetDemo(id)}
