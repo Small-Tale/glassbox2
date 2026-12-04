@@ -4393,6 +4393,17 @@ test(
           await button('Show Files').first().click();
         }
         await bar.waitFor();
+        if (width === 390) {
+          // GB2-EJ3NA6: a visible scrollbar can still be sliding with the rail's content.
+          await rail.evaluate(async (panel) => {
+            const sliding = panel
+              .getAnimations({ subtree: true })
+              .filter(
+                (animation) => animation instanceof CSSTransition && animation.transitionProperty === 'transform',
+              );
+            await Promise.allSettled(sliding.map((animation) => animation.finished));
+          });
+        }
         await port.hover();
         await port.evaluate((element) => (element.scrollTop = 0));
         const before = await measure();
