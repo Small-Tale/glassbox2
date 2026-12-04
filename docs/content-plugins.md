@@ -15,7 +15,16 @@ into the workbench document.
 ## Renderer readiness
 
 Choose **Diagram Renderers** (the plug icon beside Review Storage) to see what the host can render with
-(`HS2-Q9TXER`). The dialog reports the renderer, then each format:
+(`HS2-Q9TXER`). The dialog reports the renderer, then each format.
+
+Missing formats link to the upstream installation guide. Graphviz offers
+platform-specific packages in its [download guide](https://graphviz.org/download/).
+The [Mermaid CLI guide](https://github.com/mermaid-js/mermaid-cli) covers
+installing the CLI with Node.js and its browser dependency. Use the
+[PlantUML quick start](https://plantuml.com/starting) for Java and the JAR.
+On macOS, Glassbox offers optional Homebrew commands for Graphviz and Mermaid
+when Homebrew is in a standard installation location (`GB2-W6XE14`). Copy a
+command to run it yourself. Use the setup disclosure for explicit paths.
 
 | Renderer | What it shows |
 | --- | --- |

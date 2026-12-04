@@ -1421,12 +1421,14 @@
         "composition": "src/components/settings/renderer-dialog.tsx"
       },
       "selection": {
-        "useWhen": ["Check whether diagram previews can render and learn what a missing tool needs."],
+        "useWhen": ["Check whether diagram previews can render and find installation instructions for missing tools."],
         "avoidWhen": ["Install or run a renderer tool."],
         "demoSource": "src/ux-demo/demos/settings/renderer-dialog.tsx",
         "documentation": "docs/ui-conventions.md",
         "uses": [
+          "button",
           "content-item",
+          "disclosure",
           "empty-state",
           "list",
           "list-header",

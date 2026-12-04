@@ -203,6 +203,24 @@ test('GB2-JFHNMS the Appearance Choices catalog changes scheme and resets to Sys
   });
 });
 
+test('GB2-W6XE14 the renderer catalog copies only the requested install command', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('renderer-dialog');
+    const example = page.getByRole('region', { name: 'Local Adapter Needing Setup', exact: true });
+    const writes = [];
+    await page.exposeFunction('captureInstallCommand', (command) => writes.push(command));
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: window.captureInstallCommand } });
+    });
+    await example.getByText('Use Homebrew', { exact: true }).click();
+    await example.getByText('brew install mermaid-cli', { exact: true }).waitFor();
+    assert.deepEqual(writes, []);
+    await example.getByRole('button', { name: 'Copy Mermaid Install Command', exact: true }).click();
+    await example.getByText('Command copied.', { exact: true }).waitFor();
+    assert.deepEqual(writes, ['brew install mermaid-cli']);
+  });
+});
+
 test('GB2-JNTCQF AI Settings catalog renders full-width Code Guidance Topic rows', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-dialog');

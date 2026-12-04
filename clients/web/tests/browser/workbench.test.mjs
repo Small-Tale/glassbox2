@@ -4792,6 +4792,24 @@ test(
       for (const id of ['graphviz', 'mermaid', 'plantuml']) {
         await format(dialog, id).getByText('Needs a Renderer', { exact: true }).waitFor();
       }
+      for (const [name, href] of [
+        ['Graphviz', 'https://graphviz.org/download/'],
+        ['Mermaid', 'https://github.com/mermaid-js/mermaid-cli'],
+        ['PlantUML', 'https://plantuml.com/starting'],
+      ]) {
+        assert.equal(
+          await dialog.getByRole('link', { name: `Install ${name}`, exact: true }).getAttribute('href'),
+          href,
+        );
+      }
+      const graphvizGuide = 'https://graphviz.org/download/';
+      await page.context().route(graphvizGuide, (route) => route.fulfill({ body: 'Graphviz installation fixture' }));
+      const openedGuide = page.waitForEvent('popup');
+      await dialog.getByRole('link', { name: 'Install Graphviz', exact: true }).click();
+      const guide = await openedGuide;
+      await guide.getByText('Graphviz installation fixture').waitFor();
+      assert.equal(guide.url(), graphvizGuide);
+      await guide.close();
       await capture(page, 'renderers-none-1440');
       await closeSettings(dialog);
       await openSetting(page, 'Diagram Renderers');
@@ -4806,6 +4824,7 @@ test(
         await dialog.getByText('Custom Renderer', { exact: true }).waitFor();
         for (const id of ['graphviz', 'mermaid', 'plantuml']) {
           await format(dialog, id).getByText('Not Checked', { exact: true }).waitFor();
+          assert.equal(await format(dialog, id).getByRole('link').count(), 0);
         }
       },
       { renderer: true },
@@ -4829,6 +4848,8 @@ test(
         await format(dialog, 'mermaid').getByText('Mermaid CLI executable: not set up.', { exact: true }).waitFor();
         const location = dialog.getByText('Location', { exact: true });
         const mermaidSetup = format(dialog, 'mermaid').getByText('How to set this up', { exact: true });
+        const homebrew = format(dialog, 'mermaid').getByText('Use Homebrew', { exact: true });
+        const hasHomebrew = (await homebrew.count()) === 1;
         const checkAgain = dialog.locator('header').getByRole('button', { name: 'Check Again', exact: true });
         assert.equal(await checkAgain.locator('svg').count(), 1); // GB2-XQPTPS
         await page.evaluate(async () => {
@@ -4866,6 +4887,7 @@ test(
             geometry.disclosures.map(({ format, disclosure }) => [format, disclosure]),
             [
               [null, 'Location'],
+              ...(hasHomebrew ? [['mermaid', 'Use Homebrew']] : []),
               ['mermaid', 'How to set this up'],
               ['plantuml', 'How to set this up'],
             ],
@@ -4876,9 +4898,20 @@ test(
             assert(labelWidth > 0 && summaryWidth > 0, `the rendered edges have width: ${observed}`);
             assert(Math.abs(labelLeft - summaryLeft) <= 1, `the disclosure has one content inset: ${observed}`);
           }
-          await capture(page, `GB2-XQPTPS-renderer-toolbar-${width}`);
+          await capture(page, `GB2-W6XE14-guidance-${width}`);
         }
 
+        if (captures) {
+          await page.setViewportSize({ width: 2048, height: 1128 });
+          await format(dialog, 'mermaid').getByRole('link', { name: 'Install Mermaid', exact: true }).waitFor();
+          await capture(page, 'GB2-W6XE14-guidance-2048');
+          await page.emulateMedia({ colorScheme: 'dark' });
+          await page.setViewportSize({ width: 940, height: 900 });
+          await format(dialog, 'mermaid').getByRole('link', { name: 'Install Mermaid', exact: true }).waitFor();
+          await capture(page, 'GB2-W6XE14-guidance-dark-940');
+          await page.emulateMedia({ colorScheme: 'light' });
+          await page.setViewportSize({ width: 1440, height: 900 });
+        }
         await location.locator('..').focus();
         await page.keyboard.press('Enter');
         await dialog.getByText(tools(scratch).adapter, { exact: true }).waitFor();
@@ -4886,9 +4919,14 @@ test(
         await format(dialog, 'mermaid')
           .getByText('Set GLASSBOX_MERMAID_EXECUTABLE to the absolute path of the tool.', { exact: true })
           .waitFor();
-        await format(dialog, 'mermaid')
-          .getByText(/Install it from https:\/\/github\.com\/mermaid-js\/mermaid-cli/u)
-          .waitFor();
+        const installMermaid = format(dialog, 'mermaid').getByRole('link', { name: 'Install Mermaid', exact: true });
+        assert.equal(await installMermaid.getAttribute('href'), 'https://github.com/mermaid-js/mermaid-cli');
+        if (hasHomebrew) {
+          await homebrew.click();
+          await format(dialog, 'mermaid').getByText('brew install mermaid-cli', { exact: true }).waitFor();
+          await location.click();
+          await capture(page, 'GB2-W6XE14-homebrew-1440');
+        }
         await format(dialog, 'plantuml').getByText('PlantUML jar: file not found.', { exact: true }).waitFor();
         await format(dialog, 'plantuml').getByText('How to set this up', { exact: true }).click();
         const current = await format(dialog, 'plantuml')

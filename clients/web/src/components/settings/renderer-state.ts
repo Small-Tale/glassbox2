@@ -9,6 +9,7 @@ export type Format = {
   state: 'ready' | 'needs_setup' | 'unavailable' | 'unchecked';
   requirements: Requirement[];
   install: string;
+  install_command?: string;
 };
 export type Readiness = {
   renderer: { state: 'not_configured' | 'missing' | 'local' | 'custom'; variable: string; path?: string };

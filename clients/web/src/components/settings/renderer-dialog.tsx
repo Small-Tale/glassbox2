@@ -1,6 +1,8 @@
+import { Button } from '@kerfjs/ui/button';
 import { ContentItem } from '@kerfjs/ui/content-item';
 import { px } from '@kerfjs/ui/css-values';
 import { deviceClass } from '@kerfjs/ui/device-class';
+import { Disclosure } from '@kerfjs/ui/disclosure';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { List } from '@kerfjs/ui/list';
 import { ListHeader } from '@kerfjs/ui/list-header';
@@ -67,6 +69,31 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
             <ContentItem rootAttributes={{ 'data-renderer-format': format.id }}>
               <Text weight="strong" flush>{`${format.name} · ${format.extensions.join(', ')}`}</Text>
               <Text flush>{states[format.state]}</Text>
+              {format.state === 'needs_setup' || format.state === 'unavailable' ? (
+                <>
+                  <Text size="compact" flush>
+                    <a href={format.install} target="_blank" rel="noopener noreferrer">
+                      {`Install ${format.name}`}
+                    </a>
+                  </Text>
+                  {format.install_command === undefined ? null : (
+                    <Disclosure title="Use Homebrew" size="compact" appearance="embedded">
+                      <Text size="compact" font="monospace" wrap="anywhere" flush>
+                        {format.install_command}
+                      </Text>
+                      <Button
+                        action={`${id}:copy-command`}
+                        ariaLabel={`Copy ${format.name} Install Command`}
+                        emphasis="plain"
+                        size="compact"
+                        rootAttributes={{ 'data-copy-value': format.install_command }}
+                      >
+                        Copy Command
+                      </Button>
+                    </Disclosure>
+                  )}
+                </>
+              ) : null}
               {format.requirements.map((requirement) => (
                 <>
                   <Text tone="quiet" size="compact" wrap="anywhere" flush>
@@ -83,9 +110,6 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
                       })}
                 </>
               ))}
-              {format.state === 'needs_setup' ? (
-                <Text tone="quiet" size="compact" wrap="anywhere" flush>{`Install it from ${format.install}`}</Text>
-              ) : null}
             </ContentItem>
           ))}
           <Text tone="quiet" controlMargins="rl">
@@ -145,9 +169,12 @@ export function wireRendererDialog(root: HTMLElement, id: string, state: Rendere
         openDialog(modal);
       }
       if (action === `${id}:refresh`) void state.refresh();
-      if (action === `${id}:copy`) {
+      if (action === `${id}:copy` || action === `${id}:copy-command`) {
         const value = event.target.closest<HTMLElement>('[data-copy-value]')?.dataset.copyValue;
-        if (value !== undefined) void copyText(value).then((message) => (state.copied.value = message));
+        if (value !== undefined) {
+          const what = action === `${id}:copy-command` ? 'Command' : 'Path';
+          void copyText(value, what).then((message) => (state.copied.value = message));
+        }
       }
     },
     { signal: controller.signal },

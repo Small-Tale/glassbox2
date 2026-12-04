@@ -38,6 +38,8 @@ struct Format {
     state: &'static str,
     requirements: Vec<Requirement>,
     install: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    install_command: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -52,6 +54,7 @@ struct Requirement {
 
 struct Environment {
     renderer: Option<OsString>,
+    homebrew: bool,
     variables: Vec<(&'static str, Option<OsString>)>,
 }
 
@@ -107,6 +110,7 @@ fn readiness(environment: &Environment) -> Readiness {
             &[".dot", ".gv"][..],
             vec![("Graphviz dot executable", "GLASSBOX_GRAPHVIZ_EXECUTABLE")],
             "https://graphviz.org/download/",
+            Some("brew install graphviz"),
         ),
         (
             "mermaid",
@@ -114,6 +118,7 @@ fn readiness(environment: &Environment) -> Readiness {
             &[".mmd", ".mermaid"][..],
             vec![("Mermaid CLI executable", "GLASSBOX_MERMAID_EXECUTABLE")],
             "https://github.com/mermaid-js/mermaid-cli",
+            Some("brew install mermaid-cli"),
         ),
         (
             "plantuml",
@@ -123,11 +128,12 @@ fn readiness(environment: &Environment) -> Readiness {
                 ("Java executable", "GLASSBOX_JAVA_EXECUTABLE"),
                 ("PlantUML jar", "GLASSBOX_PLANTUML_JAR"),
             ],
-            "https://plantuml.com/download",
+            "https://plantuml.com/starting",
+            None,
         ),
     ]
     .into_iter()
-    .map(|(id, name, extensions, needs, install)| {
+    .map(|(id, name, extensions, needs, install, homebrew_command)| {
         let requirements: Vec<Requirement> = needs
             .into_iter()
             .map(|(label, variable)| requirement(environment, label, variable))
@@ -149,6 +155,7 @@ fn readiness(environment: &Environment) -> Readiness {
                 requirements
             },
             install,
+            install_command: homebrew_command.filter(|_| environment.homebrew),
         }
     })
     .collect();
@@ -172,6 +179,10 @@ fn is_local_adapter(path: &Path) -> bool {
 pub(crate) async fn report() -> Response {
     let environment = Environment {
         renderer: std::env::var_os(RENDERER),
+        homebrew: cfg!(target_os = "macos")
+            && ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
+                .into_iter()
+                .any(|path| Path::new(path).is_file()),
         variables: [
             "GLASSBOX_GRAPHVIZ_EXECUTABLE",
             "GLASSBOX_MERMAID_EXECUTABLE",
@@ -195,6 +206,7 @@ mod tests {
     fn environment(renderer: Option<&Path>, tools: &[(&'static str, &Path)]) -> Environment {
         Environment {
             renderer: renderer.map(|path| path.as_os_str().to_owned()),
+            homebrew: false,
             variables: [
                 "GLASSBOX_GRAPHVIZ_EXECUTABLE",
                 "GLASSBOX_MERMAID_EXECUTABLE",
@@ -224,6 +236,30 @@ mod tests {
         let path = directory.join(name);
         std::fs::write(&path, b"x").unwrap();
         path
+    }
+
+    #[test]
+    fn homebrew_commands_are_available_only_for_detected_homebrew() {
+        let mut environment = environment(None, &[]);
+        let without_homebrew = readiness(&environment);
+        assert!(
+            without_homebrew
+                .formats
+                .iter()
+                .all(|format| format.install_command.is_none())
+        );
+
+        environment.homebrew = true;
+        let with_homebrew = readiness(&environment);
+        assert_eq!(
+            format(&with_homebrew, "graphviz").install_command,
+            Some("brew install graphviz")
+        );
+        assert_eq!(
+            format(&with_homebrew, "mermaid").install_command,
+            Some("brew install mermaid-cli")
+        );
+        assert_eq!(format(&with_homebrew, "plantuml").install_command, None);
     }
 
     #[test]

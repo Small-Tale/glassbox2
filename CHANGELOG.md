@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Link to official renderer installation guides and offer Homebrew commands in Settings (`GB2-W6XE14`).
 - Explain why AI provider options are missing in Settings (`GB2-VKSE5E`).
 - Preview System, Light, and Dark using the Glassbox Workbench (`GB2-JFHNMS`).
 - Put Appearance under General in Settings (`GB2-8S6WPV`).

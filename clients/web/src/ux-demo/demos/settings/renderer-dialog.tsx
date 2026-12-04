@@ -3,13 +3,24 @@ import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 import { RendererDialog, wireRendererDialog } from '../../../components/settings/renderer-dialog.js';
 import { createRendererState, type Readiness } from '../../../components/settings/renderer-state.js';
 
-const format = (id: string, name: string, extensions: string[], state: Readiness['formats'][number]['state']) => ({
+const installation = {
+  graphviz: 'https://graphviz.org/download/',
+  mermaid: 'https://github.com/mermaid-js/mermaid-cli',
+  plantuml: 'https://plantuml.com/starting',
+};
+
+const format = (
+  id: keyof typeof installation,
+  name: string,
+  extensions: string[],
+  state: Readiness['formats'][number]['state'],
+) => ({
   id,
   name,
   extensions,
   state,
   requirements: [],
-  install: '',
+  install: installation[id],
 });
 
 const adapter = '/opt/glassbox/glassbox-render-local';
@@ -31,7 +42,7 @@ const fixtures: { id: string; label: string; readiness: Readiness }[] = [
           requirements: [
             { label: 'Mermaid CLI executable', variable: 'GLASSBOX_MERMAID_EXECUTABLE', state: 'unset' as const },
           ],
-          install: 'https://github.com/mermaid-js/mermaid-cli',
+          install_command: 'brew install mermaid-cli',
         },
         {
           ...format('plantuml', 'PlantUML', ['.puml', '.plantuml'], 'needs_setup'),
@@ -48,7 +59,6 @@ const fixtures: { id: string; label: string; readiness: Readiness }[] = [
               path: '/opt/plantuml/plantuml.jar',
             },
           ],
-          install: 'https://plantuml.com/download',
         },
       ],
     },
