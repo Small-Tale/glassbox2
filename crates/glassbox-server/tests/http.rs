@@ -405,19 +405,16 @@ fn discussion_publishes_edits_replies_and_attachments_and_rejects_stale_anchors(
     let (status, updated_instruction) = prepare();
     assert_eq!(status, "HTTP/1.1 200");
     assert_eq!(updated_instruction, first_instruction);
-    assert_eq!(
-        std::fs::read_dir(directory.path().join("feedback"))
-            .unwrap()
-            .count(),
-        1
-    );
-    let stored = std::fs::read_dir(directory.path().join("feedback"))
+    let bundles: Vec<_> = std::fs::read_dir(directory.path().join("feedback"))
         .unwrap()
-        .next()
-        .unwrap()
-        .unwrap()
-        .path();
-    let markdown = std::fs::read_to_string(stored.join("review.md")).unwrap();
+        .map(|entry| entry.unwrap())
+        .filter(|entry| {
+            entry.file_type().unwrap().is_dir()
+                && entry.file_name().to_string_lossy().starts_with("review-")
+        })
+        .collect();
+    assert_eq!(bundles.len(), 1);
+    let markdown = std::fs::read_to_string(bundles[0].path().join("review.md")).unwrap();
     assert!(
         markdown.contains("First")
             && markdown.contains("Second")
