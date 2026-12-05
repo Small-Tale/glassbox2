@@ -5308,7 +5308,7 @@ test(
         await format(dialog, 'graphviz').getByText('Ready', { exact: true }).waitFor();
         await format(dialog, 'mermaid').getByText('Needs Setup', { exact: true }).waitFor();
         await format(dialog, 'mermaid').getByText('Mermaid CLI executable: not set up.', { exact: true }).waitFor();
-        const location = dialog.getByText('Location', { exact: true });
+        const location = dialog.locator('summary').filter({ hasText: /^Location$/u });
         const mermaidSetup = format(dialog, 'mermaid').getByText('How to set this up', { exact: true });
         const homebrew = format(dialog, 'mermaid').getByText('Use Homebrew', { exact: true });
         const hasHomebrew = (await homebrew.count()) === 1;
@@ -5374,7 +5374,9 @@ test(
           await page.emulateMedia({ colorScheme: 'light' });
           await page.setViewportSize({ width: 1440, height: 900 });
         }
-        await location.locator('..').focus();
+        // GB2-84X56Y: the native summary owns focus even when its title is nested.
+        await location.focus();
+        assert(await location.evaluate((summary) => summary === document.activeElement));
         await page.keyboard.press('Enter');
         await dialog.getByText(tools(scratch).adapter, { exact: true }).waitFor();
         await mermaidSetup.click();
