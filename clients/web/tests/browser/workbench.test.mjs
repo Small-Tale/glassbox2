@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 import { chromium, webkit } from 'playwright';
 
@@ -116,6 +117,25 @@ async function openSetting(page, category) {
   }
   await view.getByRole('heading', { name: category, exact: true }).waitFor();
   return view;
+}
+
+/**
+ * Waits until AI Settings autosave has written `expected` (GB2-F9EGVV). Each pass arms the next
+ * PUT waiter before reading the file, so a write that lands between the two is never missed.
+ */
+async function persistedAnalysis(page, settings, expected) {
+  for (;;) {
+    const next = page.waitForResponse(
+      (response) => response.url().endsWith('/api/v1/settings/analysis') && response.request().method() === 'PUT',
+      { timeout: 10_000 },
+    );
+    const current = JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8').catch(() => '{}')).analysis;
+    if (isDeepStrictEqual(current, expected)) {
+      next.catch(() => undefined);
+      return;
+    }
+    assert((await next).ok());
+  }
 }
 
 async function closeSettings(view) {
@@ -2516,8 +2536,8 @@ test('GB2-JFHNMS Glassbox theme previews switch, persist and keep fitting the Wo
   });
 });
 
-test('GB2-JKAS6E an earlier AI save cannot close a new Settings visit', async () => {
-  await withWorkbench(async (page, url) => {
+test('GB2-JKAS6E GB2-F9EGVV a slow AI autosave survives leaving Settings and never navigates', async () => {
+  await withWorkbench(async (page, url, _paths, settings) => {
     let release;
     const held = new Promise((resolve) => {
       release = resolve;
@@ -2537,19 +2557,29 @@ test('GB2-JKAS6E an earlier AI save cannot close a new Settings visit', async ()
       await page.goto(url);
       await cancelInitialSource(page);
       const view = await openSetting(page, 'AI Settings');
-      const save = view.getByRole('button', { name: 'Save', exact: true });
+      const architecture = view.getByRole('checkbox', { name: 'Architecture', exact: true });
+      assert.equal(await view.getByRole('button', { name: 'Save', exact: true }).count(), 0);
+      assert.equal(await view.getByRole('button', { name: 'Cancel', exact: true }).count(), 0);
       const done = page.waitForResponse(
         (response) => response.url().endsWith('/api/v1/settings/analysis') && response.request().method() === 'PUT',
       );
-      await save.click();
+      await architecture.uncheck();
       await saving;
       await page.goBack();
       await view.waitFor({ state: 'hidden' });
       await openSetting(page, 'AI Settings');
       release();
       assert((await done).ok());
-      await save.click({ trial: true });
+      // The new visit re-reads only after the held write, so it shows the saved choice.
+      await architecture.waitFor();
+      assert(!(await architecture.isChecked()));
       assert(await view.isVisible());
+      assert.deepEqual(JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8')).analysis.guidance_topics, [
+        'dependencies',
+        'error_handling',
+        'performance',
+        'testing',
+      ]);
     } finally {
       release();
     }
@@ -2641,15 +2671,7 @@ test('GB2-RSB3JP AI Settings persists ordered approved backups under a default',
         await selector.click();
         await view.getByRole('option', { name, exact: true }).click();
       };
-      const save = async () => {
-        const completed = page.waitForResponse(
-          (response) => response.url().endsWith('/api/v1/settings/analysis') && response.request().method() === 'PUT',
-        );
-        await view.getByRole('button', { name: 'Save', exact: true }).click();
-        assert((await completed).ok());
-        await view.waitFor({ state: 'hidden' });
-        return JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8')).analysis;
-      };
+      const allTopics = ['architecture', 'dependencies', 'error_handling', 'performance', 'testing'];
       await selector.waitFor();
       // GB2-NH3MXH: every detected provider is listed with no approval, and the first is the default.
       await backups.waitFor();
@@ -2693,17 +2715,21 @@ test('GB2-RSB3JP AI Settings persists ordered approved backups under a default',
         await choice('Beta Fixture').click({ trial: true });
         await capture(page, 'GB2-RSB3JP-backups-dark-940');
       }
-      assert.deepEqual((await save()).backup_providers, ['backup-beta', 'backup-alpha']);
+      // GB2-F9EGVV: each choice saved itself; a new page load proves the order persisted.
+      await persistedAnalysis(page, settings, {
+        provider: 'desktop',
+        model: null,
+        backup_providers: ['backup-beta', 'backup-alpha'],
+        guidance_topics: allTopics,
+      });
+      await page.goto(url);
+      await cancelInitialSource(page);
       await openSetting(page, 'AI Settings');
       await choice('Beta Fixture').waitFor();
       await assertOrder();
       await select('Disabled');
       await backups.waitFor({ state: 'hidden' });
-      assert.deepEqual(await save(), {
-        provider: null,
-        model: null,
-        guidance_topics: ['architecture', 'dependencies', 'error_handling', 'performance', 'testing'],
-      });
+      await persistedAnalysis(page, settings, { provider: null, model: null, guidance_topics: allTopics });
     },
     { provider: 'with-backups' },
   );
@@ -2809,8 +2835,9 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
         assert.equal(await testing.isChecked(), checked);
         assert(await testing.evaluate((input) => input === document.activeElement));
       }
-      await page.keyboard.press(keyboardTab);
-      assert(await button('Cancel').evaluate((cancel) => cancel === document.activeElement));
+      // GB2-F9EGVV: AI Settings saves each change, so it has no Save or Cancel.
+      assert.equal(await button('Save').count(), 0);
+      assert.equal(await button('Cancel').count(), 0);
 
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
@@ -2839,28 +2866,21 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
         await capture(page, `ai-settings-${width}`);
         await capture(page, `GB2-JNTCQF-topics-workbench-${index}-${width}`);
       }
-      await button('Save').click();
-      await settingsDialog.waitFor({ state: 'hidden' });
-      assert.deepEqual(JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8')).analysis, {
-        provider: 'desktop',
-        model: 'fixture',
-        guidance_topics: ['testing'],
-      });
+      const saved = { provider: 'desktop', model: 'fixture', guidance_topics: ['testing'] };
+      await persistedAnalysis(page, settings, saved);
       assert(!requests.includes('/api/v1/review/analysis'));
 
-      await page.reload();
+      // A new visit shows the saved choices; an edit after it saves itself too, then is undone.
+      await page.goto(url);
       await cancelInitialSource(page);
       await openSetting(page, 'AI Settings');
       await combo('Model').waitFor();
       assert(await testing.isChecked());
       await testing.uncheck();
-      assert(!(await testing.isChecked()));
-      await button('Cancel').click();
-      await settingsDialog.waitFor({ state: 'hidden' });
-      await openSetting(page, 'AI Settings');
-      await combo('Model').waitFor();
-      assert(await testing.isChecked());
-      await button('Cancel').click();
+      await persistedAnalysis(page, settings, { ...saved, guidance_topics: [] });
+      await testing.check();
+      await persistedAnalysis(page, settings, saved);
+      await button('Settings').click();
       await settingsDialog.waitFor({ state: 'hidden' });
       await button('Choose Comparison').click();
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);

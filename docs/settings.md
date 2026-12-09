@@ -34,7 +34,10 @@ The host accepts `GLASSBOX_SETTINGS_DIRECTORY` to use a separate store,
 including during isolated desktop and browser verification.
 
 The **AI Settings** section saves a provider, a model choice,
-ordered backups, and Code Guidance topics in the same file (`HS2-ZVZGNM`). These fields and
+ordered backups, and Code Guidance topics in the same file (`HS2-ZVZGNM`). Each change saves
+itself as you make it, so the section has no Save or Cancel (`GB2-F9EGVV`). Changes made while
+a save is in flight are saved next, newest last, and a failed save shows an error, keeps your
+choices on screen, and retries with your next change. These fields and
 appearance are updated independently using the shared lock. Before a choice
 is saved, the default is the launch provider, then installed Claude Code,
 then the first detected provider (`GB2-NH3MXH`). Selecting Disabled
@@ -45,9 +48,8 @@ and cache behavior.
 
 In **Code Guidance Topics**, each row has a leading checkbox and toggles
 when you click anywhere in the row or press Space on the focused checkbox.
-Until you save a selection, every topic is selected (`GB2-4Y32Y4`); a saved
-empty selection stays empty.
-Save applies the selection and Cancel discards edits (`GB2-JNTCQF`).
+Each toggle saves immediately (`GB2-JNTCQF`, `GB2-F9EGVV`). Until a selection
+is saved, every topic is selected (`GB2-4Y32Y4`); a saved empty selection stays empty.
 
 Review Storage shows saved review counts and project usage. Its [retention
 policy](feedback.md#review-storage) defaults to the 50 most recent reviews for

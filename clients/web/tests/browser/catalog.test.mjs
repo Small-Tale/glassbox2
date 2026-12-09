@@ -171,6 +171,19 @@ test('GB2-Q4G2JE the analysis specimen shows an icon next to the provider path',
   });
 });
 
+test('GB2-F9EGVV the AI Settings autosave error specimen keeps the draft and reports the failure', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('analysis-settings-dialog');
+    const example = page.getByRole('region', { name: 'Autosave Error', exact: true });
+    const testing = example.getByRole('checkbox', { name: 'Testing', exact: true });
+    assert.equal(await example.getByRole('button', { name: 'Save', exact: true }).count(), 0);
+    assert(await testing.isChecked());
+    await testing.uncheck();
+    await example.getByText('Could not save AI settings. Change a setting to try again.').waitFor();
+    assert(!(await testing.isChecked()));
+  });
+});
+
 test('GB2-JKAS6E the Settings View catalog selects categories and returns to its launcher', async () => {
   await withCatalog(async (page, visit) => {
     await visit('settings-view');

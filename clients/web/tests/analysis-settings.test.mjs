@@ -28,11 +28,10 @@ test('a late model list cannot change another provider or an explicit disable', 
   state.chooseModel('new-model');
   state.chooseTopic('testing', true);
   state.chooseTopic('testing', true);
-  assert(await state.save());
+  await state.settled();
   assert.deepEqual(saved, { provider: 'secondary', model: 'new-model', guidance_topics: ['testing'] });
   state.chooseProvider(null);
   state.chooseTopic('testing', false);
-  await state.save();
   await state.refresh();
   assert.deepEqual(state.draft.value, { provider: null, model: null, guidance_topics: [] });
 });
@@ -60,4 +59,78 @@ test('GB2-RSB3JP preserves approved backup order and clears it when analysis is 
   state.chooseProvider(null);
   state.chooseBackup('secondary', true);
   assert.equal(state.draft.value.backup_providers, undefined);
+});
+
+function autosaveFixture() {
+  const providers = ['local', 'secondary'].map((id) => ({ id, name: id, executable: `/${id}` }));
+  const writes = [];
+  const state = createAnalysisSettingsState(
+    async () => ({
+      providers,
+      provider_setup: 'available',
+      preferences: writes.at(-1)?.prefs ?? { provider: 'local', model: null, guidance_topics: [] },
+    }),
+    async () => [],
+    (prefs) => {
+      const gate = Promise.withResolvers();
+      writes.push({ prefs, gate });
+      return gate.promise;
+    },
+  );
+  return { state, writes };
+}
+
+test('GB2-F9EGVV each change saves itself and the newest draft wins', async () => {
+  const { state, writes } = autosaveFixture();
+  state.chooseTopic('testing', true);
+  assert.equal(writes.length, 0, 'nothing saves before the settings are read');
+  await state.refresh();
+  state.chooseTopic('testing', true);
+  assert.equal(writes.length, 1);
+  assert.equal(state.saving.value, true);
+  // Changes during a write queue one write of the newest draft, not one per change.
+  state.chooseTopic('architecture', true);
+  state.chooseProvider('secondary');
+  state.chooseTopic('testing', true);
+  assert.equal(writes.length, 1);
+  writes[0].gate.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[1].prefs, {
+    provider: 'secondary',
+    model: null,
+    guidance_topics: ['architecture', 'testing'],
+  });
+  writes[1].gate.resolve();
+  await state.settled();
+  assert.equal(state.saving.value, false);
+  assert.equal(writes.length, 2, 'an unchanged choice does not save again');
+});
+
+test('GB2-F9EGVV a failed save keeps the draft, shows the error, and the next change retries', async () => {
+  const { state, writes } = autosaveFixture();
+  await state.refresh();
+  state.chooseTopic('performance', true);
+  writes[0].gate.reject(new Error('disk full'));
+  await state.settled();
+  assert.match(state.error.value, /disk full/u);
+  assert.deepEqual(state.draft.value.guidance_topics, ['performance']);
+  state.chooseTopic('testing', true);
+  writes[1].gate.resolve();
+  await state.settled();
+  assert.equal(state.error.value, '');
+  assert.deepEqual(writes[1].prefs.guidance_topics, ['performance', 'testing']);
+});
+
+test('GB2-F9EGVV a re-read waits for pending saves so it cannot restore an older draft', async () => {
+  const { state, writes } = autosaveFixture();
+  await state.refresh();
+  state.chooseTopic('dependencies', true);
+  const reread = state.refresh();
+  assert.equal(state.pending.value, 'settings');
+  writes[0].gate.resolve();
+  await reread;
+  assert.deepEqual(state.draft.value.guidance_topics, ['dependencies']);
+  assert.equal(state.pending.value, null);
 });

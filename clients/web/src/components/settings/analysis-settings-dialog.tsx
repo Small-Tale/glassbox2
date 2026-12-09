@@ -14,7 +14,7 @@ import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { Row } from '@kerfjs/ui/row';
 import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
-import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
+import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
 import { Copy, RefreshCw } from 'lucide';
 
@@ -29,7 +29,6 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
   const pending = state.pending.value;
   const models = state.models.value ?? [];
   const approved = view?.providers.find((provider) => provider.id === draft.provider);
-  const saving = pending === 'save';
   const modelChoices = models.includes(draft.model ?? '') || draft.model === null ? models : [draft.model, ...models];
   const unavailable = draft.provider !== null && approved === undefined;
   const backups = draft.backup_providers ?? [];
@@ -47,16 +46,6 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
             .filter((id) => !view.providers.some((provider) => provider.id === id))
             .map((value) => ({ value, label: 'Unavailable Backup' })),
         ];
-  const footer = (
-    <>
-      <Button action={`${id}:cancel`} emphasis="secondary" disabled={saving}>
-        Cancel
-      </Button>
-      <Button action={`${id}:save`} loading={saving} disabled={pending !== null || view === null || unavailable}>
-        Save
-      </Button>
-    </>
-  );
   const content = (
     <List gap rootAttributes={{ 'data-analysis-settings': id }}>
       {state.error.value === '' ? null : (
@@ -70,7 +59,6 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
               name="analysis-provider"
               label="Default Provider"
               value={draft.provider ?? ''}
-              disabled={saving}
               choices={[
                 { value: '', label: 'Disabled' },
                 ...view.providers.map(({ id, name }) => ({ value: id, label: name })),
@@ -123,7 +111,7 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
                   name="analysis-model"
                   label="Model"
                   value={draft.model ?? ''}
-                  disabled={saving || pending === 'models'}
+                  disabled={pending === 'models'}
                   choices={[
                     { value: '', label: 'Provider Default' },
                     ...modelChoices.map((model) => ({ value: model, label: model })),
@@ -152,7 +140,6 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
                 appearance="list-row"
                 choices={backupChoices}
                 value={backups}
-                disabled={saving}
                 hint="Glassbox tries backups in the order you select them."
               />
             </ListInsetControl>
@@ -164,14 +151,13 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
               appearance="list-row"
               choices={guidanceTopics.map(({ label, value }) => ({ label, value }))}
               value={draft.guidance_topics}
-              disabled={saving}
             />
           </ListInsetControl>
         </>
       )}
     </List>
   );
-  return { content, footer };
+  return { content };
 }
 
 export function AnalysisSettingsDialog({
@@ -193,19 +179,14 @@ export function AnalysisSettingsDialog({
       preferredWidth={px(560)}
       bodyInset="none"
       rootAttributes={{ 'data-key': id, 'data-analysis-settings': id }}
-      footer={section.footer}
     >
       {section.content}
     </DialogSurface>
   );
 }
 
-export function wireAnalysisSettingsDialog(
-  root: HTMLElement,
-  id: string,
-  state: AnalysisSettingsState,
-  capturePageClose?: () => () => void,
-) {
+/** Wires AI Settings controls. Each change saves itself, so there is no Save or Cancel (GB2-F9EGVV). */
+export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state: AnalysisSettingsState) {
   const controller = new AbortController();
   const { signal } = controller;
   const dialog = () => root.querySelector<HTMLDialogElement>(`dialog#${CSS.escape(id)}`);
@@ -215,26 +196,14 @@ export function wireAnalysisSettingsDialog(
       if (!(event.target instanceof Element)) return;
       const action = event.target.closest<HTMLElement>('[data-action]')?.dataset.action;
       const modal = dialog();
-      const close =
-        modal === null
-          ? capturePageClose?.()
-          : () => {
-              closeDialog(modal);
-            };
       if (action === `${id}:open` && modal !== null) {
         void state.refresh();
         openDialog(modal);
       }
-      if (action === `${id}:cancel` && state.pending.value !== 'save') close?.();
       if (action === `${id}:models`) void state.loadModels();
       if (action === `${id}:copy`) {
         const value = event.target.closest<HTMLElement>('[data-copy-value]')?.dataset.copyValue;
         if (value !== undefined) void copyText(value).then((message) => (state.copied.value = message));
-      }
-      if (action === `${id}:save`) {
-        void state.save().then((saved) => {
-          if (saved) close?.();
-        });
       }
     },
     { signal },
@@ -259,13 +228,6 @@ export function wireAnalysisSettingsDialog(
       const value = target.value || null;
       if (target.getAttribute('name') === 'analysis-provider') state.chooseProvider(value);
       if (target.getAttribute('name') === 'analysis-model') state.chooseModel(value);
-    },
-    { signal },
-  );
-  root.addEventListener(
-    'kui-request-close',
-    (event) => {
-      if (event.target === dialog() && state.pending.value === 'save') event.preventDefault();
     },
     { signal },
   );

@@ -82,14 +82,12 @@ export function createSettingsRuntime(root: HTMLElement, reviewModeActions: Read
       });
     }
   });
-  let sectionVisit = 0;
   const settingsNavigation = wireSettingsView(
     root,
     settingsViewId,
     settingsView,
     (category) => {
-      sectionVisit++;
-      if (category === 'ai' && analysisSettings.pending.value !== 'save') void analysisSettings.refresh();
+      if (category === 'ai') void analysisSettings.refresh();
       if (category === 'renderers') void renderers.refresh();
       if (category === 'storage') {
         storage.confirm(null);
@@ -103,12 +101,7 @@ export function createSettingsRuntime(root: HTMLElement, reviewModeActions: Read
     settingsActions.appearance,
     (value) => void appearance.choose(value),
   );
-  const stopAnalysis = wireAnalysisSettingsDialog(root, analysisSettingsId, analysisSettings, () => {
-    const startedVisit = sectionVisit;
-    return () => {
-      if (sectionVisit === startedVisit && settingsView.category.value === 'ai') settingsNavigation.close();
-    };
-  });
+  const stopAnalysis = wireAnalysisSettingsDialog(root, analysisSettingsId, analysisSettings);
   const stopRenderers = wireRendererDialog(root, rendererId, renderers);
   const stopStorage = wireStorageDialog(root, storageId, storage, storageConfirmationId);
   void appearance.load();

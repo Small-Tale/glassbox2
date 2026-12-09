@@ -47,6 +47,12 @@ const fixtures = [
     read: () => Promise.reject(new Error('AI settings are temporarily unavailable.')),
   },
   {
+    id: `${id}-save-error`,
+    label: 'Autosave Error',
+    read: fixtureRead([provider]),
+    write: () => Promise.reject(new Error('Could not save AI settings. Change a setting to try again.')),
+  },
+  {
     id: `${id}-overflow`,
     label: 'Long Provider Name',
     read: fixtureRead([
@@ -61,10 +67,12 @@ const fixtures = [
       return { ...view, preferences: preferences ?? view.preferences };
     },
     () => Promise.resolve(['Standard', 'Compact']),
-    (value) => {
-      preferences = value;
-      return Promise.resolve();
-    },
+    'write' in fixture
+      ? fixture.write
+      : (value) => {
+          preferences = value;
+          return Promise.resolve();
+        },
   );
   return { ...fixture, state };
 });
