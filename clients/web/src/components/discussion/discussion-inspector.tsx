@@ -355,6 +355,16 @@ export function wireDiscussion(
 ) {
   const controller = new AbortController();
   const { signal } = controller;
+  // GB2-6W6YAX: a new comment's field takes focus as soon as it renders, ready for typing.
+  const startComment = async (anchor: Anchor) => {
+    const opened = state.showAdd(anchor);
+    showInspector();
+    await opened;
+    if (state.adding.peek() !== anchor) return;
+    requestAnimationFrame(() => {
+      root.querySelector<HTMLTextAreaElement>('textarea[name="discussion-text"]')?.focus();
+    });
+  };
   root.addEventListener(
     'input',
     (event) => {
@@ -450,10 +460,7 @@ export function wireDiscussion(
       const [kind, first, second] = action.split(':');
       if (kind === 'discussion-add' && (first === 'before' || first === 'after')) {
         const anchor = anchorFor(first, Number(second));
-        if (anchor !== undefined) {
-          void state.showAdd(anchor);
-          showInspector();
-        }
+        if (anchor !== undefined) void startComment(anchor);
       }
       if (kind === 'discussion-show') {
         void state.showThread(Number(first));
@@ -470,10 +477,7 @@ export function wireDiscussion(
       }
       if (kind === 'discussion-whole-image' && (first === 'before' || first === 'after')) {
         const wholeImage = images?.wholeImage(first);
-        if (wholeImage !== undefined) {
-          void state.showAdd(wholeImage);
-          showInspector();
-        }
+        if (wholeImage !== undefined) void startComment(wholeImage);
       }
       if (kind === 'discussion-relocate') void state.suggestRelocation();
       if (kind === 'discussion-relocate-dismiss') state.dismissRelocation();

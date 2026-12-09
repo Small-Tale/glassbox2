@@ -44,7 +44,8 @@ edits, scoped attachments, and JSON recovery.
 
 ## Inline discussion
 
-In text comparisons, use the comment action on a before or after line.
+In text comparisons, use the comment action on a before or after line. The
+new comment's field takes focus as it opens, so you can type at once (`GB2-6W6YAX`).
 Inline previews show each thread’s author, category or AI tags, opening
 message, and first reply. The Inspector opens the selected thread and
 shows the complete reply chain. Reviewer comments autosave after editing.
@@ -65,13 +66,13 @@ is at most 25 MB. Nothing else is previewed or opened, including SVG, HTML, text
 renamed file (a PNG named `.jpg`) is not verified. The thread view reports `preview` (`image` or `pdf`) and `openable`
 for each attachment so the client never guesses.
 
-| Attachment | What the Inspector shows | Actions |
-| --- | --- | --- |
-| Verified image | A thumbnail loaded from the host | Enlarge Preview, Shrink Preview, Open Externally |
-| Verified PDF | Nothing until Preview PDF is chosen, then an embedded document, or a clear message where the window cannot show PDFs | Preview PDF, Shrink Preview, Open Externally |
-| Not verified | The filename and "Preview unavailable for this file type." | None |
-| Diagram source | The existing diagram preview | Preview and Close |
-| Preview the host no longer has | "This attachment could not be previewed." | None |
+| Attachment                     | What the Inspector shows                                                                                             | Actions                                          |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Verified image                 | A thumbnail loaded from the host                                                                                     | Enlarge Preview, Shrink Preview, Open Externally |
+| Verified PDF                   | Nothing until Preview PDF is chosen, then an embedded document, or a clear message where the window cannot show PDFs | Preview PDF, Shrink Preview, Open Externally     |
+| Not verified                   | The filename and "Preview unavailable for this file type."                                                           | None                                             |
+| Diagram source                 | The existing diagram preview                                                                                         | Preview and Close                                |
+| Preview the host no longer has | "This attachment could not be previewed."                                                                            | None                                             |
 
 Previews come from `POST /api/v1/review/discussion/attachment`, which returns the verified bytes with the detected
 media type, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox` and `Cache-Control: no-store`. An
@@ -91,13 +92,13 @@ A stale line comment offers Suggest New Line. The host looks for the line the co
 made on, by its recorded text, on the same side of the file as it is now. It offers a new
 place only when exactly one line reads the same and the diff shows that line, so you can see where it lands:
 
-| Outcome | What the Inspector says | What happens |
-| --- | --- | --- |
-| One shown match | "The commented text is now at After line 5." with Dismiss and Move Here | Nothing changes until you choose Move Here. |
-| More than one match | "More than one line matches the commented text…" | The comment stays stale; nothing is guessed. |
-| No match (the line was reworded or removed) | "No line matches the commented text…" | The comment stays stale. |
-| A match only in unchanged lines the diff hides | "The only match is in unchanged lines the diff does not show…" | The comment stays stale; reveal the lines and move it yourself. |
-| No recorded text (older comments, AI notes published for a file that had already changed) | "This comment did not record its text…" | The comment stays stale. |
+| Outcome                                                                                   | What the Inspector says                                                 | What happens                                                    |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| One shown match                                                                           | "The commented text is now at After line 5." with Dismiss and Move Here | Nothing changes until you choose Move Here.                     |
+| More than one match                                                                       | "More than one line matches the commented text…"                        | The comment stays stale; nothing is guessed.                    |
+| No match (the line was reworded or removed)                                               | "No line matches the commented text…"                                   | The comment stays stale.                                        |
+| A match only in unchanged lines the diff hides                                            | "The only match is in unchanged lines the diff does not show…"          | The comment stays stale; reveal the lines and move it yourself. |
+| No recorded text (older comments, AI notes published for a file that had already changed) | "This comment did not record its text…"                                 | The comment stays stale.                                        |
 
 Matching is exact, so a changed line is never matched by similarity. Move Here is the
 validated Move below, guarded by the suggested text: if the file changed again before you

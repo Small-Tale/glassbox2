@@ -5602,6 +5602,44 @@ test(
   },
 );
 
+// GB2-6W6YAX: a new line comment's field takes focus when it opens, from a pointer or the keyboard.
+test('GB2-6W6YAX focuses the line comment field when it opens', async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await page.getByRole('treeitem', { name: /bundle\.ts/u }).click();
+    const add = page.getByRole('button', { name: 'Add Comment to After Line 1', exact: true });
+    const field = page
+      .getByRole('region', { name: 'Discussion' })
+      .getByRole('textbox', { name: 'Comment', exact: true });
+    const focused = () => field.evaluate((element) => element === document.activeElement);
+    for (const width of [1440, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await add.waitFor();
+      // A real pointer click on the control.
+      await add.hover();
+      const box = await add.boundingBox();
+      assert(box !== null && box.width > 0);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'discussion-text');
+      await page.keyboard.type('Typed at once');
+      assert.equal(await field.inputValue(), 'Typed at once');
+      await capture(page, `GB2-6W6YAX-pointer-${width}`);
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await field.waitFor({ state: 'detached' });
+      // The keyboard: Enter on the control.
+      await add.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'discussion-text');
+      assert(await focused());
+      assert.equal(await field.inputValue(), '', 'a new comment starts empty');
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await field.waitFor({ state: 'detached' });
+    }
+  });
+});
+
 // GB2-SS93CC: a long diff renders only the rows near the viewport, yet scrolling, Find, comments, layout changes
 // and returning to the file reach every row.
 test('GB2-SS93CC virtualizes a 20,000-line diff and keeps every row reachable', { timeout: 180_000 }, async () => {
