@@ -8,6 +8,7 @@ import {
   ESTIMATED_ROW_HEIGHT,
   INITIAL_ROWS,
   initialWindow,
+  pinRows,
   rowOfLine,
   rowTop,
   visibleRows,
@@ -114,4 +115,15 @@ test('GB2-SS93CC re-renders only when the window no longer covers the viewport',
   assert(covers(window, { start: 50, end: 55 }));
   assert(!covers(window, { start: 39, end: 50 }));
   assert(!covers(window, { start: 60, end: 71 }));
+});
+
+test('GB2-CZRG57 keeps the selected rows with the visible ones, within a cap', () => {
+  const visible = { start: 500, end: 540 };
+  assert.deepEqual(pinRows(visible, null), visible);
+  assert.deepEqual(pinRows(visible, { start: 300, end: 301 }), { start: 300, end: 540 }, 'an anchor above');
+  assert.deepEqual(pinRows(visible, { start: 900, end: 901 }), { start: 500, end: 901 }, 'an anchor below');
+  assert.deepEqual(pinRows(visible, { start: 510, end: 520 }), visible, 'inside the viewport');
+  assert.deepEqual(pinRows(visible, { start: 0, end: 1 }, 100), visible, 'too far above to keep');
+  assert.deepEqual(pinRows(visible, { start: 5_000, end: 5_001 }, 100), visible, 'too far below to keep');
+  assert.deepEqual(pinRows(visible, { start: 440, end: 441 }, 100), { start: 440, end: 540 }, 'exactly the cap');
 });

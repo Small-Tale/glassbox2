@@ -16,6 +16,7 @@ import {
   type DiffWindow,
   ESTIMATED_ROW_HEIGHT,
   initialWindow,
+  pinRows,
   REVEAL_EVENT,
   type RowHeight,
   rowOfLine,
@@ -279,6 +280,26 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
     schedule();
   });
   const diff = () => root.querySelector<HTMLElement>('.text-diff[data-virtual]');
+  // GB2-CZRG57: the row a pointer selection started on, while the pointer is down.
+  let dragRow: number | undefined;
+  /** The row holding `node`: the nearest row start at or before its child of the line grid. */
+  const rowOf = (element: HTMLElement, node: Node | null) => {
+    const lines = element.querySelector('.text-diff__lines');
+    let child = node instanceof Element ? node : (node?.parentElement ?? null);
+    while (child !== null && child.parentElement !== lines) child = child.parentElement;
+    while (child instanceof HTMLElement && child.dataset.diffRow === undefined) child = child.previousElementSibling;
+    return child instanceof HTMLElement ? Number(child.dataset.diffRow) : undefined;
+  };
+  /** The rows a pointer drag or a standing text selection covers, to keep them rendered. */
+  const selectedRows = (element: HTMLElement) => {
+    if (dragRow !== undefined) return { start: dragRow, end: dragRow + 1 };
+    const selection = document.getSelection();
+    if (selection === null || selection.isCollapsed) return null;
+    const anchor = element.contains(selection.anchorNode) ? rowOf(element, selection.anchorNode) : undefined;
+    const focus = element.contains(selection.focusNode) ? rowOf(element, selection.focusNode) : undefined;
+    const rows = [anchor, focus].filter((row) => row !== undefined);
+    return rows.length === 0 ? null : { start: Math.min(...rows), end: Math.max(...rows) + 1 };
+  };
   const rowsTop = (element: HTMLElement) => {
     const spacer = element.querySelector('[data-diff-spacer="before"]');
     if (spacer === null) return 0;
@@ -344,7 +365,10 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
     const path = element.dataset.path ?? '';
     const saved = state.window.peek();
     const shown = saved?.path === path ? clampWindow(saved, count) : initialWindow(count);
-    const visible = visibleRows(element.scrollTop - rowsTop(element), element.clientHeight, count, height);
+    const visible = pinRows(
+      visibleRows(element.scrollTop - rowsTop(element), element.clientHeight, count, height),
+      selectedRows(element),
+    );
     if (saved?.path === path && covers(shown, visible)) {
       // The rendered rows still cover the viewport; only the spacers change, once rows have been measured.
       const spacers = windowOf(shown.start, shown.end, count, height);
@@ -366,6 +390,29 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
       if (event.target instanceof HTMLElement && event.target.matches('.text-diff[data-virtual]')) schedule();
     },
     { capture: true, passive: true, signal },
+  );
+  root.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.button !== 0 || !(event.target instanceof Element)) return;
+      const element = event.target.closest<HTMLElement>('.text-diff[data-virtual]');
+      dragRow = element === null ? undefined : rowOf(element, event.target);
+    },
+    { signal },
+  );
+  const endDrag = () => {
+    if (dragRow === undefined) return;
+    dragRow = undefined;
+    schedule();
+  };
+  document.addEventListener('pointerup', endDrag, { signal });
+  document.addEventListener('pointercancel', endDrag, { signal });
+  document.addEventListener(
+    'selectionchange',
+    () => {
+      if (diff() !== null) schedule();
+    },
+    { signal },
   );
   root.addEventListener(
     REVEAL_EVENT,

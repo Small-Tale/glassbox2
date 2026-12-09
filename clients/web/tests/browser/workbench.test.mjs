@@ -5677,6 +5677,60 @@ test('GB2-1AFY7W keeps a non-empty comment draft when another line is chosen', a
   });
 });
 
+// GB2-CZRG57: a drag selection in a long diff keeps its start while the diff scrolls past the rendered rows.
+test('GB2-CZRG57 keeps a long drag selection in a windowed diff', { timeout: 180_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const folder = join(dirname(repo), 'Selection Review');
+    await mkdir(folder);
+    const git = (...args) =>
+      execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], {
+        cwd: folder,
+        windowsHide: true,
+      });
+    const text = (tag) =>
+      `${Array.from({ length: 5_000 }, (_, index) => `item${index} = ${tag}${index};`).join('\n')}\n`;
+    git('init', '-q', '--initial-branch=review');
+    await writeFile(join(folder, 'items.txt'), text('old'));
+    git('add', '.');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'initial');
+    await writeFile(join(folder, 'items.txt'), text('new'));
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(folder);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await page.getByRole('treeitem', { name: /items\.txt/u }).click();
+    const diff = page.locator('.text-diff[data-virtual]');
+    const start = diff.getByText('item3 = old3;', { exact: true });
+    await start.waitFor();
+    const frames = () =>
+      page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    // A real pointer drag from line 4 while the diff scrolls far past the first rendered rows.
+    const from = await start.boundingBox();
+    const box = await diff.boundingBox();
+    assert(from !== null && box !== null);
+    await page.mouse.move(from.x + 4, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 4, box.y + box.height - 10, { steps: 4 });
+    for (let step = 0; step < 16; step++) {
+      await page.mouse.wheel(0, 600);
+      await frames();
+      await page.mouse.move(box.x + box.width / 4 + (step % 2), box.y + box.height - 10);
+    }
+    await page.mouse.up();
+    await frames();
+    const selected = await page.evaluate(() => getSelection().toString());
+    assert.match(selected, /^item3 = old3;|item3 = old3;/u, 'the selection still starts at line 4');
+    const lines = selected.split('\n').filter((line) => /item\d+ = old\d+;/u.test(line)).length;
+    assert(lines > 300, `the selection reaches far past the first window: ${lines} lines`);
+    assert(await start.evaluate((element) => element.isConnected), 'the starting row stays rendered');
+    await capture(page, 'GB2-CZRG57-long-selection-1440');
+    // Without a selection, scrolling on drops the rows far above the viewport again.
+    await page.evaluate(() => getSelection().removeAllRanges());
+    await diff.hover();
+    await page.mouse.wheel(0, 20_000);
+    await start.waitFor({ state: 'detached' });
+  });
+});
+
 // GB2-SS93CC: a long diff renders only the rows near the viewport, yet scrolling, Find, comments, layout changes
 // and returning to the file reach every row.
 test('GB2-SS93CC virtualizes a 20,000-line diff and keeps every row reachable', { timeout: 180_000 }, async () => {

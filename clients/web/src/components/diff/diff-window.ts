@@ -95,6 +95,25 @@ export function widen(visible: { start: number; end: number }, overscan: number,
   return windowOf(Math.max(0, visible.start - overscan), Math.min(count, visible.end + overscan), count, height);
 }
 
+/** The most rows a selection keeps rendered, so selecting a whole long diff cannot rebuild it all (GB2-CZRG57). */
+export const SELECTION_ROWS = 1500;
+
+/**
+ * GB2-CZRG57: the rows to render so a text selection survives scrolling: the visible rows joined with the selected
+ * ones. Past `cap` rows the selection cannot be kept without rebuilding much of the diff, so only the visible rows
+ * render and the browser drops the selection, as it would for a row removed from the page.
+ */
+export function pinRows(
+  visible: { start: number; end: number },
+  selected: { start: number; end: number } | null,
+  cap = SELECTION_ROWS,
+) {
+  if (selected === null) return visible;
+  const start = Math.min(visible.start, selected.start);
+  const end = Math.max(visible.end, selected.end);
+  return end - start <= cap ? { start, end } : visible;
+}
+
 /** The top of one row in the rows' own coordinates. */
 export function rowTop(row: number, height: RowHeight) {
   let y = 0;

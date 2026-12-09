@@ -107,8 +107,10 @@ full. Scrolling, the scroll bar, wrapping, both layouts, unchanged-line controls
 comments, Find, definitions and returning to a file reach every row: Find and a
 definition render a far row before scrolling to it.
 
-The browser only holds the rendered rows, so a text selection and the browser's own
-find (outside Glassbox's Find field) cover those rows only.
+A text selection keeps its rows rendered while you drag and while it stands, so it can
+reach up to 1,500 rows and still be copied (`GB2-CZRG57`). A selection farther than
+that from the viewport is dropped. Select All and the browser's own find (outside
+Glassbox's Find field) cover only the rendered rows.
 
 ## Image viewer
 
