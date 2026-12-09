@@ -1461,6 +1461,17 @@ models = [{ id = "fixture-default" }]
     assert_eq!(shown["provider_setup"], "available");
     assert_eq!(ids(&shown), ["hotsheet-fixture"]);
     assert_eq!(shown["preferences"]["provider"], "hotsheet-fixture");
+    // Unsaved preferences select every Code Guidance topic (GB2-4Y32Y4).
+    assert_eq!(
+        shown["preferences"]["guidance_topics"],
+        json!([
+            "architecture",
+            "dependencies",
+            "error_handling",
+            "performance",
+            "testing"
+        ])
+    );
 
     // Installed Claude Code is preferred over other detected tools.
     std::fs::copy(
@@ -1485,6 +1496,8 @@ models = [{ id = "fixture-default" }]
     assert!(saved.starts_with("HTTP/1.1 204"), "{saved}");
     let shown = view(address);
     assert!(shown["preferences"]["provider"].is_null());
+    // A saved empty topic list stays empty rather than reverting to all topics.
+    assert_eq!(shown["preferences"]["guidance_topics"], json!([]));
     assert_eq!(ids(&shown), ["hotsheet-claude", "hotsheet-fixture"]);
 
     // A launch provider still wins over detection when nothing is saved.

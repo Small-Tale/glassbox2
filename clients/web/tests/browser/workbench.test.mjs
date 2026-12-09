@@ -2699,7 +2699,11 @@ test('GB2-RSB3JP AI Settings persists ordered approved backups under a default',
       await assertOrder();
       await select('Disabled');
       await backups.waitFor({ state: 'hidden' });
-      assert.deepEqual(await save(), { provider: null, model: null, guidance_topics: [] });
+      assert.deepEqual(await save(), {
+        provider: null,
+        model: null,
+        guidance_topics: ['architecture', 'dependencies', 'error_handling', 'performance', 'testing'],
+      });
     },
     { provider: 'with-backups' },
   );
@@ -2784,20 +2788,23 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await button('Load Models').click();
       await combo('Model').click();
       await option('fixture').click();
+      const names = ['Architecture', 'Dependencies', 'Error Handling', 'Performance', 'Testing'];
+      // GB2-4Y32Y4: every topic is selected until a selection is saved.
+      for (const name of names) assert(await topic(name).isChecked(), `${name} starts selected`);
+      for (const name of names.slice(0, -1)) await topic(name).uncheck();
       const testRow = await testingRow.boundingBox();
       assert(testRow && testRow.width > 200);
       // GB2-JNTCQF: click the trailing label surface, away from the leading native checkbox.
       await testingRow.click({ position: { x: testRow.width - 12, y: testRow.height / 2 } });
-      assert(await testing.isChecked());
+      assert(!(await testing.isChecked()));
 
       const keyboardTab = browserType === webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
       await button('Load Models').focus();
-      const names = ['Architecture', 'Dependencies', 'Error Handling', 'Performance', 'Testing'];
       for (const name of names) {
         await page.keyboard.press(keyboardTab);
         assert(await topic(name).evaluate((input) => input === document.activeElement), `Tab focuses ${name}`);
       }
-      for (const checked of [false, true]) {
+      for (const checked of [true, false, true]) {
         await page.keyboard.press('Space');
         assert.equal(await testing.isChecked(), checked);
         assert(await testing.evaluate((input) => input === document.activeElement));

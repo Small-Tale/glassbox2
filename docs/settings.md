@@ -45,6 +45,8 @@ and cache behavior.
 
 In **Code Guidance Topics**, each row has a leading checkbox and toggles
 when you click anywhere in the row or press Space on the focused checkbox.
+Until you save a selection, every topic is selected (`GB2-4Y32Y4`); a saved
+empty selection stays empty.
 Save applies the selection and Cancel discards edits (`GB2-JNTCQF`).
 
 Review Storage shows saved review counts and project usage. Its [retention

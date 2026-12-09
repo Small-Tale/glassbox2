@@ -40,6 +40,15 @@ pub enum GuidanceTopic {
 }
 
 impl GuidanceTopic {
+    /// Every topic, in display order. Unsaved preferences select all of them (GB2-4Y32Y4).
+    pub const ALL: [Self; 5] = [
+        Self::Architecture,
+        Self::Dependencies,
+        Self::ErrorHandling,
+        Self::Performance,
+        Self::Testing,
+    ];
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Architecture => "architecture",

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Select every Code Guidance topic by default until you save a selection (GB2-4Y32Y4).
 - Detect installed AI tools such as Claude Code without launch configuration, including from the desktop app, and use Claude Code by default until you choose a provider. `GLASSBOX_AI_TRUSTED_PROVIDERS` is no longer needed (`GB2-NH3MXH`).
 
 - Keep the comparison toolbar visible in Settings and return to the review by choosing a view mode (`GB2-V2FW0A`).

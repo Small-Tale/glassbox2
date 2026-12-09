@@ -9,7 +9,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use glassbox_ai::{Outcome, Provider, Request, discover_providers};
-use glassbox_settings::{AnalysisPreferences, SettingsStore};
+use glassbox_settings::{AnalysisPreferences, GuidanceTopic, SettingsStore};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -153,6 +153,7 @@ pub(super) fn active() -> Result<AnalysisPreferences, String> {
 /// Saved preferences win, including a saved Disabled. Otherwise a detected launch provider,
 /// then an installed tool, is the default so analysis works without setup (GB2-NH3MXH).
 /// A launch provider that was not found never becomes the default: it could not run.
+/// Unsaved preferences select every Code Guidance topic (GB2-4Y32Y4).
 fn active_in(registry: &BTreeMap<String, Provider>) -> Result<AnalysisPreferences, String> {
     let saved = SettingsStore::for_current_user()
         .and_then(|store| store.load_analysis())
@@ -162,10 +163,12 @@ fn active_in(registry: &BTreeMap<String, Provider>) -> Result<AnalysisPreference
             Some(provider) => AnalysisPreferences {
                 provider: Some(provider),
                 model: std::env::var("GLASSBOX_AI_MODEL").ok(),
+                guidance_topics: GuidanceTopic::ALL.into(),
                 ..AnalysisPreferences::default()
             },
             None => AnalysisPreferences {
                 provider: detected_default(registry),
+                guidance_topics: GuidanceTopic::ALL.into(),
                 ..AnalysisPreferences::default()
             },
         },
