@@ -6063,12 +6063,21 @@ test(
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         await symbol('gamma').waitFor();
-        const [before, after] = await sides.getByRole('button').evaluateAll((controls) =>
-          controls.map((control) => {
+        // GB2-3M2D1K: WebKit can sample the buttons mid-layout just after a resize; wait for two frames to agree.
+        const group = await sides.elementHandle();
+        const settled = await page.waitForFunction((element) => {
+          const boxes = Array.from(element.querySelectorAll('button'), (control) => {
             const { width, y } = control.getBoundingClientRect();
             return { width, y };
-          }),
-        );
+          });
+          const sample = JSON.stringify(boxes);
+          const stable = boxes.length === 2 && boxes.every((box) => box.width > 0) && sample === element.dataset.sample;
+          element.dataset.sample = sample;
+          return stable ? boxes : null;
+        }, group);
+        await group.dispose();
+        const [before, after] = await settled.jsonValue();
+        await settled.dispose();
         assert(before && after && before.width > 0);
         assert(Math.abs(before.width - after.width) <= 1, 'the two sides share the available width');
         assert.equal(before.y, after.y);
