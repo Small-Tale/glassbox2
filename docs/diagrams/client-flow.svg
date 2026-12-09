@@ -817,11 +817,11 @@
 <!-- prefs -->
 <g id="node42" class="node">
 <title>prefs</title>
-<g id="a_node42"><a xlink:href="../../clients/web/src/components/settings/analysis-settings-state.ts" xlink:title="AI Settings\nLoad approved providers and models;\nsave selection and Code Guidance topics\nAnalysis starts only from an explicit review action">
+<g id="a_node42"><a xlink:href="../../clients/web/src/components/settings/analysis-settings-state.ts" xlink:title="AI Tools\nLoad approved providers and their models;\nsave default, backups and each provider&#39;s model\nAnalysis starts only from an explicit review action">
 <path fill="#ffffff" stroke="#6a8198" d="M1894.83,-550.14C1894.83,-550.14 1639.17,-550.14 1639.17,-550.14 1633.17,-550.14 1627.17,-544.14 1627.17,-538.14 1627.17,-538.14 1627.17,-498.18 1627.17,-498.18 1627.17,-492.18 1633.17,-486.18 1639.17,-486.18 1639.17,-486.18 1894.83,-486.18 1894.83,-486.18 1900.83,-486.18 1906.83,-492.18 1906.83,-498.18 1906.83,-498.18 1906.83,-538.14 1906.83,-538.14 1906.83,-544.14 1900.83,-550.14 1894.83,-550.14"/>
-<text text-anchor="middle" x="1767" y="-532.26" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">AI Settings</text>
-<text text-anchor="middle" x="1767" y="-519.51" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">Load approved providers and models;</text>
-<text text-anchor="middle" x="1767" y="-506.76" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">save selection and Code Guidance topics</text>
+<text text-anchor="middle" x="1767" y="-532.26" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">AI Tools</text>
+<text text-anchor="middle" x="1767" y="-519.51" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">Load approved providers and their models;</text>
+<text text-anchor="middle" x="1767" y="-506.76" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">save default, backups and each provider&#39;s model</text>
 <text text-anchor="middle" x="1767" y="-494.01" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#182b3e">Analysis starts only from an explicit review action</text>
 </a>
 </g>

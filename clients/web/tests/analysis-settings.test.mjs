@@ -3,62 +3,96 @@ import test from 'node:test';
 
 import { createAnalysisSettingsState } from '../src/components/settings/analysis-settings-state.ts';
 
-test('a late model list cannot change another provider or an explicit disable', async () => {
-  const oldModels = Promise.withResolvers();
+test('GB2-PRF4V6 each provider keeps its own model and a late list from an earlier visit is ignored', async () => {
   const providers = ['local', 'secondary'].map((id) => ({ id, name: id, executable: `/${id}` }));
-  let saved = { provider: 'local', model: null, guidance_topics: [] };
+  let visit = 0;
+  const stale = Promise.withResolvers();
+  let saved = { provider: 'local', guidance_topics: [] };
   const state = createAnalysisSettingsState(
     async () => ({ providers, provider_setup: 'available', preferences: saved }),
-    async (provider) => (provider === 'local' ? oldModels.promise : ['new-model']),
+    async (provider) => (visit === 1 && provider === 'local' ? stale.promise : [`${provider}-a`, `${provider}-b`]),
     async (prefs) => {
       saved = prefs;
     },
   );
+  visit = 1;
   await state.refresh();
-  const pending = state.loadModels();
-  state.chooseProvider('unapproved');
-  assert.equal(state.draft.value.provider, 'local');
-  state.chooseProvider('secondary');
+  visit = 2;
+  await state.refresh();
   await state.loadModels();
-  oldModels.resolve(['old-model']);
-  await pending;
-  assert.deepEqual(state.models.value, ['new-model']);
-  state.chooseModel('old-model');
-  assert.equal(state.draft.value.model, null);
-  state.chooseModel('new-model');
-  state.chooseTopic('testing', true);
-  state.chooseTopic('testing', true);
+  stale.resolve(['old-model']);
+  await Promise.resolve();
+  assert.deepEqual(state.models.value, { local: ['local-a', 'local-b'], secondary: ['secondary-a', 'secondary-b'] });
+  state.chooseModel('local', 'old-model');
+  state.chooseModel('unapproved', 'local-a');
+  state.chooseModel('local', 'secondary-a');
+  assert.equal(state.draft.value.provider_defaults, undefined, 'only a listed model of that provider is saved');
+  state.chooseModel('local', 'local-b');
+  state.chooseModel('secondary', 'secondary-a');
+  state.chooseProvider('secondary');
   await state.settled();
-  assert.deepEqual(saved, { provider: 'secondary', model: 'new-model', guidance_topics: ['testing'] });
+  assert.deepEqual(saved, {
+    provider: 'secondary',
+    provider_defaults: { local: { model: 'local-b' }, secondary: { model: 'secondary-a' } },
+    guidance_topics: [],
+  });
+  // Provider Default clears only that provider's model.
+  state.chooseModel('local', null);
+  state.chooseModel('secondary', null);
+  await state.settled();
+  assert.deepEqual(saved, { provider: 'secondary', guidance_topics: [] });
+  state.chooseProvider('unapproved');
+  assert.equal(state.draft.value.provider, 'secondary');
   state.chooseProvider(null);
-  state.chooseTopic('testing', false);
   await state.refresh();
-  assert.deepEqual(state.draft.value, { provider: null, model: null, guidance_topics: [] });
+  assert.deepEqual(state.draft.value, { provider: null, guidance_topics: [] });
 });
 
-test('GB2-RSB3JP preserves approved backup order and clears it when analysis is disabled', async () => {
+test('GB2-RSB3JP GB2-PRF4V6 adds, orders and removes backups, and clears them when analysis is disabled', async () => {
   const providers = ['local', 'secondary', 'tertiary'].map((id) => ({ id, name: id, executable: `/${id}` }));
   const state = createAnalysisSettingsState(async () => ({
     providers,
     provider_setup: 'available',
-    preferences: { provider: 'local', model: null, guidance_topics: [] },
+    preferences: { provider: 'local', guidance_topics: [] },
   }));
-  await state.refresh();
-  state.chooseBackup('unapproved', true);
-  state.chooseBackup('local', true);
-  assert.equal(state.draft.value.backup_providers, undefined);
-  state.chooseBackup('tertiary', true);
-  state.chooseBackup('secondary', true);
-  state.chooseBackup('tertiary', true);
+  await state.refresh(false);
+  assert.deepEqual(
+    state.backupCandidates().map(({ id }) => id),
+    ['secondary', 'tertiary'],
+  );
+  state.openBackupDialog();
+  assert.equal(state.backupChoice.value, 'secondary', 'the dialog starts on the first provider left to add');
+  state.chooseBackupCandidate('local');
+  state.chooseBackupCandidate('unapproved');
+  assert.equal(state.backupChoice.value, 'secondary');
+  state.chooseBackupCandidate('tertiary');
+  state.addBackup(state.backupChoice.value);
+  assert.equal(state.backupChoice.value, null);
+  state.addBackup('local');
+  state.addBackup('unapproved');
+  state.addBackup('tertiary');
+  state.addBackup('secondary');
   assert.deepEqual(state.draft.value.backup_providers, ['tertiary', 'secondary']);
+  assert.deepEqual(state.backupCandidates(), []);
+  state.placeBackups(['secondary'], { id: 'tertiary', position: 'before' });
+  assert.deepEqual(state.draft.value.backup_providers, ['secondary', 'tertiary']);
+  state.placeBackups(['secondary'], { id: 'unknown', position: 'after' });
+  assert.deepEqual(state.draft.value.backup_providers, ['secondary', 'tertiary']);
+  // A backup chosen as the default leaves the backups.
   state.chooseProvider('tertiary');
   assert.deepEqual(state.draft.value.backup_providers, ['secondary']);
-  state.chooseBackup('secondary', false);
+  state.removeBackup('secondary');
   assert.equal(state.draft.value.backup_providers, undefined);
-  state.chooseBackup('local', true);
+  state.removeBackup('secondary');
+  state.addBackup('local');
+  state.openBackupDialog();
+  state.closeBackupDialog();
+  assert.equal(state.backupChoice.value, null);
   state.chooseProvider(null);
-  state.chooseBackup('secondary', true);
   assert.equal(state.draft.value.backup_providers, undefined);
+  state.addBackup('secondary');
+  assert.equal(state.draft.value.backup_providers, undefined, 'no backups without a default provider');
+  assert.deepEqual(state.backupCandidates(), []);
 });
 
 function autosaveFixture() {
@@ -68,7 +102,7 @@ function autosaveFixture() {
     async () => ({
       providers,
       provider_setup: 'available',
-      preferences: writes.at(-1)?.prefs ?? { provider: 'local', model: null, guidance_topics: [] },
+      preferences: writes.at(-1)?.prefs ?? { provider: 'local', guidance_topics: [] },
     }),
     async () => [],
     (prefs) => {
@@ -99,7 +133,6 @@ test('GB2-F9EGVV each change saves itself and the newest draft wins', async () =
   assert.equal(writes.length, 2);
   assert.deepEqual(writes[1].prefs, {
     provider: 'secondary',
-    model: null,
     guidance_topics: ['architecture', 'testing'],
   });
   writes[1].gate.resolve();
@@ -135,11 +168,11 @@ test('GB2-F9EGVV a re-read waits for pending saves so it cannot restore an older
   assert.equal(state.pending.value, null);
 });
 
-test('GB2-8KRRNE models load by themselves when the settings open and when the provider changes', async () => {
+test('GB2-8KRRNE GB2-PRF4V6 every provider lists its models by itself when the page opens', async () => {
   const providers = ['local', 'secondary'].map((id) => ({ id, name: id, executable: `/${id}` }));
   const asked = [];
   const answers = new Map();
-  let saved = { provider: 'local', model: null, guidance_topics: [] };
+  let saved = { provider: 'local', guidance_topics: [] };
   const state = createAnalysisSettingsState(
     async () => ({ providers, provider_setup: 'available', preferences: saved }),
     (provider) => {
@@ -153,33 +186,26 @@ test('GB2-8KRRNE models load by themselves when the settings open and when the p
     },
   );
   await state.refresh();
-  assert.deepEqual(asked, ['local'], 'opening lists the default provider without a press');
-  assert.equal(state.loadingModels.value, true);
+  assert.deepEqual(asked, ['local', 'secondary'], 'opening lists every provider without a press');
+  assert.deepEqual([...state.loadingModels.value], ['local', 'secondary']);
   answers.get('local').resolve(['local-a', 'local-b']);
   await Promise.resolve();
   await Promise.resolve();
-  assert.deepEqual(state.models.value, ['local-a', 'local-b']);
-  assert.equal(state.loadingModels.value, false);
-
-  state.chooseProvider('secondary');
-  assert.deepEqual(asked, ['local', 'secondary']);
-  assert.equal(state.models.value, null, "the old provider's models are not offered for the new one");
+  assert.deepEqual(state.models.value, { local: ['local-a', 'local-b'] });
+  assert.deepEqual([...state.loadingModels.value], ['secondary']);
   answers.get('secondary').reject(new Error('provider unavailable'));
   await Promise.resolve();
   await Promise.resolve();
   assert.match(state.error.value, /provider unavailable/u);
-  assert.equal(state.loadingModels.value, false);
+  assert.equal(state.loadingModels.value.size, 0);
+  assert.equal(state.models.value.secondary, undefined);
 
-  // Disabling analysis asks nothing; choosing a provider again lists it again.
+  // Changing the default lists nothing new: each provider's list is already there.
+  state.chooseProvider('secondary');
   state.chooseProvider(null);
   assert.deepEqual(asked, ['local', 'secondary']);
-  assert.equal(state.models.value, null);
-  state.chooseProvider('local');
-  assert.deepEqual(asked, ['local', 'secondary', 'local']);
-  answers.get('local').resolve(['local-a']);
-  await Promise.resolve();
-  await Promise.resolve();
-  state.chooseModel('local-a');
-  await state.settled();
-  assert.equal(saved.model, 'local-a');
+  // Code Guidance reads the settings without running any provider.
+  await state.refresh(false);
+  assert.deepEqual(asked, ['local', 'secondary']);
+  assert.deepEqual(state.models.value, {});
 });

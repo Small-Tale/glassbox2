@@ -158,7 +158,7 @@ impl Analysis {
             Ok(configured) => configured,
             Err(message) => return AnalysisStatus::Unavailable { message },
         };
-        let Some(default) = configured.provider else {
+        let Some(default) = configured.provider.clone() else {
             return AnalysisStatus::Unavailable {
                 message: "Choose an AI provider before running optional review analysis.".into(),
             };
@@ -171,13 +171,17 @@ impl Analysis {
             Ok(snapshot) => snapshot,
             Err(error) => return failed(error),
         };
-        let mut candidates = std::iter::once((default, configured.model))
+        // GB2-PRF4V6: each candidate, backups included, runs with its own saved model.
+        let model = |id: &str| configured.model_for(id).map(str::to_owned);
+        let mut candidates = std::iter::once((default.clone(), model(&default)))
             .chain(
                 configured
                     .backup_providers
-                    .into_iter()
-                    .map(|backup| (backup, None)),
+                    .iter()
+                    .map(|backup| (backup.clone(), model(backup))),
             )
+            .collect::<Vec<_>>()
+            .into_iter()
             .peekable();
         while let Some((provider_id, model)) = candidates.next() {
             let has_backup = candidates.peek().is_some();

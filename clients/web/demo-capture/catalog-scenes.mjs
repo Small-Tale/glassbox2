@@ -32,10 +32,10 @@ const examples = {
     overflow: 'Long Guidance Step',
   },
   'analysis-settings-dialog': {
-    populated: 'Provider and Guidance Preferences',
+    populated: 'Ordered Backups With Their Own Models',
     empty: 'No Available Providers',
-    loading: 'Reading AI Settings',
-    error: 'AI Settings Read Error',
+    loading: 'Reading AI Tools',
+    error: 'AI Tools Read Error',
     overflow: 'Long Provider Name',
   },
   // GB2-0YE5RK: the topic labels are fixed, so the full list is also the longest content.

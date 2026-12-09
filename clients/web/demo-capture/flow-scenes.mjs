@@ -111,10 +111,9 @@ export const flowScenes = [
       evidence('model', matchText('fixture'), [
         key('Escape'),
         button('Settings'),
-        button('AI Settings'),
-        control('combobox', 'Default Provider'),
+        button('AI Tools'),
+        control('combobox', 'Default AI Provider'),
         control('option', 'Demo Analysis Fixture'),
-        button('Load Models'),
         control('combobox', 'Model'),
         control('option', 'fixture'),
       ]),

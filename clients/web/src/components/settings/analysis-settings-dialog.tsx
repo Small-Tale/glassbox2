@@ -1,114 +1,202 @@
+import '@kerfjs/ui/popup-menu/register';
 import '@kerfjs/ui/select/register';
 
-import { CheckboxGroup } from '@kerfjs/ui/checkbox-group';
-import { px } from '@kerfjs/ui/css-values';
+import { Button } from '@kerfjs/ui/button';
+import { px, remify } from '@kerfjs/ui/css-values';
 import { deviceClass } from '@kerfjs/ui/device-class';
 import { EmptyState } from '@kerfjs/ui/empty-state';
+import { Grid } from '@kerfjs/ui/grid';
 import { List } from '@kerfjs/ui/list';
+import { ListActionRow } from '@kerfjs/ui/list-action-row';
 import { ListHeader } from '@kerfjs/ui/list-header';
-import { ListInsetControl } from '@kerfjs/ui/list-inset-control';
+import { LucideIcon } from '@kerfjs/ui/lucide-icon';
+import { RadioGroup } from '@kerfjs/ui/radio-group';
+import { Row } from '@kerfjs/ui/row';
 import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
-import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
+import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
+import { wireListReorder } from '@kerfjs/ui/wire-list-reorder';
+import { effect } from 'kerfjs';
+import { Bot, Brain, Ellipsis, Plus, Trash2 } from 'lucide';
 
-import type { AnalysisSettingsState } from './analysis-settings-state.js';
+import { type AnalysisSettingsState, modelFor } from './analysis-settings-state.js';
 
 const device = deviceClass();
+/** Every field shares one responsive column track, as in Hot Sheet 2's AI tools page. */
+const fieldColumn = remify(224);
+const modelName = 'analysis-model:';
 
+/**
+ * The AI Tools page, copied from Hot Sheet 2's AI tools page (GB2-PRF4V6): the default provider, ordered backups,
+ * then every detected provider's own model.
+ */
 export function renderAnalysisSettingsSection(id: string, state: AnalysisSettingsState) {
   const view = state.view.value;
   const draft = state.draft.value;
   const pending = state.pending.value;
-  const models = state.models.value ?? [];
   const approved = view?.providers.find((provider) => provider.id === draft.provider);
-  const modelChoices = models.includes(draft.model ?? '') || draft.model === null ? models : [draft.model, ...models];
   const unavailable = draft.provider !== null && approved === undefined;
   const backups = draft.backup_providers ?? [];
-  const backupChoices =
-    view === null || draft.provider === null
-      ? []
-      : [
-          ...view.providers
-            .filter(({ id: value }) => value !== draft.provider)
-            .map(({ id: value, name: label }) => {
-              const position = backups.indexOf(value);
-              return position < 0 ? { value, label } : { value, label, hint: `Backup ${position + 1}` };
-            }),
-          ...backups
-            .filter((id) => !view.providers.some((provider) => provider.id === id))
-            .map((value) => ({ value, label: 'Unavailable Backup' })),
-        ];
+  const candidates = state.backupCandidates();
+  const name = (provider: string) =>
+    view?.providers.find((item) => item.id === provider)?.name ?? 'Unavailable Provider';
+  const choice = state.backupChoice.value;
+  const rank = (provider: string) =>
+    provider === draft.provider ? -1 : backups.includes(provider) ? backups.indexOf(provider) : backups.length;
   const content = (
-    <List gap rootAttributes={{ 'data-analysis-settings': id }}>
+    <List gap="l" rootAttributes={{ 'data-analysis-settings': id }}>
       {state.error.value === '' ? null : (
-        <StateBanner tone="danger" urgency="alert" title="AI Settings Error" detail={state.error.value} />
+        <StateBanner tone="danger" urgency="alert" title="AI Tools Error" detail={state.error.value} />
       )}
-      {pending === 'settings' ? <EmptyState busy title="Loading AI Settings" /> : null}
+      {pending === 'settings' ? <EmptyState busy title="Loading AI Tools" /> : null}
       {view === null ? null : (
         <>
-          <ListInsetControl>
+          <Text tone="quiet">Each provider keeps its own model.</Text>
+          <Grid minColumnWidth={fieldColumn} autoFill>
             <Select
               name="analysis-provider"
-              label="Default Provider"
+              label="Default AI Provider"
+              hint="Glassbox sends text diffs to this provider only when you start an analysis."
               value={draft.provider ?? ''}
               choices={[
                 { value: '', label: 'Disabled' },
-                ...view.providers.map(({ id, name }) => ({ value: id, label: name })),
+                ...view.providers.map(({ id: value, name: label }) => ({
+                  value,
+                  label,
+                  icon: Bot,
+                  iconName: 'bot',
+                })),
                 ...(unavailable
                   ? [{ value: draft.provider ?? '', label: 'Unavailable Provider', disabled: true }]
                   : []),
               ]}
             />
-          </ListInsetControl>
+          </Grid>
           {view.provider_setup === 'unconfigured' ? (
-            <Text tone="quiet" controlMargins="rl">
-              No supported AI tool is installed on this computer. Install Claude Code, then reopen AI Settings.
+            <Text tone="quiet">
+              No supported AI tool is installed on this computer. Install Claude Code, then reopen AI Tools.
             </Text>
           ) : null}
           {view.provider_setup === 'not_found' ? (
-            <Text tone="quiet" controlMargins="rl">
+            <Text tone="quiet">
               The host could not find a configured AI provider. Check the provider installation and host launch
               settings.
             </Text>
           ) : null}
           {approved === undefined ? null : (
-            <>
-              <ListHeader label="Provider Data Destination" />
-              <Text controlMargins="rl">
-                Glassbox sends text diffs to the default provider only when you start an analysis. An enabled backup can
-                receive the same diffs if the default provider is unavailable.
-              </Text>
-              <ListInsetControl>
-                <Select
-                  name="analysis-model"
-                  label="Model"
-                  value={draft.model ?? ''}
-                  disabled={state.loadingModels.value}
-                  choices={[
-                    { value: '', label: 'Provider Default' },
-                    ...modelChoices.map((model) => ({ value: model, label: model })),
-                  ]}
-                />
-              </ListInsetControl>
-              {state.models.value?.length === 0 ? (
-                <Text tone="quiet" controlMargins="rl">
-                  The provider reported no available models.
+            <section>
+              <List gap="xs">
+                {candidates.length > 0 ? (
+                  <ListHeader
+                    label="Backup AI Providers"
+                    headingLevel={3}
+                    inline
+                    action={`${id}:add-backup`}
+                    actionLabel="Add Backup Provider…"
+                    actionIcon={<LucideIcon icon={Plus} name="plus" />}
+                  />
+                ) : (
+                  <ListHeader label="Backup AI Providers" headingLevel={3} inline />
+                )}
+                <Text tone="quiet">
+                  Glassbox tries these in order if an earlier provider cannot finish. They receive the same diffs.
                 </Text>
-              ) : null}
-            </>
+                {backups.length === 0 ? null : (
+                  <List
+                    frame
+                    surface="base"
+                    landmark="group"
+                    ariaLabel="Backup AI Providers"
+                    rootAttributes={{ 'data-list-id': `${id}-backups` }}
+                  >
+                    {backups.map((backup) => (
+                      <ListActionRow
+                        label={name(backup)}
+                        icon={<LucideIcon icon={Bot} name="bot" />}
+                        // The row's own activation opens its "…" menu: Remove is its only command.
+                        action={`${id}:backup-menu`}
+                        itemId={backup}
+                        draggable={backups.length > 1}
+                        rootAttributes={{ 'data-analysis-backup': backup }}
+                        trailingMenu={{
+                          label: `Actions for ${name(backup)}`,
+                          icon: <LucideIcon icon={Ellipsis} name="ellipsis" />,
+                          items: [
+                            {
+                              label: 'Remove',
+                              action: `${id}:remove-backup`,
+                              tone: 'danger',
+                              icon: <LucideIcon icon={Trash2} name="trash-2" />,
+                              attributes: { 'data-provider': backup },
+                            },
+                          ],
+                        }}
+                      />
+                    ))}
+                  </List>
+                )}
+              </List>
+            </section>
           )}
-          {backupChoices.length === 0 ? null : (
-            <ListInsetControl>
-              <CheckboxGroup
-                label="Backup Providers"
-                name="analysis-backup"
-                appearance="list-row"
-                choices={backupChoices}
-                value={backups}
-                hint="Glassbox tries backups in the order you select them."
+          {[...view.providers]
+            // The default first, then the backups in the order Glassbox tries them, then the rest.
+            .sort((left, right) => rank(left.id) - rank(right.id))
+            .map((provider) => {
+              const listed = state.models.value[provider.id] ?? [];
+              const saved = modelFor(draft, provider.id);
+              const choices = saved === null || listed.includes(saved) ? listed : [saved, ...listed];
+              return (
+                <section aria-label={`${provider.name} Defaults`} data-analysis-provider={provider.id}>
+                  <List gap="xs">
+                    <Text variant="h3" size="compact">
+                      {provider.id === draft.provider ? `${provider.name} (default)` : provider.name}
+                    </Text>
+                    <Grid minColumnWidth={fieldColumn} autoFill gap="m">
+                      <Select
+                        name={`${modelName}${provider.id}`}
+                        label="Model"
+                        value={saved ?? ''}
+                        disabled={state.loadingModels.value.has(provider.id)}
+                        choices={[
+                          { value: '', label: 'Provider Default', icon: Brain, iconName: 'brain' },
+                          ...choices.map((model) => ({ value: model, label: model, icon: Brain, iconName: 'brain' })),
+                        ]}
+                      />
+                    </Grid>
+                  </List>
+                </section>
+              );
+            })}
+          {choice === null ? null : (
+            <DialogSurface
+              id={`${id}-add-backup`}
+              label="Add Backup Provider"
+              preferredWidth={remify(480)}
+              viewportGutter={remify(16)}
+              rootAttributes={{ 'data-key': `${id}-add-backup` }}
+              footer={
+                <Row gap="xs" hAlign="right" wrap>
+                  <Button emphasis="plain" action={`${id}:add-backup-cancel`}>
+                    Cancel
+                  </Button>
+                  <Button
+                    emphasis="primary"
+                    action={`${id}:add-backup-confirm`}
+                    rootAttributes={{ 'data-provider': choice }}
+                  >
+                    Add Provider
+                  </Button>
+                </Row>
+              }
+            >
+              <RadioGroup
+                name={`${id}-backup-choice`}
+                label="Provider"
+                value={choice}
+                choices={candidates.map(({ id: value, name: label }) => ({ value, label }))}
               />
-            </ListInsetControl>
+            </DialogSurface>
           )}
         </>
       )}
@@ -131,7 +219,7 @@ export function AnalysisSettingsDialog({
     <DialogSurface
       id={id}
       className="analysis-settings"
-      label="AI Settings"
+      label="AI Tools"
       presentation={embedded ? 'embedded' : device.value.compact ? 'fullscreen' : 'modal'}
       preferredWidth={px(560)}
       bodyInset="none"
@@ -142,21 +230,59 @@ export function AnalysisSettingsDialog({
   );
 }
 
-/** Wires AI Settings controls. Each change saves itself, so there is no Save or Cancel (GB2-F9EGVV). */
+/** Wires AI Tools controls. Each change saves itself, so there is no Save or Cancel (GB2-F9EGVV). */
 export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state: AnalysisSettingsState) {
   const controller = new AbortController();
   const { signal } = controller;
   const dialog = () => root.querySelector<HTMLDialogElement>(`dialog#${CSS.escape(id)}`);
+  const addBackupDialog = () => document.getElementById(`${id}-add-backup`);
+  const providerOf = (target: Element) => target.closest<HTMLElement>('[data-provider]')?.dataset.provider;
+  // The Add Backup Provider dialog renders while a choice is open; open it once it is in the document.
+  const stopAddBackup = effect(() => {
+    if (state.backupChoice.value === null) return;
+    queueMicrotask(() => {
+      const surface = addBackupDialog();
+      if (surface instanceof HTMLDialogElement && !surface.open) openDialog(surface);
+    });
+  });
+  function closeAddBackup() {
+    const surface = addBackupDialog();
+    if (surface instanceof HTMLDialogElement && surface.open) closeDialog(surface);
+    state.closeBackupDialog();
+  }
   root.addEventListener(
     'click',
     (event) => {
       if (!(event.target instanceof Element)) return;
-      const action = event.target.closest<HTMLElement>('[data-action]')?.dataset.action;
+      const actionElement = event.target.closest<HTMLElement>('[data-action]');
+      const action = actionElement?.dataset.action;
       const modal = dialog();
       if (action === `${id}:open` && modal !== null) {
         void state.refresh();
         openDialog(modal);
       }
+      if (action === `${id}:add-backup`) state.openBackupDialog();
+      if (action === `${id}:add-backup-cancel`) closeAddBackup();
+      if (action === `${id}:add-backup-confirm`) {
+        const provider = providerOf(event.target);
+        closeAddBackup();
+        if (provider !== undefined) state.addBackup(provider);
+      }
+      if (action === `${id}:remove-backup`) {
+        const provider = providerOf(event.target);
+        if (provider !== undefined) state.removeBackup(provider);
+      }
+      if (action === `${id}:backup-menu`) {
+        // The row's own activation opens its trailing "…" menu, the row's only commands.
+        actionElement?.closest('[data-analysis-backup]')?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.click();
+      }
+    },
+    { signal },
+  );
+  root.addEventListener(
+    'kui-request-close',
+    (event) => {
+      if (event.target instanceof Element && event.target.id === `${id}-add-backup`) state.closeBackupDialog();
     },
     { signal },
   );
@@ -164,26 +290,43 @@ export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state:
     'change',
     (event) => {
       const target = event.target;
-      if (
-        !(target instanceof HTMLElement) ||
-        target.closest<HTMLElement>('[data-analysis-settings]')?.dataset.analysisSettings !== id
-      )
-        return;
-      if (target instanceof HTMLInputElement && target.name === 'analysis-backup') {
-        state.chooseBackup(target.value, target.checked);
+      if (!(target instanceof HTMLElement)) return;
+      if (target instanceof HTMLInputElement && target.name === `${id}-backup-choice`) {
+        state.chooseBackupCandidate(target.value);
         return;
       }
+      if (target.closest<HTMLElement>('[data-analysis-settings]')?.dataset.analysisSettings !== id) return;
       if (target instanceof HTMLInputElement && target.name === 'analysis-topic') {
         state.chooseTopic(target.value, target.checked);
       }
       if (target.tagName !== 'KUI-SELECT' || !('value' in target) || typeof target.value !== 'string') return;
       const value = target.value || null;
-      if (target.getAttribute('name') === 'analysis-provider') state.chooseProvider(value);
-      if (target.getAttribute('name') === 'analysis-model') state.chooseModel(value);
+      const name = target.getAttribute('name') ?? '';
+      if (name === 'analysis-provider') state.chooseProvider(value);
+      if (name.startsWith(modelName)) state.chooseModel(name.slice(modelName.length), value);
     },
     { signal },
   );
+  // Backups reorder by drag and Alt+Shift+Arrow; the wiring is armed on the first drag or key, as in Hot Sheet 2.
+  let armed: HTMLElement | null = null;
+  let stopReorder: (() => void) | undefined;
+  const arm = (event: Event) => {
+    if (!(event.target instanceof Element)) return;
+    const list = event.target.closest<HTMLElement>(`[data-list-id="${CSS.escape(`${id}-backups`)}"]`);
+    if (list === null || list === armed) return;
+    stopReorder?.();
+    armed = list;
+    stopReorder = wireListReorder(list, {
+      onReorder: ({ sourceIds, target }) => {
+        state.placeBackups(sourceIds, target);
+      },
+    });
+  };
+  root.addEventListener('dragstart', arm, { signal, capture: true });
+  root.addEventListener('keydown', arm, { signal, capture: true });
   return () => {
     controller.abort();
+    stopAddBackup();
+    stopReorder?.();
   };
 }

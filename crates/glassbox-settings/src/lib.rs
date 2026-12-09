@@ -23,14 +23,49 @@ pub type PluginPaths = BTreeMap<String, String>;
 /// Reviewed files of one comparison: each path with the revision of the content that was reviewed (HS2-FTEQVQ).
 pub type ReviewedFiles = BTreeMap<String, String>;
 
+/// One provider's own choices, kept whichever provider is the default (GB2-PRF4V6).
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProviderDefaults {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnalysisPreferences {
     pub provider: Option<String>,
+    /// The default provider's model, as files before GB2-PRF4V6 kept it. [`Self::normalized`] moves it into
+    /// `provider_defaults`, which is where every provider's model lives now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub provider_defaults: BTreeMap<String, ProviderDefaults>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub backup_providers: Vec<String>,
     #[serde(default)]
     pub guidance_topics: BTreeSet<GuidanceTopic>,
+}
+
+impl AnalysisPreferences {
+    /// Moves a legacy top-level `model` into the default provider's entry, unless that entry already names one.
+    pub fn normalized(mut self) -> Self {
+        if let Some(model) = self.model.take()
+            && let Some(provider) = &self.provider
+        {
+            self.provider_defaults
+                .entry(provider.clone())
+                .or_default()
+                .model
+                .get_or_insert(model);
+        }
+        self
+    }
+
+    /// The model saved for one provider, if any.
+    pub fn model_for(&self, provider: &str) -> Option<&str> {
+        self.provider_defaults
+            .get(provider)
+            .and_then(|defaults| defaults.model.as_deref())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -143,12 +178,13 @@ impl SettingsStore {
     }
 
     pub fn load_analysis(&self) -> Result<Option<AnalysisPreferences>, SettingsError> {
-        self.load_document()?
+        Ok(self
+            .load_document()?
             .extra
             .remove(ANALYSIS)
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(Into::into)
+            .map(serde_json::from_value::<AnalysisPreferences>)
+            .transpose()?
+            .map(AnalysisPreferences::normalized))
     }
 
     pub fn save_analysis(&self, preferences: AnalysisPreferences) -> Result<(), SettingsError> {

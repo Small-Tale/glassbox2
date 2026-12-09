@@ -1389,6 +1389,12 @@ fn analysis_uses_provider_jobs_with_progress_results_cancellation_stale_and_unav
     );
     let preferences = json!({"provider":"fixture","model":"fixture","guidance_topics":["testing"]});
     assert!(send("PUT", route, preferences.clone()).starts_with("HTTP/1.1 204"));
+    // GB2-PRF4V6: an older client's top-level model is kept as the default provider's own model.
+    let preferences = json!({
+        "provider":"fixture",
+        "provider_defaults":{"fixture":{"model":"fixture"}},
+        "guidance_topics":["testing"]
+    });
     std::fs::write(&after, "after\n").unwrap();
     let guided = wait_for(address, &start(address, "guidance"), done);
     assert_eq!(
@@ -1907,6 +1913,33 @@ default_model = "fixture-default"
         let result = analyze();
         assert_eq!(result["status"], status, "{result}");
         assert_eq!(std::fs::read_to_string(&marker).unwrap(), expected);
+    }
+
+    // GB2-PRF4V6: a backup runs with its own saved model, not its first one (`fixture-chosen`, which would pass), and
+    // each provider keeps its model across a reread.
+    std::fs::write(&marker, "").unwrap();
+    let per_provider = json!({
+        "provider":"hotsheet-fixture",
+        "provider_defaults":{
+            "hotsheet-fixture":{"model":"fixture-rate-limited"},
+            "hotsheet-backup":{"model":"fixture-authentication-required"}
+        },
+        "backup_providers":["hotsheet-backup"],
+        "guidance_topics":["testing"]
+    });
+    assert!(call("PUT", settings, per_provider.clone()).starts_with("HTTP/1.1 204"));
+    assert_eq!(body(get(address, settings))["preferences"], per_provider);
+    let result = analyze();
+    assert_eq!(result["status"], "failed", "{result}");
+    assert_eq!(
+        std::fs::read_to_string(&marker).unwrap(),
+        "fixture-rate-limited\nfixture-authentication-required\n"
+    );
+    for invalid in [
+        json!({"provider":"hotsheet-fixture","provider_defaults":{"hotsheet-backup":{"model":" "}}}),
+        json!({"provider":"hotsheet-fixture","provider_defaults":{"":{"model":"fixture-default"}}}),
+    ] {
+        assert!(call("PUT", settings, invalid).starts_with("HTTP/1.1 400"));
     }
 }
 

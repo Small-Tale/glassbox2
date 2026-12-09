@@ -15,10 +15,11 @@ type ReadSettings = NonNullable<Parameters<typeof createAnalysisSettingsState>[0
 function fixtureRead(
   providers: (typeof provider)[],
   providerSetup: Awaited<ReturnType<ReadSettings>>['provider_setup'] = 'available',
+  saved: Partial<AnalysisPreferences> = {},
 ): ReadSettings {
   return () =>
     Promise.resolve({
-      preferences: { provider: providers[0]?.id ?? null, model: null, guidance_topics: ['testing'] },
+      preferences: { provider: providers[0]?.id ?? null, guidance_topics: ['testing'], ...saved },
       provider_setup: providerSetup,
       providers,
     });
@@ -34,23 +35,39 @@ const fixtures = [
       { id: 'backup-remote', name: 'Remote Backup', executable: '/opt/glassbox/remote-backup' },
     ]),
   },
+  {
+    id: `${id}-ordered-backups`,
+    label: 'Ordered Backups With Their Own Models',
+    read: fixtureRead(
+      [
+        provider,
+        { id: 'backup-local', name: 'Local Backup', executable: '/opt/glassbox/local-backup' },
+        { id: 'backup-remote', name: 'Remote Backup', executable: '/opt/glassbox/remote-backup' },
+      ],
+      'available',
+      {
+        backup_providers: ['backup-remote', 'backup-local'],
+        provider_defaults: { desktop: { model: 'desktop-careful' }, 'backup-remote': { model: 'backup-remote-quick' } },
+      },
+    ),
+  },
   { id: `${id}-empty`, label: 'No Available Providers', read: fixtureRead([], 'unconfigured') },
   { id: `${id}-missing`, label: 'Configured Provider Missing', read: fixtureRead([], 'not_found') },
   {
     id: `${id}-loading`,
-    label: 'Reading AI Settings',
+    label: 'Reading AI Tools',
     read: () => new Promise<Awaited<ReturnType<ReadSettings>>>(() => undefined),
   },
   {
     id: `${id}-error`,
-    label: 'AI Settings Read Error',
-    read: () => Promise.reject(new Error('AI settings are temporarily unavailable.')),
+    label: 'AI Tools Read Error',
+    read: () => Promise.reject(new Error('AI Tools is temporarily unavailable.')),
   },
   {
     id: `${id}-save-error`,
     label: 'Autosave Error',
     read: fixtureRead([provider]),
-    write: () => Promise.reject(new Error('Could not save AI settings. Change a setting to try again.')),
+    write: () => Promise.reject(new Error('Could not save AI Tools. Change a setting to try again.')),
   },
   {
     id: `${id}-overflow`,
@@ -66,7 +83,7 @@ const fixtures = [
       const view = await fixture.read();
       return { ...view, preferences: preferences ?? view.preferences };
     },
-    () => Promise.resolve(['Standard', 'Compact']),
+    (listed) => Promise.resolve([`${listed}-careful`, `${listed}-quick`]),
     'write' in fixture
       ? fixture.write
       : (value) => {
@@ -79,7 +96,7 @@ const fixtures = [
 
 export function AnalysisSettingsDialogDemo() {
   return (
-    <CatalogExampleStack label="AI Settings" rootAttributes={{ 'data-demo': 'analysis-settings-dialog' }}>
+    <CatalogExampleStack label="AI Tools" rootAttributes={{ 'data-demo': 'analysis-settings-dialog' }}>
       {fixtures.map((fixture) => (
         <CatalogExample label={fixture.label} viewport={{ width: 'full' }}>
           <AnalysisSettingsDialog id={fixture.id} state={fixture.state} embedded />

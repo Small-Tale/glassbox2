@@ -39,7 +39,7 @@
     },
     {
       "id": "analysis-settings-action",
-      "name": "AI Settings Action",
+      "name": "AI Tools Action",
       "kind": "component",
       "purpose": "Open preferences for review analysis providers, models, and topics.",
       "useWhen": [
@@ -65,11 +65,11 @@
     },
     {
       "id": "analysis-settings-dialog",
-      "name": "AI Settings",
+      "name": "AI Tools",
       "kind": "component",
-      "purpose": "Select a host-approved AI provider and model, and set Code Guidance topics.",
+      "purpose": "Choose the default host-approved AI provider, order backup providers, and keep each provider's own model.",
       "useWhen": [
-        "Choose a host-approved provider or change Code Guidance topics."
+        "Choose the default AI provider, order backup providers, or pick each provider's model."
       ],
       "avoidWhen": [
         "Start an analysis on the current comparison."
@@ -79,11 +79,15 @@
       ],
       "publicTokens": [],
       "uses": [
-        "checkbox-group",
+        "button",
         "empty-state",
+        "grid",
         "list",
+        "list-action-row",
         "list-header",
-        "list-inset-control",
+        "lucide-icon",
+        "radio-group",
+        "row",
         "select",
         "state-banner",
         "surface-scaffold",

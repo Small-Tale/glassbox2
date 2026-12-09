@@ -11,7 +11,7 @@ const id = 'demo-code-guidance';
 type ReadSettings = NonNullable<Parameters<typeof createAnalysisSettingsState>[0]>;
 type View = Awaited<ReturnType<ReadSettings>>;
 const view = (guidance_topics: AnalysisPreferences['guidance_topics']): View => ({
-  preferences: { provider: null, model: null, guidance_topics },
+  preferences: { provider: null, guidance_topics },
   provider_setup: 'available',
   providers: [],
 });

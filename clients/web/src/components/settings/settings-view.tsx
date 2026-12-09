@@ -16,7 +16,7 @@ export { wireSettingsView } from './settings-view-state.js';
 
 const categories = [
   { value: 'general', label: 'General', icon: SlidersHorizontal, glyph: 'sliders-horizontal' },
-  { value: 'ai', label: 'AI Settings', icon: Bot, glyph: 'bot' },
+  { value: 'ai', label: 'AI Tools', icon: Bot, glyph: 'bot' },
   // GB2-0YE5RK: the guidance topics have their own page.
   { value: 'guidance', label: 'Code Guidance', icon: BookOpen, glyph: 'book-open' },
   // GB2-GDQG2Y: named for every plugin type, though diagram renderers are the only one today.

@@ -78,7 +78,7 @@
       "key": "glassbox2:analysis-settings-action",
       "package": "glassbox2",
       "id": "analysis-settings-action",
-      "name": "AI Settings Action",
+      "name": "AI Tools Action",
       "kind": "component",
       "purpose": "Open preferences for review analysis providers, models, and topics.",
       "publicExports": [
@@ -143,9 +143,9 @@
       "key": "glassbox2:analysis-settings-dialog",
       "package": "glassbox2",
       "id": "analysis-settings-dialog",
-      "name": "AI Settings",
+      "name": "AI Tools",
       "kind": "component",
-      "purpose": "Select a host-approved AI provider and model, and set Code Guidance topics.",
+      "purpose": "Choose the default host-approved AI provider, order backup providers, and keep each provider's own model.",
       "publicExports": [
         {
           "name": "AnalysisSettingsDialog"
@@ -185,7 +185,7 @@
           }
         ],
         "obligations": [
-          "Load the default provider's models when the settings open or the provider changes, and save each validated change."
+          "List every detected provider's models when the page opens, save each validated change, and reorder backups by drag or Alt+Shift+Arrow."
         ]
       },
       "responsive": {
@@ -505,7 +505,7 @@
         "required": false,
         "helpers": [],
         "obligations": [
-          "Wire it with wireAnalysisSettingsDialog and the AI settings id so each topic change saves."
+          "Wire it with wireAnalysisSettingsDialog and the AI tools id so each topic change saves."
         ]
       },
       "responsive": {

@@ -4,7 +4,7 @@ Glassbox stores application-wide preferences in `~/.glassbox2/settings.json`,
 where `~` is the home directory resolved for the current OS account. The
 shared `ApplicationSettings` model supports the appearance values `system`,
 `light`, and `dark`. The default is `system`. The browser and Tauri use the same store.
-Open Settings from the comparison toolbar and choose General, AI Settings,
+Open Settings from the comparison toolbar and choose General, AI Tools,
 Plugins, or Review Storage in its sidebar (`GB2-JKAS6E`; Plugins was Diagram Renderers until `GB2-GDQG2Y`). The
 toolbar keeps Settings selected and disables actions that need the visible
 comparison, including Find in Diff. Select Settings again to return to the
@@ -34,16 +34,16 @@ immediately and restores the last saved choice if a write fails.
 The host accepts `GLASSBOX_SETTINGS_DIRECTORY` to use a separate store,
 including during isolated desktop and browser verification.
 
-The **AI Settings** section saves a provider, a model choice,
-ordered backups, and Code Guidance topics in the same file (`HS2-ZVZGNM`). Each change saves
+The **AI Tools** section saves the default provider, ordered backups, each
+provider's own model (`GB2-PRF4V6`), and Code Guidance topics in the same file (`HS2-ZVZGNM`). Each change saves
 itself as you make it, so the section has no Save or Cancel (`GB2-F9EGVV`). Changes made while
 a save is in flight are saved next, newest last, and a failed save shows an error, keeps your
 choices on screen, and retries with your next change. These fields and
 appearance are updated independently using the shared lock. Before a choice
 is saved, the default is the launch provider, then installed Claude Code,
 then the first detected provider (`GB2-NH3MXH`). Selecting Disabled
-explicitly overrides that default. The section lists the default provider's
-models when it opens and whenever the default provider changes (`GB2-8KRRNE`).
+explicitly overrides that default. The section lists every detected
+provider's models when it opens (`GB2-8KRRNE`).
 See [AI providers](ai-providers.md#optional-review-analysis) for detection
 and cache behavior.
 

@@ -151,7 +151,7 @@ digraph client_flow {
                     URL="../../clients/web/src/app/main.tsx"];
     appearance [label="General → Appearance\nLoad on startup; apply system / light / dark\nand persist through the host",
                 URL="../../clients/web/src/components/settings/appearance-state.ts"];
-    prefs [label="AI Settings\nLoad approved providers and models;\nsave selection and Code Guidance topics\nAnalysis starts only from an explicit review action",
+    prefs [label="AI Tools\nLoad approved providers and their models;\nsave default, backups and each provider's model\nAnalysis starts only from an explicit review action",
            URL="../../clients/web/src/components/settings/analysis-settings-state.ts"];
     renderers [label="Diagram Renderers\nRead readiness and missing-tool details",
                URL="../../clients/web/src/components/settings/renderer-state.ts"];

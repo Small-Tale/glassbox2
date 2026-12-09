@@ -15,13 +15,13 @@ export function AnalysisSettingsActionDemo() {
       {focusedExamples({
         populated: (
           <>
-            <Toolbar label="AI Settings" trailing={<AnalysisSettingsAction id={id} />} />
+            <Toolbar label="AI Tools" trailing={<AnalysisSettingsAction id={id} />} />
             <Text role="status" controlMargins="rl">
               {activated.value ? 'Open action dispatched.' : 'Ready.'}
             </Text>
           </>
         ),
-        overflow: <Toolbar label="AI Settings" trailing={<AnalysisSettingsAction id={id} />} />,
+        overflow: <Toolbar label="AI Tools" trailing={<AnalysisSettingsAction id={id} />} />,
         viewport: { width: 'compact' },
       })}
       {resetDemo(id)}

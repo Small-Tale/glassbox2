@@ -111,8 +111,13 @@ fn view() -> Result<PreferencesView, String> {
     })
 }
 
+/// Most providers a request may keep a model for; far above any real installation.
+const MAX_PROVIDER_DEFAULTS: usize = 64;
+
 fn save_preferences(preferences: AnalysisPreferences) -> Result<(), (StatusCode, String)> {
     let invalid = |message: &str| (StatusCode::BAD_REQUEST, message.to_owned());
+    // An older client still sends the default provider's model at the top level.
+    let preferences = preferences.normalized();
     if let Some(id) = &preferences.provider {
         let registry = registry().map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
         if !registry.contains_key(id) {
@@ -131,15 +136,18 @@ fn save_preferences(preferences: AnalysisPreferences) -> Result<(), (StatusCode,
             "Choose a default provider before selecting backups.",
         ));
     }
-    if preferences.model.as_ref().is_some_and(|model| {
-        preferences.provider.is_none()
-            || model.trim().is_empty()
-            || model.len() > 256
-            || model.contains(char::is_control)
-    }) {
-        return Err(invalid(
-            "Choose an available model for the selected provider.",
-        ));
+    // GB2-PRF4V6: every provider keeps its own model, including providers that are not installed right now.
+    if preferences.provider_defaults.len() > MAX_PROVIDER_DEFAULTS
+        || preferences.provider_defaults.iter().any(|(id, defaults)| {
+            id.is_empty()
+                || id.len() > 256
+                || id.contains(char::is_control)
+                || defaults.model.as_ref().is_some_and(|model| {
+                    model.trim().is_empty() || model.len() > 256 || model.contains(char::is_control)
+                })
+        })
+    {
+        return Err(invalid("Choose an available model for each provider."));
     }
     SettingsStore::for_current_user()
         .and_then(|store| store.save_analysis(preferences))
@@ -165,7 +173,8 @@ fn active_in(registry: &BTreeMap<String, Provider>) -> Result<AnalysisPreference
                 model: std::env::var("GLASSBOX_AI_MODEL").ok(),
                 guidance_topics: GuidanceTopic::ALL.into(),
                 ..AnalysisPreferences::default()
-            },
+            }
+            .normalized(),
             None => AnalysisPreferences {
                 provider: detected_default(registry),
                 guidance_topics: GuidanceTopic::ALL.into(),
@@ -199,7 +208,7 @@ fn launch_provider() -> Option<String> {
         .filter(|id| !id.trim().is_empty())
 }
 
-/// Every provider Glassbox can find is selectable. Choosing one in AI Settings is the
+/// Every provider Glassbox can find is selectable. Choosing one in AI Tools is the
 /// user's approval; discovery never starts a process (GB2-NH3MXH).
 pub(super) fn registry() -> Result<BTreeMap<String, Provider>, String> {
     let manifest_directory = std::env::var_os("GLASSBOX_AI_PROVIDER_DIRECTORY")

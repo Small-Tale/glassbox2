@@ -4,11 +4,11 @@ import { Bot } from 'lucide';
 
 export function AnalysisSettingsAction({ id }: { id: string }) {
   return (
-    <ToolbarControlGroup label="AI Settings" appearance="borderless" content="icon" single>
+    <ToolbarControlGroup label="AI Tools" appearance="borderless" content="icon" single>
       <ToolbarButton
         action={`${id}:open`}
-        ariaLabel="AI Settings"
-        title="AI Settings"
+        ariaLabel="AI Tools"
+        title="AI Tools"
         icon={<LucideIcon icon={Bot} name="bot" />}
       />
     </ToolbarControlGroup>

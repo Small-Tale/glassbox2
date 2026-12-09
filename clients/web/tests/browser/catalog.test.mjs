@@ -158,27 +158,29 @@ test('GB2-4883VJ a focused source form can submit, reset and submit again', asyn
   });
 });
 
-test('GB2-2YX9T9 the analysis specimen names the data destination without a provider location', async () => {
+test('GB2-2YX9T9 GB2-PRF4V6 the analysis specimen names the data destination without a provider location', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-dialog');
     const example = page.getByRole('region', { name: 'Provider and Guidance Preferences', exact: true });
-    await example.getByText('Provider Data Destination', { exact: true }).waitFor();
+    await example
+      .getByText('Glassbox sends text diffs to this provider only when you start an analysis.', { exact: true })
+      .waitFor();
     assert.equal(await example.getByText('Where this provider runs', { exact: true }).count(), 0);
     assert.equal(await example.getByText('/opt/glassbox/desktop-adapter').count(), 0);
     assert.equal(await example.getByRole('button', { name: 'Copy Path', exact: true }).count(), 0);
   });
 });
 
-test('GB2-F9EGVV the AI Settings autosave error specimen keeps the draft and reports the failure', async () => {
+test('GB2-F9EGVV the AI Tools autosave error specimen keeps the draft and reports the failure', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-dialog');
     const example = page.getByRole('region', { name: 'Autosave Error', exact: true });
-    const provider = example.getByRole('combobox', { name: 'Default Provider', exact: true });
+    const provider = example.getByRole('combobox', { name: 'Default AI Provider', exact: true });
     assert.equal(await example.getByRole('button', { name: 'Save', exact: true }).count(), 0);
     assert.match(await provider.textContent(), /Desktop Adapter/u);
     await provider.click();
     await page.getByRole('option', { name: 'Disabled', exact: true }).click();
-    await example.getByText('Could not save AI settings. Change a setting to try again.').waitFor();
+    await example.getByText('Could not save AI Tools. Change a setting to try again.').waitFor();
     assert.match(await provider.textContent(), /Disabled/u);
   });
 });
@@ -935,7 +937,7 @@ test('GB2-KCS8HZ Share Status aligns statuses with their own specimen headings',
   });
 });
 
-test('GB2-FGQ8J3 GB2-CGPX0D the AI Settings robot opens the specimen and preserves its status alignment', async () => {
+test('GB2-FGQ8J3 GB2-CGPX0D the AI Tools robot opens the specimen and preserves its status alignment', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-action');
     const demo = page.locator('[data-demo="analysis-settings-action"]');
@@ -943,7 +945,7 @@ test('GB2-FGQ8J3 GB2-CGPX0D the AI Settings robot opens the specimen and preserv
     const status = populated.getByRole('status');
     await status.getByText('Ready.', { exact: true }).waitFor();
     assert(Math.abs(await specimenTextOffset(status)) <= 1);
-    const action = populated.getByRole('button', { name: 'AI Settings', exact: true });
+    const action = populated.getByRole('button', { name: 'AI Tools', exact: true });
     await action.locator('svg[data-lucide="bot"][aria-hidden="true"]').waitFor();
     await action.click();
     await status.getByText('Open action dispatched.', { exact: true }).waitFor();

@@ -31,14 +31,15 @@ targets, terminal sessions and ticket orchestration belong to Hot Sheet.
 
 Install Claude Code on the host. Glassbox detects it with no launch
 configuration, the same way Hot Sheet 2 does (`GB2-NH3MXH`). When nothing is
-saved, Claude Code is the default provider. **AI Settings** lists its declared
-models as soon as it opens or the default provider changes (`GB2-8KRRNE`), and
-saves the one you choose. Glassbox uses the default declared
-model when the provider has no explicit selection. The installed CLI uses its
+saved, Claude Code is the default provider. **AI Tools** lists every detected
+provider's declared models as soon as it opens (`GB2-8KRRNE`). Each provider
+keeps its own model, so changing the default or adding a backup never loses
+another provider's choice (`GB2-PRF4V6`). Glassbox uses a provider's default
+declared model when it has no explicit selection. The installed CLI uses its
 own authentication and backend configuration. Starting an analysis submits
 the text diff to that CLI.
 
-AI Settings does not show where the provider runs (`GB2-2YX9T9`).
+AI Tools does not show where the provider runs (`GB2-2YX9T9`).
 
 An operator can also set `GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY` to a directory
 of Hot Sheet plugin folders containing `manifest.toml`. A compatible profile
@@ -62,7 +63,7 @@ The host chooses a provider directory and loads its regular JSON files. Each
 manifest declares `version` (currently 1), `id`, `name`, and an absolute
 `executable` path. Discovery is read-only, reports invalid manifests and
 duplicate IDs, and never starts a process. A provider runs only after the
-user selects it in AI Settings and then loads models or starts an analysis.
+user selects it in AI Tools, opens AI Tools to list its models, or starts an analysis.
 The subprocess runs with the host user’s OS permissions.
 
 The host sends a UTF-8 JSON object to stdin and closes the stream. It contains
@@ -104,7 +105,7 @@ GLASSBOX_AI_SMOKE_EXECUTABLE=/tmp/glassbox-provider-apple \
 
 ## Optional review analysis
 
-**AI Settings** lists every provider Glassbox finds, and choosing one is the
+**AI Tools** lists every provider Glassbox finds, and choosing one is the
 user's approval (`GB2-NH3MXH`). Glassbox looks for installed tools in the
 inherited `PATH`. On macOS and Linux it also checks `~/.local/bin`,
 `/opt/homebrew/bin` and `/usr/local/bin`, so a desktop app opened from Finder
@@ -123,17 +124,24 @@ JSON object supplies adapter options. For example, a local HTTP adapter can
 use `{"address":"127.0.0.1:1234"}`.
 
 Providers other than the launch provider use their default options. The
-browser and Tauri settings can select a model,
-disable analysis providers, and choose topics for Code Guidance. Settings
-reads and saves never invoke adapters. Opening AI Settings or changing the
-default provider calls only that adapter's model listing, which sends no
-review data (`GB2-8KRRNE`). Each adapter controls any onward transmission.
+browser and Tauri settings can choose the default provider, add backups and
+order them, select each provider's model, disable analysis, and choose topics
+for Code Guidance. Settings reads and saves never invoke adapters. Opening AI
+Tools calls each detected adapter's model listing, which sends no review data
+(`GB2-8KRRNE`). Each adapter controls any onward transmission.
 
-If AI Settings offers only Disabled, Glassbox found no provider and asks you
+Backups appear in the order Glassbox tries them. **Add Backup Provider…**
+offers the detected providers that are neither the default nor already a
+backup; drag a backup, or press Alt+Shift+Up or Down on it, to move it, and
+remove one from its **…** menu (`GB2-PRF4V6`). Each backup runs with its own
+saved model. Settings saved before per-provider models kept one top-level
+`model`; Glassbox reads it as the default provider's model.
+
+If AI Tools offers only Disabled, Glassbox found no provider and asks you
 to install Claude Code. If `GLASSBOX_AI_PROVIDER` names a provider that is not
 found and nothing else is available, it asks you to check the provider
 installation and launch settings.
-An unreadable or invalid provider registry shows an AI Settings Error.
+An unreadable or invalid provider registry shows an AI Tools Error.
 Disabling analysis with an available provider leaves that provider in the
 selector. The Settings response reports these discovery states separately
 from the saved selection (`GB2-VKSE5E`).

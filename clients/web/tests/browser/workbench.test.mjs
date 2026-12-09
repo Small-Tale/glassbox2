@@ -120,7 +120,7 @@ async function openSetting(page, category) {
 }
 
 /**
- * Waits until AI Settings autosave has written `expected` (GB2-F9EGVV). Each pass arms the next
+ * Waits until AI Tools autosave has written `expected` (GB2-F9EGVV). Each pass arms the next
  * PUT waiter before reading the file, so a write that lands between the two is never missed.
  */
 async function persistedAnalysis(page, settings, expected) {
@@ -2356,7 +2356,7 @@ test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review s
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
     await settings.waitFor();
     await review.getByRole('button', { name: 'Share Feedback', exact: true }).waitFor();
-    for (const name of ['General', 'AI Settings', 'Plugins', 'Review Storage']) {
+    for (const name of ['General', 'AI Tools', 'Plugins', 'Review Storage']) {
       assert.equal(await review.getByRole('button', { name, exact: true }).count(), 0, name);
     }
     await page.getByRole('button', { name: 'Choose Comparison', exact: true }).click();
@@ -2381,7 +2381,7 @@ test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review s
     const scroll = review.locator('.review-comparison-scroll .text-diff');
     const offset = await scroll.evaluate((element) => element.scrollTop);
     assert(offset > 0);
-    const view = await openSetting(page, 'AI Settings');
+    const view = await openSetting(page, 'AI Tools');
     const settingsLayout = view.getByRole('group', { name: 'Diff Layout', exact: true });
     const mode = (scope, name) => scope.getByRole('button', { name, exact: true });
     assert.equal(await mode(settingsLayout, 'Settings').getAttribute('aria-pressed'), 'true');
@@ -2396,7 +2396,7 @@ test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review s
     assert.equal(await mode(view, 'Wrap').getAttribute('aria-pressed'), 'false');
     assert(await mode(view, 'Find in Diff').isDisabled());
     const nav = view.getByRole('navigation', { name: 'Settings Categories', exact: true });
-    await nav.getByRole('button', { name: 'AI Settings', exact: true }).locator('svg[data-lucide="bot"]').waitFor();
+    await nav.getByRole('button', { name: 'AI Tools', exact: true }).locator('svg[data-lucide="bot"]').waitFor();
     await page.keyboard.press('Control+f');
     assert.equal(await review.locator('[data-action="glassbox-diff-find:next"]').count(), 0);
     await page.evaluate(() => {
@@ -2408,11 +2408,11 @@ test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review s
     });
     await page.keyboard.press('Alt+ArrowLeft');
     await page.waitForFunction(() => document.body.dataset.historyShortcutPrevented === 'false');
-    await openSetting(page, 'AI Settings');
+    await openSetting(page, 'AI Tools');
     for (const [index, width] of [1440, 940, 390, 1440].entries()) {
       await page.setViewportSize({ width, height: 900 });
       await nav.waitFor({ state: width === 390 ? 'hidden' : 'visible' });
-      await view.getByRole('combobox', { name: 'Default Provider', exact: true }).waitFor();
+      await view.getByRole('combobox', { name: 'Default AI Provider', exact: true }).waitFor();
       await mode(settingsLayout, 'Settings').waitFor();
       assert(await mode(settingsLayout, 'Side by Side').isEnabled());
       assert(await mode(settingsLayout, 'Inline').isEnabled());
@@ -2433,7 +2433,7 @@ test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review s
         await nav.waitFor({ state: 'hidden' });
         await view.getByRole('heading', { name: 'Plugins', exact: true }).waitFor();
       }
-      if (width === 390) await openSetting(page, 'AI Settings');
+      if (width === 390) await openSetting(page, 'AI Tools');
     }
     await page.goBack();
     await view.waitFor({ state: 'hidden' });
@@ -2653,12 +2653,12 @@ test('GB2-JKAS6E GB2-F9EGVV a slow AI autosave survives leaving Settings and nev
   });
 });
 
-test('GB2-VKSE5E AI Settings explains why provider choices are unavailable', { timeout: 45_000 }, async () => {
+test('GB2-VKSE5E AI Tools explains why provider choices are unavailable', { timeout: 45_000 }, async () => {
   const cases = [
     {
       status: 'unconfigured',
       environment: () => ({}),
-      message: 'No supported AI tool is installed on this computer. Install Claude Code, then reopen AI Settings.',
+      message: 'No supported AI tool is installed on this computer. Install Claude Code, then reopen AI Tools.',
       options: ['Disabled'],
     },
     {
@@ -2673,7 +2673,7 @@ test('GB2-VKSE5E AI Settings explains why provider choices are unavailable', { t
       environment: ({ scratch }) => ({
         GLASSBOX_AI_PROVIDER_DIRECTORY: join(scratch, 'missing-provider-registry'),
       }),
-      message: 'AI Settings Error',
+      message: 'AI Tools Error',
     },
   ];
   for (const { status, environment, message, options: expected } of cases) {
@@ -2681,10 +2681,10 @@ test('GB2-VKSE5E AI Settings explains why provider choices are unavailable', { t
       async (page, url) => {
         await page.goto(url);
         await cancelInitialSource(page);
-        const view = await openSetting(page, 'AI Settings');
+        const view = await openSetting(page, 'AI Tools');
         const condition = view.getByText(message, { exact: true });
         await condition.waitFor();
-        const selector = view.getByRole('combobox', { name: 'Default Provider', exact: true });
+        const selector = view.getByRole('combobox', { name: 'Default AI Provider', exact: true });
         if (status === 'registry-error') {
           assert.equal(await selector.count(), 0);
           await view
@@ -2725,90 +2725,140 @@ test('GB2-VKSE5E AI Settings explains why provider choices are unavailable', { t
   }
 });
 
-test('GB2-RSB3JP AI Settings persists ordered approved backups under a default', { timeout: 35_000 }, async () => {
-  await withWorkbench(
-    async (page, url, _paths, settings) => {
-      await page.goto(url);
-      await cancelInitialSource(page);
-      const view = await openSetting(page, 'AI Settings');
-      const selector = view.getByRole('combobox', { name: 'Default Provider', exact: true });
-      const backups = view.getByRole('group', { name: 'Backup Providers', exact: true });
-      const choice = (name) => backups.getByRole('checkbox', { name, exact: true });
-      const select = async (name) => {
+test(
+  'GB2-RSB3JP GB2-PRF4V6 AI Tools adds, orders and removes backups under a default',
+  { timeout: 45_000 },
+  async () => {
+    await withWorkbench(
+      async (page, url, _paths, settings) => {
+        await page.goto(url);
+        await cancelInitialSource(page);
+        const view = await openSetting(page, 'AI Tools');
+        const selector = view.getByRole('combobox', { name: 'Default AI Provider', exact: true });
+        const backups = view.getByRole('group', { name: 'Backup AI Providers', exact: true });
+        const add = view.getByRole('button', { name: 'Add Backup Provider…', exact: true });
+        const dialog = page.getByRole('dialog', { name: 'Add Backup Provider', exact: true });
+        const select = async (name) => {
+          await selector.click();
+          await view.getByRole('option', { name, exact: true }).click();
+        };
+        const order = async () =>
+          backups.evaluate((list) =>
+            Array.from(list.querySelectorAll('[data-analysis-backup]'), (row) => row.dataset.analysisBackup),
+          );
+        const addBackup = async (name) => {
+          await add.click();
+          await dialog.waitFor();
+          await dialog.getByRole('radio', { name, exact: true }).check();
+          await dialog.getByRole('button', { name: 'Add Provider', exact: true }).click();
+          await dialog.waitFor({ state: 'hidden' });
+        };
+        const allTopics = ['architecture', 'dependencies', 'error_handling', 'performance', 'testing'];
+        await selector.waitFor();
+        // GB2-NH3MXH: every detected provider is listed with no approval, and the first is the default.
+        assert.match(await selector.textContent(), /Alpha Fixture/u);
         await selector.click();
-        await view.getByRole('option', { name, exact: true }).click();
-      };
-      const allTopics = ['architecture', 'dependencies', 'error_handling', 'performance', 'testing'];
-      await selector.waitFor();
-      // GB2-NH3MXH: every detected provider is listed with no approval, and the first is the default.
-      await backups.waitFor();
-      assert.match(await selector.textContent(), /Alpha Fixture/u);
-      await selector.click();
-      assert.deepEqual(await view.getByRole('option').allTextContents(), [
-        'Disabled',
-        'Alpha Fixture',
-        'Beta Fixture',
-        'Desktop Fixture',
-      ]);
-      await page.keyboard.press('Escape');
-      await select('Desktop Fixture');
-      assert.equal(await choice('Desktop Fixture').count(), 0);
-      await choice('Beta Fixture').check();
-      await choice('Alpha Fixture').check();
-      const priority = (name) => choice(name).getAttribute('aria-description');
-      async function assertOrder() {
-        assert(await choice('Beta Fixture').isChecked());
-        assert(await choice('Alpha Fixture').isChecked());
-        assert.equal(await priority('Beta Fixture'), 'Backup 1');
-        assert.equal(await priority('Alpha Fixture'), 'Backup 2');
-      }
-      await assertOrder();
+        assert.deepEqual(await view.getByRole('option').allTextContents(), [
+          'Disabled',
+          'Alpha Fixture',
+          'Beta Fixture',
+          'Desktop Fixture',
+        ]);
+        await page.keyboard.press('Escape');
+        await select('Desktop Fixture');
+        assert.equal(await backups.count(), 0, 'no backups are listed before one is added');
 
-      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
-        await page.setViewportSize({ width, height: 900 });
-        await view.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
-          state: width === 390 ? 'hidden' : 'visible',
+        // Cancel and Escape add nothing; the dialog offers only providers that are not the default or a backup.
+        await add.click();
+        assert.deepEqual(await dialog.getByRole('radio').evaluateAll((inputs) => inputs.map((input) => input.value)), [
+          'backup-alpha',
+          'backup-beta',
+        ]);
+        await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        await add.click();
+        await dialog.waitFor();
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal(await backups.count(), 0);
+
+        await addBackup('Beta Fixture');
+        await addBackup('Alpha Fixture');
+        assert.deepEqual(await order(), ['backup-beta', 'backup-alpha']);
+        assert.equal(await add.count(), 0, 'nothing is left to add');
+        await persistedAnalysis(page, settings, {
+          provider: 'desktop',
+          backup_providers: ['backup-beta', 'backup-alpha'],
+          guidance_topics: allTopics,
         });
-        await choice('Beta Fixture').click({ trial: true });
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-        await capture(page, `GB2-RSB3JP-backups-${index}-${width}`);
-      }
-      if (captures) {
-        await page.setViewportSize({ width: 2048, height: 1128 });
-        await choice('Beta Fixture').click({ trial: true });
-        await capture(page, 'GB2-RSB3JP-backups-2048');
-        await page.emulateMedia({ colorScheme: 'dark' });
-        await page.setViewportSize({ width: 940, height: 900 });
-        await choice('Beta Fixture').click({ trial: true });
-        await capture(page, 'GB2-RSB3JP-backups-dark-940');
-      }
-      // GB2-F9EGVV: each choice saved itself; a new page load proves the order persisted.
-      await persistedAnalysis(page, settings, {
-        provider: 'desktop',
-        model: null,
-        backup_providers: ['backup-beta', 'backup-alpha'],
-        guidance_topics: allTopics,
-      });
-      await page.goto(url);
-      await cancelInitialSource(page);
-      await openSetting(page, 'AI Settings');
-      await choice('Beta Fixture').waitFor();
-      await assertOrder();
-      await select('Disabled');
-      await backups.waitFor({ state: 'hidden' });
-      await persistedAnalysis(page, settings, { provider: null, model: null, guidance_topics: allTopics });
-    },
-    { provider: 'with-backups' },
-  );
-});
 
-test('AI settings select an approved model and keep analysis opt-in', { timeout: 60_000 }, async () => {
+        // Alt+Shift+Arrow moves the focused backup, as dragging does.
+        await backups.getByRole('button', { name: 'Alpha Fixture', exact: true }).focus();
+        await page.keyboard.press('Alt+Shift+ArrowUp');
+        await persistedAnalysis(page, settings, {
+          provider: 'desktop',
+          backup_providers: ['backup-alpha', 'backup-beta'],
+          guidance_topics: allTopics,
+        });
+        assert.deepEqual(await order(), ['backup-alpha', 'backup-beta']);
+        // Each provider's own section follows: the default, then the backups in order.
+        assert.deepEqual(
+          await view
+            .locator('[data-analysis-provider]')
+            .evaluateAll((sections) => sections.map((section) => section.dataset.analysisProvider)),
+          ['desktop', 'backup-alpha', 'backup-beta'],
+        );
+
+        for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+          await page.setViewportSize({ width, height: 900 });
+          await view.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
+            state: width === 390 ? 'hidden' : 'visible',
+          });
+          await backups.getByRole('button', { name: 'Beta Fixture', exact: true }).click({ trial: true });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await capture(page, `GB2-PRF4V6-backups-${index}-${width}`);
+        }
+        if (captures) {
+          await page.emulateMedia({ colorScheme: 'dark' });
+          await page.setViewportSize({ width: 940, height: 900 });
+          await capture(page, 'GB2-PRF4V6-backups-dark-940');
+          await page.emulateMedia({ colorScheme: 'light' });
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await add.waitFor({ state: 'detached' });
+        }
+
+        // A new visit keeps the order; the row's "…" menu removes one backup.
+        await page.goto(url);
+        await cancelInitialSource(page);
+        await openSetting(page, 'AI Tools');
+        await backups.waitFor();
+        assert.deepEqual(await order(), ['backup-alpha', 'backup-beta']);
+        await backups.getByRole('button', { name: 'Actions for Alpha Fixture', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Remove', exact: true }).click();
+        await persistedAnalysis(page, settings, {
+          provider: 'desktop',
+          backup_providers: ['backup-beta'],
+          guidance_topics: allTopics,
+        });
+        assert.deepEqual(await order(), ['backup-beta']);
+        await add.waitFor();
+        await select('Disabled');
+        await backups.waitFor({ state: 'hidden' });
+        await persistedAnalysis(page, settings, { provider: null, guidance_topics: allTopics });
+      },
+      { provider: 'with-backups' },
+    );
+  },
+);
+
+test('AI Tools select an approved model and keep analysis opt-in', { timeout: 60_000 }, async () => {
   await withWorkbench(
     async (page, url, { repo }, settings) => {
       const button = (name) => page.getByRole('button', { name, exact: true });
       const combo = (name) => page.getByRole('combobox', { name, exact: true });
       const option = (name) => page.getByRole('option', { name, exact: true });
       const settingsDialog = page.locator('.settings-view');
+      const destination = 'Glassbox sends text diffs to this provider only when you start an analysis.';
       // GB2-0YE5RK: the topics have their own Code Guidance page.
       const topics = settingsDialog.getByRole('group', { name: 'Topics', exact: true });
       const topic = (name) => topics.getByRole('checkbox', { name, exact: true });
@@ -2818,13 +2868,17 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       page.on('request', (request) => requests.push(new URL(request.url()).pathname));
       await page.goto(url);
       await cancelInitialSource(page);
-      await openSetting(page, 'AI Settings');
+      await openSetting(page, 'AI Tools');
       // GB2-NH3MXH: the only detected provider is the default before anything is saved.
-      await page.getByText('Provider Data Destination', { exact: true }).waitFor();
-      assert.match(await combo('Default Provider').textContent(), /Desktop Fixture/u);
-      await combo('Default Provider').click();
+      await page.getByText(destination, { exact: true }).waitFor();
+      assert.match(await combo('Default AI Provider').textContent(), /Desktop Fixture/u);
+      await combo('Default AI Provider').click();
       await option('Desktop Fixture').click();
-      await page.getByText('Provider Data Destination', { exact: true }).waitFor();
+      // GB2-PRF4V6: the provider's own section names it as the default.
+      await page
+        .getByRole('region', { name: 'Desktop Fixture Defaults', exact: true })
+        .getByText('Desktop Fixture (default)')
+        .waitFor();
       // GB2-2YX9T9: the provider's location is not shown.
       assert.equal(await page.getByText('Where this provider runs', { exact: true }).count(), 0);
       assert.equal(await button('Copy Path').count(), 0);
@@ -2843,7 +2897,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await combo('Model').click();
       await option('fixture').click();
       assert(requests.includes('/api/v1/settings/analysis/models'));
-      assert.equal(await topics.count(), 0, 'AI Settings no longer lists the topics');
+      assert.equal(await topics.count(), 0, 'AI Tools no longer lists the topics');
       const listed = requests.length;
       await openSetting(page, 'Code Guidance');
       await topics.waitFor();
@@ -2869,7 +2923,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
         assert.equal(await testing.isChecked(), checked);
         assert(await testing.evaluate((input) => input === document.activeElement));
       }
-      // GB2-F9EGVV: AI Settings saves each change, so it has no Save or Cancel.
+      // GB2-F9EGVV: AI Tools saves each change, so it has no Save or Cancel.
       assert.equal(await button('Save').count(), 0);
       assert.equal(await button('Cancel').count(), 0);
 
@@ -2900,14 +2954,18 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
         await capture(page, `ai-settings-${width}`);
         await capture(page, `GB2-JNTCQF-topics-workbench-${index}-${width}`);
       }
-      const saved = { provider: 'desktop', model: 'fixture', guidance_topics: ['testing'] };
+      const saved = {
+        provider: 'desktop',
+        provider_defaults: { desktop: { model: 'fixture' } },
+        guidance_topics: ['testing'],
+      };
       await persistedAnalysis(page, settings, saved);
       assert(!requests.includes('/api/v1/review/analysis'));
 
       // A new visit shows the saved choices; an edit after it saves itself too, then is undone.
       await page.goto(url);
       await cancelInitialSource(page);
-      await openSetting(page, 'AI Settings');
+      await openSetting(page, 'AI Tools');
       await combo('Model').waitFor();
       assert.match(await combo('Model').textContent(), /fixture/u);
       await openSetting(page, 'Code Guidance');

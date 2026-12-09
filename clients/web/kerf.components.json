@@ -1252,9 +1252,9 @@
     },
     {
       "id": "analysis-settings-dialog",
-      "name": "AI Settings",
+      "name": "AI Tools",
       "kind": "component",
-      "purpose": "Select a host-approved AI provider and model, and set Code Guidance topics.",
+      "purpose": "Choose the default host-approved AI provider, order backup providers, and keep each provider's own model.",
       "source": "src/components/settings/analysis-settings-dialog.tsx",
       "publicExports": [
         {
@@ -1289,7 +1289,7 @@
             }
           ],
           "obligations": [
-            "Load the default provider's models when the settings open or the provider changes, and save each validated change."
+            "List every detected provider's models when the page opens, save each validated change, and reorder backups by drag or Alt+Shift+Arrow."
           ]
         },
         "responsive": {
@@ -1319,16 +1319,20 @@
         "composition": "src/components/settings/analysis-settings-dialog.tsx"
       },
       "selection": {
-        "useWhen": ["Choose a host-approved provider or change Code Guidance topics."],
+        "useWhen": ["Choose the default AI provider, order backup providers, or pick each provider's model."],
         "avoidWhen": ["Start an analysis on the current comparison."],
         "demoSource": "src/ux-demo/demos/settings/analysis-settings-dialog.tsx",
         "documentation": "docs/ui-conventions.md",
         "uses": [
-          "checkbox-group",
+          "button",
           "empty-state",
+          "grid",
           "list",
+          "list-action-row",
           "list-header",
-          "list-inset-control",
+          "lucide-icon",
+          "radio-group",
+          "row",
           "select",
           "state-banner",
           "surface-scaffold",
@@ -1364,7 +1368,7 @@
         "wiring": {
           "required": false,
           "helpers": [],
-          "obligations": ["Wire it with wireAnalysisSettingsDialog and the AI settings id so each topic change saves."]
+          "obligations": ["Wire it with wireAnalysisSettingsDialog and the AI tools id so each topic change saves."]
         },
         "responsive": {
           "owner": "component",
@@ -1813,7 +1817,7 @@
     },
     {
       "id": "analysis-settings-action",
-      "name": "AI Settings Action",
+      "name": "AI Tools Action",
       "kind": "component",
       "purpose": "Open preferences for review analysis providers, models, and topics.",
       "source": "src/components/settings/analysis-settings-action.tsx",

@@ -3,7 +3,9 @@ use std::sync::Barrier;
 use std::thread;
 
 use glassbox_model::{Appearance, ApplicationSettings};
-use glassbox_settings::{AnalysisPreferences, GuidanceTopic, SettingsError, SettingsStore};
+use glassbox_settings::{
+    AnalysisPreferences, GuidanceTopic, ProviderDefaults, SettingsError, SettingsStore,
+};
 use serde_json::Value;
 use tempfile::tempdir;
 
@@ -51,9 +53,16 @@ fn analysis_preferences_distinguish_launch_defaults_from_explicitly_disabled() {
     assert_eq!(store.load_analysis().unwrap(), None);
     let configured = AnalysisPreferences {
         provider: Some("fixture".into()),
-        model: Some("model".into()),
+        provider_defaults: [(
+            "fixture".into(),
+            ProviderDefaults {
+                model: Some("model".into()),
+            },
+        )]
+        .into(),
         backup_providers: vec!["fallback".into(), "last-resort".into()],
         guidance_topics: [GuidanceTopic::Testing].into(),
+        ..AnalysisPreferences::default()
     };
     store.save_analysis(configured.clone()).unwrap();
     store
@@ -245,4 +254,61 @@ fn gb2_ct90cy_several_marks_apply_together_and_leave_other_comparisons_alone() {
     // An empty batch changes nothing.
     store.set_reviewed_many("two", &[]).unwrap();
     assert_eq!(store.load_reviewed("two").unwrap().len(), 1);
+}
+
+#[test]
+fn gb2_prf4v6_each_provider_keeps_its_model_and_a_legacy_model_moves_to_the_default_provider() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("settings.json");
+    let store = SettingsStore::in_directory(directory.path());
+    // A file written before per-provider models kept the default provider's model at the top level.
+    fs::write(
+        &path,
+        r#"{"version":1,"appearance":"system","analysis":{"provider":"first","model":"legacy","backup_providers":["second"],"guidance_topics":["testing"]}}"#,
+    )
+    .unwrap();
+    let loaded = store.load_analysis().unwrap().unwrap();
+    assert_eq!(loaded.model, None);
+    assert_eq!(loaded.model_for("first"), Some("legacy"));
+    assert_eq!(loaded.model_for("second"), None);
+
+    // Each provider's model survives a change of default and a reopen.
+    let mut changed = loaded.clone();
+    changed.provider = Some("second".into());
+    changed.backup_providers = vec!["first".into()];
+    changed.provider_defaults.insert(
+        "second".into(),
+        ProviderDefaults {
+            model: Some("second-model".into()),
+        },
+    );
+    store.save_analysis(changed.clone()).unwrap();
+    let stored: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert!(stored["analysis"].get("model").is_none(), "{stored}");
+    let reopened = store.load_analysis().unwrap().unwrap();
+    assert_eq!(reopened, changed);
+    assert_eq!(reopened.model_for("first"), Some("legacy"));
+    assert_eq!(reopened.model_for("second"), Some("second-model"));
+
+    // A legacy model never replaces a model the default provider already has, and Disabled keeps none.
+    let both = AnalysisPreferences {
+        provider: Some("first".into()),
+        model: Some("stale".into()),
+        provider_defaults: [(
+            "first".into(),
+            ProviderDefaults {
+                model: Some("kept".into()),
+            },
+        )]
+        .into(),
+        ..AnalysisPreferences::default()
+    }
+    .normalized();
+    assert_eq!(both.model_for("first"), Some("kept"));
+    let disabled = AnalysisPreferences {
+        model: Some("orphan".into()),
+        ..AnalysisPreferences::default()
+    }
+    .normalized();
+    assert_eq!(disabled, AnalysisPreferences::default());
 }
