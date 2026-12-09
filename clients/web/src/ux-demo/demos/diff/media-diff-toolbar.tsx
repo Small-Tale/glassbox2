@@ -1,7 +1,8 @@
 import { CatalogExampleStack } from '@kerfjs/ui/catalog';
 import { Toolbar } from '@kerfjs/ui/toolbar';
 
-import { createMediaDiffState, wireMediaDiff } from '../../../components/diff/media-diff.js';
+import { wireMediaDiff } from '../../../components/diff/media-diff.js';
+import { createMediaDiffState } from '../../../components/diff/media-diff-state.ts';
 import { MediaDiffToolbar } from '../../../components/diff/media-diff-toolbar.js';
 import { focusedExamples, resetDemo, wireDemoAction } from '../focused-examples.js';
 import { fixtureImages } from './media-fixtures.js';

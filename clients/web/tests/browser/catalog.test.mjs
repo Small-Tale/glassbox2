@@ -552,6 +552,10 @@ test('GB2-NXF851 the Selected Files demo shows more cards on request and on appr
     );
     await mixed.getByText('Renamed from src/config.ts', { exact: true }).waitFor();
     await mixed.getByText('Binary file changed.', { exact: true }).waitFor();
+    // GB2-JP199Z: the image card shows both sides.
+    const image = mixed.locator('[data-selected-file][aria-label="assets/mark.svg"]');
+    await image.locator('img[data-media-side="before"]').waitFor();
+    await image.locator('img[data-media-side="after"]').waitFor();
     await page
       .locator('#demo-selected-files-error')
       .getByText(/changed-file list has changed/u)

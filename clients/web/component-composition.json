@@ -1149,14 +1149,12 @@
           "name": "MediaDiff"
         },
         {
-          "name": "createMediaDiffState"
-        },
-        {
           "name": "wireMediaDiff"
         }
       ],
       "sourceLinks": [
-        "src/components/diff/media-diff.tsx"
+        "src/components/diff/media-diff.tsx",
+        "src/components/diff/media-diff-state.ts"
       ],
       "source": "src/components/diff/media-diff.tsx",
       "parents": {

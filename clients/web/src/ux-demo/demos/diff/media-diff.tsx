@@ -1,7 +1,8 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 
-import { createMediaDiffState, MediaDiff, wireMediaDiff } from '../../../components/diff/media-diff.js';
+import { MediaDiff, wireMediaDiff } from '../../../components/diff/media-diff.js';
+import { createMediaDiffState } from '../../../components/diff/media-diff-state.ts';
 import { MediaDiffToolbar } from '../../../components/diff/media-diff-toolbar.js';
 import {
   createReviewWorkbenchState,

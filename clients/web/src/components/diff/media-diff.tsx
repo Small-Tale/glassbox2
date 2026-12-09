@@ -7,18 +7,16 @@ import { Slider } from '@kerfjs/ui/slider';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { Text } from '@kerfjs/ui/text';
 import { wireSliders } from '@kerfjs/ui/wire-sliders';
-import { signal } from 'kerfjs';
 import { Maximize2, Minimize2 } from 'lucide';
 
 import type { ImageRegion, Side } from '../discussion/discussion-state.js';
+import type { MediaDiffState } from './media-diff-state.ts';
 import { scrollFraction, scrollTarget, zoomForWheel } from './media-gesture.js';
 import { type MediaMode } from './media-mode.js';
-import { changeRegion, initialRegion, regionAnchor, type RegionBounds } from './media-region.js';
+import { changeRegion, initialRegion, regionAnchor } from './media-region.js';
 import { mediaModes } from './media-tools.js';
 import type { MediaImage } from './selected-diff.js';
 import type { MediaSides } from './text-diff-model.js';
-
-type Mode = MediaMode;
 
 export function mediaModeLabel(mode: MediaMode): string {
   return mediaModes.find(({ key }) => key === mode)?.label ?? mode;
@@ -26,24 +24,6 @@ export function mediaModeLabel(mode: MediaMode): string {
 export type MediaDiffImages = MediaSides<MediaImage>;
 const sides = ['before', 'after'] as const;
 const labels = { before: 'Before', after: 'After' };
-
-export function createMediaDiffState() {
-  return {
-    mode: signal<Mode>('split'),
-    // The mode the user chose last. `mode` is what the current image can show (HS2-Q3X4BX).
-    preferred: signal<Mode>('split'),
-    zoom: signal(100),
-    slice: signal(50),
-    drawing: signal(false),
-    // Label of the mode that was unavailable for the last file, shown until the user picks one.
-    fallback: signal<string | null>(null),
-    keyboardRegion: signal<{ side: Side; bounds: RegionBounds } | null>(null),
-    // The view a Focus action left, so Exit Focus can restore it (HS2-XJWGYD).
-    focusReturn: signal<{ mode: Mode; zoom: number } | null>(null),
-  };
-}
-
-export type MediaDiffState = ReturnType<typeof createMediaDiffState>;
 
 function regionStyle({ left, top, width, height }: ImageRegion) {
   return `left:${left * 100}%;top:${top * 100}%;width:${width * 100}%;height:${height * 100}%`;
@@ -54,11 +34,14 @@ export function MediaDiff({
   images,
   state,
   regions = [],
+  flush = false,
 }: {
   id: string;
   images: MediaDiffImages;
   state: MediaDiffState;
   regions?: { side: Side; id: number; target: ImageRegion }[];
+  /** Drop the outer padding inside a container that already insets its content, such as a card (GB2-JP199Z). */
+  flush?: boolean;
 }) {
   const mode = state.mode.value;
   const drawing = state.drawing.value;
@@ -66,7 +49,13 @@ export function MediaDiff({
   const focusable = (mode === 'split' || mode === 'stack') && images.before !== null && images.after !== null;
   const focused = state.focusReturn.value !== null && (mode === 'before' || mode === 'after');
   return (
-    <div class="media-diff" data-media-diff={id} data-mode={mode} data-drawing={String(drawing)}>
+    <div
+      class="media-diff"
+      data-media-diff={id}
+      data-mode={mode}
+      data-drawing={String(drawing)}
+      data-flush={flush ? 'true' : undefined}
+    >
       {state.fallback.value === null ? null : (
         <StateBanner
           tone="info"

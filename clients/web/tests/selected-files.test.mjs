@@ -19,7 +19,7 @@ const files = Array.from({ length: 15 }, (_, index) => ({
   status: 'modified',
 }));
 
-async function fixture(load) {
+async function fixture(load, loadImage) {
   const state = createReviewSourceState(undefined, async () => ({
     identity: 'work',
     branch: null,
@@ -27,7 +27,7 @@ async function fixture(load) {
     files,
   }));
   await state.open({ kind: 'paths', before: '/a', after: '/b' });
-  const cards = createSelectedFiles(state, load);
+  const cards = createSelectedFiles(state, load, loadImage);
   const stop = cards.watch();
   return { state, cards, stop };
 }
@@ -148,4 +148,96 @@ test('GB2-NXF851 a long diff shows whole hunks up to the card limit', () => {
   assert.equal(first.hunks[0].before_count, 99);
   assert.equal(first.hunks[0].after_count, 0);
   assert.deepEqual(cardHunks([], 100), { hunks: [], truncated: false });
+});
+
+// GB2-JP199Z: an image card loads both sides, keeps its own view, and releases its images when they are dropped.
+const media = { kind: 'media', before: { content_type: 'image/png', size: 4, revision: 'a' }, after: null };
+const pictures = () => {
+  const revoked = [];
+  const original = URL.revokeObjectURL;
+  URL.revokeObjectURL = (url) => revoked.push(url);
+  return { revoked, restore: () => (URL.revokeObjectURL = original) };
+};
+
+test('GB2-JP199Z an image card shows both sides and releases them with the comparison', async () => {
+  const { revoked, restore } = pictures();
+  const asked = [];
+  const { state, cards, stop } = await fixture(
+    async () => media,
+    async ({ index }, side, metadata) => {
+      asked.push(`${index}:${side}`);
+      return metadata === null ? null : { ...metadata, url: `blob:${index}-${side}` };
+    },
+  );
+  try {
+    select(state, [0, 1]);
+    await turn();
+    await turn();
+    const [zero, one] = cardTargets(state);
+    assert.deepEqual(asked.sort(), ['0:after', '0:before', '1:after', '1:before']);
+    assert.deepEqual(cards.content(zero), {
+      kind: 'media',
+      before: { ...media.before, url: 'blob:0-before' },
+      after: null,
+    });
+    // Each card keeps one view of its own.
+    assert.equal(cards.media(zero), cards.media(zero));
+    assert.notEqual(cards.media(zero), cards.media(one));
+    cards.media(zero).mode.value = 'before';
+    // Another set over the same comparison keeps the images.
+    select(state, [1, 2]);
+    await turn();
+    await turn();
+    assert.deepEqual(revoked, []);
+    // A new comparison drops them, and with them each card's view.
+    const view = cards.media(one);
+    await state.open({ kind: 'paths', before: '/c', after: '/d' });
+    select(state, [3, 4]);
+    assert.deepEqual(revoked.sort(), ['blob:0-before', 'blob:1-before', 'blob:2-before']);
+    assert.notEqual(cards.media(one), view);
+  } finally {
+    stop();
+    restore();
+  }
+  await turn();
+  assert.equal(cards.contents.value.size, 0, 'stopping releases every card');
+});
+
+test('GB2-JP199Z a failed or stale image is released and the card reports it', async () => {
+  const { revoked, restore } = pictures();
+  const pending = [];
+  const made = [];
+  const both = { ...media, after: { content_type: 'image/png', size: 4, revision: 'b' } };
+  const image = (side) => {
+    const url = `blob:${made.length}-${side}`;
+    made.push(url);
+    return { ...both[side], url };
+  };
+  const { state, cards, stop } = await fixture(
+    async () => both,
+    ({ index }, side) => {
+      if (index === 0)
+        return side === 'after' ? Promise.reject(new Error('No after image.')) : Promise.resolve(image(side));
+      return new Promise((resolve) => pending.push(() => resolve(image(side))));
+    },
+  );
+  try {
+    select(state, [0, 1]);
+    await turn();
+    await turn();
+    const [zero] = cardTargets(state);
+    assert.deepEqual(cards.content(zero), { kind: 'error', message: 'No after image.' });
+    // The side that loaded is released with the failure.
+    assert.deepEqual(revoked, made);
+    // The other card's images arrive after its comparison closed, and are released at once.
+    await state.open({ kind: 'paths', before: '/c', after: '/d' });
+    for (const finish of pending) finish();
+    await turn();
+    await turn();
+    assert.ok(made.length >= 3);
+    assert.deepEqual([...revoked].sort(), [...made].sort(), 'every image is released once');
+  } finally {
+    stop();
+    restore();
+  }
 });

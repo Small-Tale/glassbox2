@@ -5887,6 +5887,8 @@ test('GB2-CT90CY file actions apply to every selected file', { timeout: 120_000 
 // GB2-NXF851: several selected files show as cards in a sunken comparison, in the order of the list.
 test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { timeout: 120_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
+    // A new file longer than a card shows.
+    await writeFile(join(repo, 'huge.txt'), Array.from({ length: 500 }, (_, index) => `line ${index}\n`).join(''));
     await page.goto(url);
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
     await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
@@ -5905,9 +5907,12 @@ test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { 
       'long.txt',
       'mark.svg',
     ]);
-    // Each card loads its own content: a text diff, and a media file that offers to open alone.
+    // Each card loads its own content: a text diff, and both sides of an image (GB2-JP199Z).
     await cards.nth(0).locator('.text-diff').waitFor();
-    await cards.nth(2).getByRole('button', { name: 'Open This File', exact: true }).waitFor();
+    const media = cards.nth(2);
+    await media.locator('img[data-media-side="before"]').waitFor();
+    await media.locator('img[data-media-side="after"]').waitFor();
+    assert.equal(await media.getByRole('button', { name: 'Open This File', exact: true }).count(), 0);
     assert.equal(
       await page
         .locator('.selected-files-view')
@@ -5932,17 +5937,50 @@ test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { 
     );
     await page.getByRole('button', { name: 'Side by Side', exact: true }).click();
 
-    // Open This File shows that file alone, with its own tools.
-    await cards.nth(2).scrollIntoViewIfNeeded();
-    await capture(page, 'GB2-NXF851-media-card-1440');
+    // An image card's Focus shows one side in that card, and Exit Focus brings both back (GB2-JP199Z).
+    await media.scrollIntoViewIfNeeded();
+    await media.locator('img[data-media-side="after"]').evaluate((image) => image.decode());
+    await capture(page, 'GB2-JP199Z-media-card-1440');
     assert.equal(
       await page.getByRole('button', { name: 'Comment on Whole After Image', exact: true }).count(),
       0,
       'no one file is the comment target while several show',
     );
-    await cards.nth(2).getByRole('button', { name: 'Open This File', exact: true }).click();
+    assert.equal(await media.locator('.media-diff__region').count(), 0, 'region comments stay with one file');
+    await media.getByRole('button', { name: 'Focus Before Image', exact: true }).click();
+    await media.locator('img[data-media-side="after"]').waitFor({ state: 'detached' });
+    await media.locator('img[data-media-side="before"]').waitFor();
+    await capture(page, 'GB2-JP199Z-media-card-focus-1440');
+    await media.getByRole('button', { name: 'Exit Focus', exact: true }).click();
+    await media.locator('img[data-media-side="after"]').waitFor();
+    for (const width of [940, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      const [card, after] = await Promise.all([
+        media.boundingBox(),
+        media.locator('img[data-media-side="after"]').boundingBox(),
+      ]);
+      assert.ok(card !== null && after !== null && after.width > 0, `the image shows at ${width}`);
+      assert.ok(after.x + after.width <= card.x + card.width + 0.5, `the image stays inside its card at ${width}`);
+      // The images share the card's inset with its title, not an inset of their own.
+      const [heading, before] = await Promise.all([
+        media.getByRole('heading', { name: 'mark.svg' }).boundingBox(),
+        media.locator('[data-media-region-side="before"]').boundingBox(),
+      ]);
+      assert.ok(Math.abs(heading.x - before.x) <= 1, `the image lines up with the card title at ${width}`);
+      if (width === 390) {
+        await media.scrollIntoViewIfNeeded();
+        await capture(page, 'GB2-JP199Z-media-card-390');
+      }
+    }
+
+    // A card longer than a card shows offers Open This File, which shows that file alone with its own tools.
+    await row('huge.txt').click({ modifiers: ['ControlOrMeta'] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-selected-file]').length === 4);
+    const huge = page.locator('[data-selected-file][aria-label="huge.txt"]');
+    await huge.getByRole('button', { name: 'Open This File', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-selected-file]').length === 0);
-    assert.equal((await title.innerText()).trim(), 'mark.svg');
+    assert.equal((await title.innerText()).trim(), 'huge.txt');
     assert.deepEqual(
       await page.locator('[role="treeitem"][aria-selected="true"]').evaluateAll((items) => items.length),
       1,

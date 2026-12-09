@@ -160,10 +160,16 @@ no comment controls; the Inspector has no file target.
 Cards render six at a time. Only rendered cards load their content, and the next
 six render as the end of the list comes within a screen of view; Show More Files
 does the same from the keyboard. A card whose change is longer than 400 rows
-shows its first whole hunks. A card for an image or diagram, or a long card,
-offers **Open This File**, which shows that file alone with all its tools.
-Media previews in cards, comments and Find across cards, and windowing inside a
-long card are planned (`GB2-JP199Z`, `GB2-YWRTNW`, `GB2-2N5PPJ`).
+shows its first whole hunks and offers **Open This File**, which shows that
+file alone with all its tools.
+
+An image card shows its before and after images side by side (`GB2-JP199Z`).
+Each image card keeps its own view: **Focus Before Image** or **Focus After
+Image** shows one side in that card, **Exit Focus** brings both back, and
+Ctrl or Cmd with the wheel zooms that card's images. The other image modes and
+region comments stay with the one-file view, which a click on the file in the
+list opens. Comments and Find across cards, and windowing inside a long card,
+are planned (`GB2-YWRTNW`, `GB2-2N5PPJ`).
 
 ## Changed-file actions
 

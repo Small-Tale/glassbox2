@@ -116,7 +116,7 @@
       "selection": {
         "useWhen": ["Show the diffs of several selected changed files together (GB2-NXF851)."],
         "avoidWhen": ["Show one file with its full comparison tools."],
-        "uses": ["content-item", "text", "button", "text-diff-view"],
+        "uses": ["content-item", "media-diff-view", "text", "button", "text-diff-view"],
         "demoSource": "src/ux-demo/demos/review/selected-files-view.tsx",
         "documentation": "src/components/review/README.md"
       }
@@ -908,13 +908,10 @@
           "name": "MediaDiff"
         },
         {
-          "name": "createMediaDiffState"
-        },
-        {
           "name": "wireMediaDiff"
         }
       ],
-      "sourceLinks": ["src/components/diff/media-diff.tsx"],
+      "sourceLinks": ["src/components/diff/media-diff.tsx", "src/components/diff/media-diff-state.ts"],
       "composition": {
         "parents": {
           "mode": "any",

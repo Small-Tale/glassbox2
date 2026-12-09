@@ -35,6 +35,34 @@ export async function fetchContent(selection: Selection, abort: AbortSignal): Pr
   return (await response.json()) as FileContent;
 }
 
+/**
+ * One side of a media file, ready to show: SVG as a data URL with its source, other images as a `blob:` URL the caller
+ * revokes when it drops the image.
+ */
+export async function fetchMediaImage(
+  selection: Selection,
+  side: 'before' | 'after',
+  metadata: MediaMetadata | null,
+  abort: AbortSignal,
+): Promise<MediaImage | null> {
+  if (metadata === null) return null;
+  const response = await fetch('/api/v1/review/media', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...selection, side, revision: metadata.revision }),
+    signal: abort,
+  });
+  if (!response.ok) throw new Error(await response.text());
+  const blob = await response.blob();
+  abort.throwIfAborted();
+  if (metadata.content_type === 'image/svg+xml') {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    abort.throwIfAborted();
+    return { ...metadata, url: svgDataUrl(bytes), source: new TextDecoder().decode(bytes) };
+  }
+  return { ...metadata, url: URL.createObjectURL(blob) };
+}
+
 export function selectedDiff(state: ReviewSourceState, load = fetchContent) {
   const result = signal<Result | null>(null);
   const pendingToolbar = signal<PendingToolbar | null>(null);
@@ -120,25 +148,10 @@ export function selectedDiff(state: ReviewSourceState, load = fetchContent) {
         if (!abort.aborted) diagramPending.value = false;
       }
     };
-    async function image(side: 'before' | 'after', metadata: MediaMetadata | null): Promise<MediaImage | null> {
-      if (metadata === null) return null;
-      const response = await fetch('/api/v1/review/media', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...selection, side, revision: metadata.revision }),
-        signal: abort,
-      });
-      if (!response.ok) throw new Error(await response.text());
-      const blob = await response.blob();
-      abort.throwIfAborted();
-      if (metadata.content_type === 'image/svg+xml') {
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        abort.throwIfAborted();
-        return { ...metadata, url: svgDataUrl(bytes), source: new TextDecoder().decode(bytes) };
-      }
-      const url = URL.createObjectURL(blob);
-      urls.push(url);
-      return { ...metadata, url };
+    async function image(side: 'before' | 'after', metadata: MediaMetadata | null) {
+      const loaded = await fetchMediaImage(selection, side, metadata, abort);
+      if (loaded?.url.startsWith('blob:') === true) urls.push(loaded.url);
+      return loaded;
     }
     void load(selection, abort)
       .then(async (content): Promise<Result> => {

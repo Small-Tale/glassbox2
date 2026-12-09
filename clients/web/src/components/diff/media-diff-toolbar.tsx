@@ -3,7 +3,8 @@ import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-g
 import type { SafeHtml } from 'kerfjs';
 import { Scan, ZoomIn, ZoomOut } from 'lucide';
 
-import type { MediaDiffImages, MediaDiffState } from './media-diff.js';
+import type { MediaDiffImages } from './media-diff.js';
+import type { MediaDiffState } from './media-diff-state.ts';
 import { modeAvailable } from './media-mode.js';
 import { mediaModes } from './media-tools.js';
 

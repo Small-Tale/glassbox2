@@ -5,6 +5,11 @@
   padding: var(--kui-space-m);
 }
 
+.media-diff[data-flush='true'] {
+  /* A card already insets its content (GB2-JP199Z). */
+  padding: 0;
+}
+
 .media-diff__panes {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);

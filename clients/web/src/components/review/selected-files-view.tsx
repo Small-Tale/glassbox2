@@ -3,6 +3,7 @@ import { ContentItem } from '@kerfjs/ui/content-item';
 import { Text } from '@kerfjs/ui/text';
 import { batch, delegate, effect } from 'kerfjs';
 
+import { MediaDiff, wireMediaDiff } from '../diff/media-diff.js';
 import { TextDiff, type TextDiffState, wireContextExpander } from '../diff/text-diff.js';
 import type { ReviewFile, ReviewSourceState } from './review-source.js';
 import { type CardContent, cardHunks, type CardTarget, type SelectedFilesState } from './selected-files.ts';
@@ -17,7 +18,10 @@ const statusLabels: Record<ReviewFile['status'], string> = {
   unmerged: 'Unmerged',
 };
 
-function body(id: string, target: CardTarget, content: CardContent, text: TextDiffState) {
+/** The id of one image card's preview, which its wiring listens for (GB2-JP199Z). */
+export const cardMediaId = (id: string, index: number) => `${id}-media-${index}`;
+
+function body(id: string, target: CardTarget, content: CardContent, text: TextDiffState, cards: SelectedFilesState) {
   const open = (message: string) => (
     <>
       <Text flush>{message}</Text>
@@ -44,7 +48,7 @@ function body(id: string, target: CardTarget, content: CardContent, text: TextDi
     case 'unavailable_lfs':
       return <Text flush>The Git LFS object is unavailable in the local cache.</Text>;
     case 'media':
-      return open('Open the file to compare its images.');
+      return <MediaDiff id={cardMediaId(id, target.index)} images={content} state={cards.media(target)} flush />;
     case 'text': {
       if (content.hunks.length === 0) return <Text flush>No text changes.</Text>;
       const { hunks, truncated } = cardHunks(content.hunks);
@@ -88,7 +92,7 @@ export function SelectedFilesView({ id, cards, text }: { id: string; cards: Sele
             <Text tone="quiet" size="compact" flush>
               {status}
             </Text>
-            {body(id, target, cards.content(target), cardText)}
+            {body(id, target, cards.content(target), cardText, cards)}
           </ContentItem>
         );
       })}
@@ -142,6 +146,23 @@ export function wireSelectedFilesView(
     // Rendering more cards, or their content, replaces the end of the list.
     if (cards.shown.value >= 0 && cards.contents.value.size >= 0) schedule();
   });
+  // Each image card's Focus buttons and zoom act on that card alone; region comments stay in the one-file view.
+  const media = new Map<string, () => void>();
+  const stopMedia = effect(() => {
+    const live = new Set<string>();
+    for (const target of cards.targets()) {
+      const content = cards.content(target);
+      if (content.kind !== 'media') continue;
+      const mediaId = cardMediaId(id, target.index);
+      live.add(mediaId);
+      if (!media.has(mediaId)) media.set(mediaId, wireMediaDiff(root, mediaId, cards.media(target)));
+    }
+    for (const [mediaId, stop] of media)
+      if (!live.has(mediaId)) {
+        stop();
+        media.delete(mediaId);
+      }
+  });
   // Cards pass no `context`, so they show no unchanged-line controls and this wiring has nothing to expand.
   const stopContext = wireContextExpander(root, `${id}-context`, () => undefined);
   const stopMore = delegate(root, 'click', `[data-action="${id}:more"]`, () => {
@@ -160,6 +181,8 @@ export function wireSelectedFilesView(
   return () => {
     if (frame !== 0) cancelAnimationFrame(frame);
     stopEffect();
+    stopMedia();
+    for (const stop of media.values()) stop();
     observer?.disconnect();
     stopContext();
     stopMore();

@@ -12,7 +12,8 @@ import {
 } from '../components/diff/comparison-tools-menu.js';
 import type { FindState } from '../components/diff/diff-find.js';
 import { DiffFindControls, wireDiffFind } from '../components/diff/diff-find-controls.js';
-import type { MediaDiffImages, MediaDiffState } from '../components/diff/media-diff.js';
+import type { MediaDiffImages } from '../components/diff/media-diff.js';
+import type { MediaDiffState } from '../components/diff/media-diff-state.ts';
 import { MediaDiffToolbar } from '../components/diff/media-diff-toolbar.js';
 import { effectiveLayout, type TextDiffState } from '../components/diff/text-diff.js';
 import { TextDiffToolbar, wireTextDiffToolbar } from '../components/diff/text-diff-toolbar.js';

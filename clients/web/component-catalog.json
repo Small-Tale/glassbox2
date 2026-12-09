@@ -758,6 +758,7 @@
       "publicTokens": [],
       "uses": [
         "content-item",
+        "media-diff-view",
         "text",
         "button",
         "text-diff-view"

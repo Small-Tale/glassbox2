@@ -57,8 +57,25 @@ const content = (path: string): FileContent =>
   path.endsWith('.bin')
     ? { kind: 'binary' }
     : path.endsWith('.svg')
-      ? { kind: 'media', before: null, after: null }
+      ? {
+          kind: 'media',
+          before: { content_type: 'image/svg+xml', size: 0, revision: 'before' },
+          after: { content_type: 'image/svg+xml', size: 0, revision: 'after' },
+        }
       : textChange(path);
+// GB2-JP199Z: an image card shows both sides; the demo draws them instead of fetching them.
+const mark = (fill: string, radius: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120"><rect width="240" height="120" fill="#f4f4f5"/><circle cx="120" cy="60" r="${radius}" fill="${fill}"/></svg>`;
+const image: Parameters<typeof createSelectedFiles>[2] = (_selection, side, metadata) => {
+  if (metadata === null) return Promise.resolve(null);
+  const source = side === 'before' ? mark('#2563eb', 28) : mark('#16a34a', 44);
+  return Promise.resolve({
+    ...metadata,
+    size: source.length,
+    url: `data:image/svg+xml,${encodeURIComponent(source)}`,
+    source,
+  });
+};
 
 const mixedId = 'demo-selected-files';
 const manyId = 'demo-selected-files-many';
@@ -66,7 +83,7 @@ const loadingId = 'demo-selected-files-loading';
 const errorId = 'demo-selected-files-error';
 const text = createTextDiffState();
 const mixedState = createReviewSourceState(mixed, () => Promise.resolve(mixed));
-const mixedCards = createSelectedFiles(mixedState, ({ path }) => Promise.resolve(content(path)));
+const mixedCards = createSelectedFiles(mixedState, ({ path }) => Promise.resolve(content(path)), image);
 const manyState = createReviewSourceState(many, () => Promise.resolve(many));
 const manyCards = createSelectedFiles(manyState, ({ path }) => Promise.resolve(content(path)));
 const selectAll = (state: typeof mixedState, count: number) => () => {
