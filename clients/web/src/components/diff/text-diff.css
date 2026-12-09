@@ -39,3 +39,13 @@
 .text-diff__side + .text-diff__side {
   border-inline-start: 1px solid var(--kui-color-neutral-border-quiet);
 }
+
+/* GB2-SS93CC: the rows a long diff does not render. The diff keeps its own place when the rows change, so the
+   browser's scroll anchoring (absent in WebKit) must not move it as well. */
+.text-diff[data-virtual] {
+  overflow-anchor: none;
+}
+
+.text-diff__spacer {
+  grid-column: 1 / -1;
+}

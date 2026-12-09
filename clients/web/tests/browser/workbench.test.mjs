@@ -5602,6 +5602,157 @@ test(
   },
 );
 
+// GB2-SS93CC: a long diff renders only the rows near the viewport, yet scrolling, Find, comments, layout changes
+// and returning to the file reach every row.
+test('GB2-SS93CC virtualizes a 20,000-line diff and keeps every row reachable', { timeout: 180_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const lines = 20_000;
+    const folder = join(dirname(repo), 'Long Review');
+    await mkdir(folder);
+    const git = (...args) =>
+      execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], {
+        cwd: folder,
+        windowsHide: true,
+      });
+    const text = (tag) =>
+      `${Array.from({ length: lines }, (_, index) => `const value${index} = ${tag}${index};`).join('\n')}\n`;
+    git('init', '-q', '--initial-branch=review');
+    await writeFile(join(folder, 'long.ts'), text('old'));
+    await writeFile(join(folder, 'short.txt'), 'a\n');
+    git('add', '.');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'initial');
+    await writeFile(join(folder, 'long.ts'), text('new'));
+    await writeFile(join(folder, 'short.txt'), 'b\n');
+
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(folder);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    const diff = page.locator('.text-diff[data-virtual]');
+    const code = (value) => diff.getByText(value, { exact: true });
+    const inView = (locator) =>
+      locator.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const region = element.closest('.text-diff').getBoundingClientRect();
+        return box.bottom > region.top && box.top < region.bottom;
+      });
+    await page.getByRole('treeitem', { name: /short\.txt/u }).waitFor();
+    const clicked = Date.now();
+    const pageClicked = await page.evaluate(() => performance.now());
+    await page.getByRole('treeitem', { name: /long\.ts/u }).click();
+    await code('const value0 = new0;').waitFor();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const firstFrame = Date.now() - clicked;
+    const response = await page.evaluate(
+      (start) =>
+        Math.max(
+          0,
+          ...performance
+            .getEntriesByType('resource')
+            .filter((entry) => entry.startTime >= start)
+            .map((entry) => entry.responseEnd - start),
+        ),
+      pageClicked,
+    );
+    const elements = () => diff.evaluate((element) => element.getElementsByTagName('*').length);
+    console.log(
+      `GB2-SS93CC click to frame ${firstFrame} ms, response ${Math.round(response)} ms, ${await elements()} elements`,
+    );
+    // Rendering every row took 6.1 s after the response (docs/benchmarks/2026-12-09-long-diff-rendering.md). The
+    // server's diff time varies with machine load, so the budget covers only what the page does with it.
+    assert(firstFrame - response < 1_500, `rendered ${Math.round(firstFrame - response)} ms after the response`);
+    assert((await elements()) < 20_000, `only the window renders: ${await elements()} elements`);
+    assert.equal(await code('const value19999 = new19999;').count(), 0);
+    await capture(page, 'GB2-SS93CC-top-1440');
+
+    // Scrolling to the end renders the last rows; the scroll height settles as rows are measured.
+    const last = code('const value19999 = new19999;');
+    for (let attempt = 0; attempt < 10 && ((await last.count()) === 0 || !(await inView(last))); attempt++) {
+      await diff.evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: 'instant' }));
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    }
+    await last.waitFor();
+    assert(await inView(last), 'the last line is on screen');
+    assert((await elements()) < 20_000);
+    await capture(page, 'GB2-SS93CC-end-1440');
+
+    // A wheel scroll back up moves through rows without losing its place.
+    const before = await diff.evaluate((element) => element.scrollTop);
+    await diff.hover();
+    await page.mouse.wheel(0, -2_000);
+    await page.waitForFunction((top) => {
+      const element = document.querySelector('.text-diff[data-virtual]');
+      return element !== null && element.scrollTop < top - 1_000;
+    }, before);
+
+    // Find reaches a match far outside the rendered rows.
+    await page.keyboard.press('Control+f');
+    const find = page.getByRole('searchbox', { name: 'Find in Diff' });
+    await find.fill('new7500;');
+    const match = diff.locator('mark[data-find="current"]').first();
+    await match.waitFor();
+    await page.waitForFunction(() => {
+      const mark = document.querySelector('mark[data-find="current"]');
+      const region = document.querySelector('.text-diff');
+      if (mark === null || region === null) return false;
+      const box = mark.getBoundingClientRect();
+      const bounds = region.getBoundingClientRect();
+      return box.top >= bounds.top && box.bottom <= bounds.bottom;
+    });
+    assert.match(await match.evaluate((element) => element.closest('.diff-cell').textContent), /value7500 = new7500;/u);
+    await capture(page, 'GB2-SS93CC-find-1440');
+
+    // A comment on that far line renders with its row and survives leaving the rows and coming back.
+    const add = page.getByRole('button', { name: 'Add Comment to After Line 7501', exact: true });
+    await add.click();
+    const editor = page.getByRole('textbox', { name: 'Comment', exact: true });
+    await editor.fill('Synthetic far-line note');
+    await page.getByRole('button', { name: 'Add Comment', exact: true }).click();
+    await diff.getByText('Synthetic far-line note').first().waitFor();
+    await diff.evaluate((element) => element.scrollTo({ top: 0, behavior: 'instant' }));
+    await code('const value0 = new0;').waitFor();
+    assert.equal(await diff.getByText('Synthetic far-line note').count(), 0, 'the far comment leaves with its row');
+    await find.fill('new7500;');
+    await page.keyboard.press('Enter');
+    await diff.getByText('Synthetic far-line note').first().waitFor();
+
+    // The inline layout has twice the rows and stays windowed.
+    await page.getByRole('button', { name: 'Inline', exact: true }).click();
+    await page.locator('.text-diff[data-virtual][data-layout="inline"]').waitFor();
+    assert((await elements()) < 20_000);
+    await capture(page, 'GB2-SS93CC-inline-1440');
+
+    // Returning to the file restores where it was.
+    await diff.evaluate((element) => element.scrollTo({ top: element.scrollHeight / 2, behavior: 'instant' }));
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const firstShown = async () =>
+      diff.evaluate((element) => {
+        const top = element.getBoundingClientRect().top;
+        const cell = Array.from(element.querySelectorAll('.diff-cell[data-diff-row]')).find(
+          (candidate) => candidate.getBoundingClientRect().bottom > top,
+        );
+        return Number(cell?.dataset.diffRow);
+      });
+    const middle = await firstShown();
+    assert(middle > 10_000, `the middle of the diff: ${middle}`);
+    await page.getByRole('treeitem', { name: /short\.txt/u }).click();
+    await page.locator('.text-diff').getByText('b', { exact: true }).first().waitFor();
+    await page.getByRole('button', { name: 'Previous File Visit', exact: true }).click();
+    await diff.waitFor();
+    await page.waitForFunction(async () => true);
+    for (let attempt = 0; attempt < 20 && Math.abs((await firstShown()) - middle) > 2; attempt++) {
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    }
+    assert(Math.abs((await firstShown()) - middle) <= 2, `returned near row ${middle}: ${await firstShown()}`);
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert(Number.isFinite(await firstShown()), 'rows still render after resizing');
+      await capture(page, `GB2-SS93CC-resize-${index}-${width}`);
+    }
+  });
+});
+
 // HS2-XJWGYD: both images pan and zoom together, one side can be focused and left again, regions keep their place.
 test(
   'HS2-XJWGYD synchronizes pan and zoom gestures across unequal images and focuses one side',

@@ -8,7 +8,24 @@ import { ContextExpander } from './context-expander.js';
 import { type ContextDirection, type DiffBlock, diffBlocks, type Expansion } from './context-expansion.js';
 import { DiffCell, type LineControl } from './diff-cell.js';
 import { type FindResult } from './diff-find.js';
-import { type DiffLine, splitLines, type TextHunk } from './text-diff-model.js';
+import {
+  clampWindow,
+  covers,
+  type DiffRow,
+  diffRows,
+  type DiffWindow,
+  ESTIMATED_ROW_HEIGHT,
+  initialWindow,
+  REVEAL_EVENT,
+  type RowHeight,
+  rowOfLine,
+  rowTop,
+  VIRTUALIZE_AT,
+  visibleRows,
+  widen,
+  windowOf,
+} from './diff-window.js';
+import { type DiffLine, type TextHunk } from './text-diff-model.js';
 
 const device = deviceClass();
 
@@ -17,6 +34,8 @@ export function createTextDiffState() {
   return {
     layout: signal<'split' | 'inline' | null>(null),
     wrap: signal(true),
+    /** The rows a long diff renders, for the file it was measured on (GB2-SS93CC). */
+    window: signal<(DiffWindow & { path: string }) | null>(null),
   };
 }
 
@@ -111,12 +130,81 @@ export function TextDiff({
     context === undefined
       ? hunks.map((hunk) => ({ kind: 'hunk', hunk, header: true }))
       : diffBlocks(hunks, context.total, context.expansion);
+  const rows = diffRows(blocks, layout);
+  // GB2-SS93CC: a long diff renders the rows near the viewport between two spacers; `wireDiffWindow` moves them.
+  const virtual = rows.length > VIRTUALIZE_AT;
+  const saved = state.window.value;
+  const shown = virtual
+    ? clampWindow(saved?.path === path ? saved : initialWindow(rows.length), rows.length)
+    : { start: 0, end: rows.length, before: 0, after: 0 };
+  const current = find?.matches[find.current];
+  const findRow =
+    virtual && current !== undefined
+      ? current.after === null
+        ? rowOfLine(rows, 'before', current.before ?? -1)
+        : rowOfLine(rows, 'after', current.after)
+      : -1;
+  const definitionRow = virtual && definition !== undefined ? rowOfLine(rows, definition.side, definition.line) : -1;
+  const cell = (line: DiffLine | undefined, side: 'before' | 'after' | 'both', row?: number) => (
+    <DiffCell
+      wrap={state.wrap.value}
+      line={line}
+      side={side}
+      path={path}
+      lineControl={lineControl}
+      symbols={symbols}
+      definition={definition}
+      find={find}
+      row={row}
+    />
+  );
+  const renderRow = (row: DiffRow, index: number) => {
+    switch (row.kind) {
+      case 'range':
+        return (
+          <div class="text-diff__range" data-diff-row={index}>
+            {`@@ -${range(row.hunk.before_start, row.hunk.before_count)} +${range(row.hunk.after_start, row.hunk.after_count)} @@`}
+          </div>
+        );
+      case 'expand': {
+        const { expansion } = context ?? {};
+        return (
+          <ContextExpander
+            id={context?.id ?? ''}
+            gap={row.block.gap}
+            hidden={row.block.hidden}
+            pending={expansion?.pending === row.block.gap.index}
+            error={expansion?.error?.gap === row.block.gap.index ? expansion.error.message : null}
+          />
+        );
+      }
+      case 'split':
+        return (
+          <>
+            {cell(row.before, 'before', index)}
+            {cell(row.after, 'after')}
+            {rowContent?.(row.before?.before_line, row.after?.after_line)}
+          </>
+        );
+      case 'inline':
+        return (
+          <>
+            {cell(row.line, 'both', index)}
+            {rowContent?.(row.line.before_line, row.line.after_line)}
+          </>
+        );
+    }
+  };
   return (
     <div
       class="text-diff"
       style={`--glassbox-diff-gutter: ${gutter}ch`}
       data-layout={layout}
       data-wrap={String(state.wrap.value)}
+      data-path={virtual ? path : undefined}
+      data-virtual={virtual ? String(rows.length) : undefined}
+      data-find-row={findRow < 0 ? undefined : String(findRow)}
+      data-definition-row={definitionRow < 0 ? undefined : String(definitionRow)}
       role="region"
       aria-label="Text Diff"
       tabindex={0}
@@ -128,69 +216,23 @@ export function TextDiff({
             <div class="text-diff__side">After</div>
           </>
         ) : null}
-        {blocks.map((block) => {
-          if (block.kind === 'expand') {
-            const { expansion } = context ?? {};
-            return (
-              <ContextExpander
-                id={context?.id ?? ''}
-                gap={block.gap}
-                hidden={block.hidden}
-                pending={expansion?.pending === block.gap.index}
-                error={expansion?.error?.gap === block.gap.index ? expansion.error.message : null}
-              />
-            );
-          }
-          const lines = block.kind === 'hunk' ? block.hunk.lines : block.lines;
-          return (
-            <>
-              {block.kind === 'hunk' && block.header ? (
-                <div class="text-diff__range">{`@@ -${range(block.hunk.before_start, block.hunk.before_count)} +${range(block.hunk.after_start, block.hunk.after_count)} @@`}</div>
-              ) : null}
-              {layout === 'split'
-                ? splitLines(lines).map(({ before, after }) => (
-                    <>
-                      <DiffCell
-                        wrap={state.wrap.value}
-                        line={before}
-                        side="before"
-                        path={path}
-                        lineControl={lineControl}
-                        symbols={symbols}
-                        definition={definition}
-                        find={find}
-                      />
-                      <DiffCell
-                        wrap={state.wrap.value}
-                        line={after}
-                        side="after"
-                        path={path}
-                        lineControl={lineControl}
-                        symbols={symbols}
-                        definition={definition}
-                        find={find}
-                      />
-                      {rowContent?.(before?.before_line, after?.after_line)}
-                    </>
-                  ))
-                : lines.map((line) => (
-                    <>
-                      <DiffCell
-                        wrap={state.wrap.value}
-                        line={line}
-                        side="both"
-                        path={path}
-                        lineControl={lineControl}
-                        symbols={symbols}
-                        definition={definition}
-                        find={find}
-                      />
-                      {rowContent?.(line.before_line, line.after_line)}
-                    </>
-                  ))}
-            </>
-          );
-        })}
+        {virtual ? (
+          <div
+            class="text-diff__spacer"
+            data-diff-spacer="before"
+            aria-hidden="true"
+            style={`block-size: ${shown.before}px`}
+          />
+        ) : null}
+        {rows.slice(shown.start, shown.end).map((row, offset) => renderRow(row, shown.start + offset))}
+        {virtual ? (
+          <div
+            class="text-diff__spacer"
+            data-diff-spacer="after"
+            aria-hidden="true"
+            style={`block-size: ${shown.after}px`}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -216,5 +258,140 @@ export function wireContextExpander(
   );
   return () => {
     controller.abort();
+  };
+}
+
+/**
+ * GB2-SS93CC: keeps a long diff's rendered rows on the viewport. It measures each row once it renders, moves the
+ * window when scrolling or resizing leaves it, keeps the first visible row in place when the rows change, and
+ * renders a row on request (`REVEAL_EVENT`) for Find or a definition. `root` must hold one such diff.
+ */
+export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const measured = new Map<number, number>();
+  let measuredKey: string | undefined;
+  let estimate = ESTIMATED_ROW_HEIGHT;
+  let frame = 0;
+  let observed: HTMLElement | null = null;
+  const height: RowHeight = (row) => measured.get(row) ?? estimate;
+  const resizes = new ResizeObserver(() => {
+    schedule();
+  });
+  const diff = () => root.querySelector<HTMLElement>('.text-diff[data-virtual]');
+  const rowsTop = (element: HTMLElement) => {
+    const spacer = element.querySelector('[data-diff-spacer="before"]');
+    if (spacer === null) return 0;
+    return spacer.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop;
+  };
+
+  /** Records each rendered row's height: from its first cell to the next row's, or to the closing spacer. */
+  function measure(element: HTMLElement) {
+    const count = Number(element.dataset.virtual);
+    const key = [element.dataset.path, element.dataset.layout, element.dataset.wrap, count].join('|');
+    if (key !== measuredKey) {
+      measured.clear();
+      estimate = ESTIMATED_ROW_HEIGHT;
+      measuredKey = key;
+    }
+    const cells = Array.from(element.querySelectorAll<HTMLElement>('[data-diff-row]'));
+    const end = element.querySelector('[data-diff-spacer="after"]')?.getBoundingClientRect().top;
+    let shortest = Infinity;
+    cells.forEach((cell, index) => {
+      const top = cell.getBoundingClientRect().top;
+      const next = index + 1 < cells.length ? cells[index + 1]?.getBoundingClientRect().top : end;
+      if (next === undefined || next <= top) return;
+      measured.set(Number(cell.dataset.diffRow), next - top);
+      if (cell.classList.contains('diff-cell')) shortest = Math.min(shortest, next - top);
+    });
+    if (Number.isFinite(shortest)) estimate = shortest;
+    return count;
+  }
+
+  /** Renders `next`, then scrolls so the row that was at the top of the viewport stays where it was. */
+  function move(element: HTMLElement, next: DiffWindow, path: string) {
+    const viewport = element.getBoundingClientRect();
+    const anchor = Array.from(element.querySelectorAll<HTMLElement>('[data-diff-row]')).find((cell) => {
+      const box = cell.getBoundingClientRect();
+      return box.bottom > viewport.top && box.top < viewport.bottom;
+    });
+    const anchorRow = anchor?.dataset.diffRow;
+    const anchorTop = anchor?.getBoundingClientRect().top;
+    const top = element.scrollTop;
+    state.window.value = { ...next, path };
+    // The spacers keep the content's height, but WebKit clamps the scroll position while the rows are swapped.
+    const rendered = diff();
+    if (rendered !== null && Math.abs(rendered.scrollTop - top) >= 1) rendered.scrollTop = top;
+    requestAnimationFrame(() => {
+      const current = diff();
+      if (current === null || anchorRow === undefined || anchorTop === undefined) return;
+      const target = current.querySelector<HTMLElement>(`[data-diff-row="${anchorRow}"]`);
+      if (target !== null) current.scrollTop += target.getBoundingClientRect().top - anchorTop;
+      schedule();
+    });
+  }
+
+  function update() {
+    frame = 0;
+    const element = diff();
+    if (element !== observed) {
+      if (observed !== null) resizes.unobserve(observed);
+      if (element !== null) resizes.observe(element);
+      observed = element;
+    }
+    if (element === null) return;
+    const count = measure(element);
+    const path = element.dataset.path ?? '';
+    const saved = state.window.peek();
+    const shown = saved?.path === path ? clampWindow(saved, count) : initialWindow(count);
+    const visible = visibleRows(element.scrollTop - rowsTop(element), element.clientHeight, count, height);
+    if (saved?.path === path && covers(shown, visible)) {
+      // The rendered rows still cover the viewport; only the spacers change, once rows have been measured.
+      const spacers = windowOf(shown.start, shown.end, count, height);
+      if (Math.abs(spacers.before - shown.before) >= 1 || Math.abs(spacers.after - shown.after) >= 1) {
+        state.window.value = { ...shown, ...spacers, path };
+      }
+      return;
+    }
+    move(element, widen(visible, Math.max(40, Math.ceil(element.clientHeight / estimate)), count, height), path);
+  }
+
+  function schedule() {
+    if (frame === 0) frame = requestAnimationFrame(update);
+  }
+
+  root.addEventListener(
+    'scroll',
+    (event) => {
+      if (event.target instanceof HTMLElement && event.target.matches('.text-diff[data-virtual]')) schedule();
+    },
+    { capture: true, passive: true, signal },
+  );
+  root.addEventListener(
+    REVEAL_EVENT,
+    (event) => {
+      const element = event.target;
+      if (!(event instanceof CustomEvent) || !(element instanceof HTMLElement)) return;
+      const row = Number(event.detail);
+      const count = measure(element);
+      if (!Number.isInteger(row) || row < 0 || row >= count) return;
+      const rows = Math.ceil(element.clientHeight / estimate);
+      state.window.value = {
+        ...widen({ start: row, end: row + 1 }, Math.max(40, rows), count, height),
+        path: element.dataset.path ?? '',
+      };
+      element.scrollTop = rowsTop(element) + rowTop(row, height) - element.clientHeight / 3;
+      schedule();
+    },
+    { signal },
+  );
+  const mutations = new MutationObserver(schedule);
+  mutations.observe(root, { childList: true, subtree: true });
+  schedule();
+  return () => {
+    controller.abort();
+    mutations.disconnect();
+    resizes.disconnect();
+    if (frame !== 0) cancelAnimationFrame(frame);
   };
 }

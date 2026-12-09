@@ -18,7 +18,10 @@ export function DiffCell({
   find,
   wrap = true,
   snapshot = false,
+  row,
 }: {
+  /** The diff row this cell starts, which a long diff uses to keep its place (GB2-SS93CC). */
+  row?: number | undefined;
   line?: DiffLine;
   wrap?: boolean;
   snapshot?: boolean;
@@ -29,7 +32,9 @@ export function DiffCell({
   symbols?: boolean;
   definition?: Definition;
 }) {
-  if (line === undefined) return <div class="diff-cell" data-change="blank" data-side={side} aria-hidden="true" />;
+  if (line === undefined) {
+    return <div class="diff-cell" data-change="blank" data-side={side} data-diff-row={row} aria-hidden="true" />;
+  }
   const mark = line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : '';
   const before = side === 'after' ? null : line.before_line;
   const after = side === 'before' ? null : line.after_line;
@@ -42,6 +47,7 @@ export function DiffCell({
       data-before-line={before ?? undefined}
       data-after-line={after ?? undefined}
       data-side={side}
+      data-diff-row={row}
       data-definition-target={
         definition !== undefined && (definition.side === 'before' ? before : after) === definition.line ? '' : undefined
       }

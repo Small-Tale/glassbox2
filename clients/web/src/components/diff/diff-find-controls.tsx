@@ -5,6 +5,7 @@ import { wireSearchFields } from '@kerfjs/ui/wire-search-fields';
 import { ChevronDown, ChevronUp } from 'lucide';
 
 import { type FindState, stepMatch } from './diff-find.js';
+import { revealDiffRow } from './diff-window.js';
 import { toolsCollapseBelow } from './toolbar-collapse.js';
 
 /** HS2-30ZEFE: Find within the lines the diff shows, with a count, previous and next. */
@@ -90,11 +91,21 @@ export function wireDiffFind(
   const fields = wireSearchFields(root, { collapsible: { signals: { [fieldId]: state.open } } });
   const editor = (target: EventTarget | null) =>
     target instanceof Element ? target.closest<HTMLElement>(`${fieldSelector} [data-search-field-editor]`) : null;
-  // The current match scrolls into view once the diff has re-rendered with it marked.
+  // The current match scrolls into view once the diff has re-rendered with it marked. GB2-SS93CC: a long diff may
+  // not render the match's row yet, so it is asked once to render it; a few frames cover both renders.
   const reveal = () => {
-    requestAnimationFrame(() => {
-      root.querySelector('mark[data-find="current"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
+    let frames = 0;
+    let requested = false;
+    const attempt = () => {
+      const mark = root.querySelector('mark[data-find="current"]');
+      if (mark !== null) {
+        mark.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        return;
+      }
+      requested ||= revealDiffRow(root.querySelector('.text-diff[data-find-row]'), 'findRow');
+      if (++frames < 10) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
   };
   const step = (direction: 1 | -1) => {
     state.current.value = stepMatch(count(), state.current.peek(), direction);

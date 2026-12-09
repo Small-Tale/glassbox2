@@ -1,5 +1,6 @@
 import { batch, effect, signal } from 'kerfjs';
 
+import { revealDiffRow } from '../diff/diff-window.ts';
 import type { Definition } from './definition-navigation.js';
 import type { ReviewSourceState } from './review-source.js';
 
@@ -162,10 +163,16 @@ export function wireReviewHistory(
       if (destination.position !== null) {
         settle(region, destination.position);
       } else {
-        const target = region.querySelector<HTMLElement>('[data-definition-target]');
-        if (target !== null) {
+        const show = () => {
+          const target = region.querySelector<HTMLElement>('[data-definition-target]');
+          if (target === null) return false;
           const top = target.getBoundingClientRect().top - region.getBoundingClientRect().top + region.scrollTop;
           region.scrollTo({ top: top - region.clientHeight / 3, left: 0, behavior: 'instant' });
+          return true;
+        };
+        // GB2-SS93CC: a long diff renders a far definition's row on request before it can scroll there.
+        if (!show() && revealDiffRow(region, 'definitionRow')) {
+          requestAnimationFrame(() => requestAnimationFrame(show));
         }
       }
     });

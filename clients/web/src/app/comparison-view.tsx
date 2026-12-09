@@ -8,7 +8,7 @@ import { type createContextExpansion, diffBlocks } from '../components/diff/cont
 import { findReadout, findResult, type FindState } from '../components/diff/diff-find.js';
 import { MediaDiff, type MediaDiffState, wireMediaDiff } from '../components/diff/media-diff.js';
 import type { selectedDiff } from '../components/diff/selected-diff.js';
-import { TextDiff, type TextDiffState, wireContextExpander } from '../components/diff/text-diff.js';
+import { TextDiff, type TextDiffState, wireContextExpander, wireDiffWindow } from '../components/diff/text-diff.js';
 import type { createDiscussionState } from '../components/discussion/discussion-state.js';
 import { LineCommentAction } from '../components/discussion/line-comment-action.js';
 import { LineDiscussion } from '../components/discussion/line-discussion.js';
@@ -191,7 +191,9 @@ export function createComparisonView({
   function wire(root: HTMLElement, onRegion: Parameters<typeof wireMediaDiff>[3]) {
     const context = wireContextExpander(root, contextId, (gap, direction) => void diffContext.expand(gap, direction));
     const media = wireMediaDiff(root, mediaId, mediaDiff, onRegion);
+    const diffWindow = wireDiffWindow(root, textDiff);
     return () => {
+      diffWindow();
       media();
       context();
     };

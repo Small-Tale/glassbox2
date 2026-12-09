@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Open a long diff quickly: a diff over 1,000 rows renders only the rows near the viewport, so a 20,000-line change shows in about a second instead of seven (GB2-SS93CC).
 - Choose a plugin tool path with the platform file dialog in the desktop app (GB2-HY9XHM).
 - Keep the Inspector rail in Settings, empty and collapsible, instead of removing it (GB2-26T0DM).
 - Choose the diagram renderer and tool paths in Settings > Plugins; a saved path applies without a restart, and an environment variable still takes precedence (GB2-8YY3TM). The in-app environment-variable instructions are gone (GB2-CTHYR6).

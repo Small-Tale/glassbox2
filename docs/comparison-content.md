@@ -97,6 +97,19 @@ open, or choose the search icon, to open the field with focus in it.
   the highlights and the count; Escape again on the empty field collapses it. Stepping
   and the buttons are disabled, not hidden, while there is nothing to step to.
 
+### Long diffs (`GB2-SS93CC`)
+
+A diff of more than 1,000 rows renders only the rows near the viewport, plus a margin,
+and stands in for the rest with empty space of their measured height. A 20,000-line
+change shows its first rows in a fraction of a second instead of several seconds
+([benchmark](benchmarks/2026-12-09-long-diff-rendering.md)). Shorter diffs render in
+full. Scrolling, the scroll bar, wrapping, both layouts, unchanged-line controls, line
+comments, Find, definitions and returning to a file reach every row: Find and a
+definition render a far row before scrolling to it.
+
+The browser only holds the rendered rows, so a text selection and the browser's own
+find (outside Glassbox's Find field) cover those rows only.
+
 ## Image viewer
 
 Raster and SVG comparisons open side by side. The toolbar offers stacked,
