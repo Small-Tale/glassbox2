@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use axum::{
@@ -13,6 +14,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub(super) const PROVIDER_TIMEOUT: Duration = Duration::from_secs(90);
+
+/// The bundled Claude Code profile, preferred when nothing is saved (GB2-NH3MXH).
+const PREFERRED_PROVIDER: &str = "hotsheet-claude";
 
 #[derive(Serialize)]
 struct PreferencesView {
@@ -61,7 +65,7 @@ pub(crate) async fn models(Json(input): Json<ModelRequest>) -> Response {
     let result = registry().and_then(|mut providers| {
         providers
             .remove(&input.provider)
-            .ok_or_else(|| "The provider has not been approved by the host.".into())
+            .ok_or_else(|| "The provider is not installed on this computer.".into())
     });
     let provider = match result {
         Ok(provider) => provider,
@@ -83,15 +87,14 @@ fn storage_error(error: impl std::fmt::Display) -> Response {
 }
 
 fn view() -> Result<PreferencesView, String> {
-    let preferences = active()?;
-    let approved = approved_ids();
-    let registry = resolve_registry(&approved)?;
-    let provider_setup = if approved.is_empty() {
-        ProviderSetup::Unconfigured
-    } else if registry.is_empty() {
+    let registry = registry()?;
+    let preferences = active_in(&registry)?;
+    let provider_setup = if !registry.is_empty() {
+        ProviderSetup::Available
+    } else if launch_provider().is_some() {
         ProviderSetup::NotFound
     } else {
-        ProviderSetup::Available
+        ProviderSetup::Unconfigured
     };
     let providers = registry
         .into_values()
@@ -113,13 +116,13 @@ fn save_preferences(preferences: AnalysisPreferences) -> Result<(), (StatusCode,
     if let Some(id) = &preferences.provider {
         let registry = registry().map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
         if !registry.contains_key(id) {
-            return Err(invalid("The provider has not been approved by the host."));
+            return Err(invalid("The provider is not installed on this computer."));
         }
         let mut seen = BTreeSet::from([id]);
         for backup in &preferences.backup_providers {
             if !registry.contains_key(backup) || !seen.insert(backup) {
                 return Err(invalid(
-                    "Choose distinct backup providers approved by the host.",
+                    "Choose distinct backup providers installed on this computer.",
                 ));
             }
         }
@@ -144,14 +147,36 @@ fn save_preferences(preferences: AnalysisPreferences) -> Result<(), (StatusCode,
 }
 
 pub(super) fn active() -> Result<AnalysisPreferences, String> {
+    active_in(&registry()?)
+}
+
+/// Saved preferences win, including a saved Disabled. Otherwise a detected launch provider,
+/// then an installed tool, is the default so analysis works without setup (GB2-NH3MXH).
+/// A launch provider that was not found never becomes the default: it could not run.
+fn active_in(registry: &BTreeMap<String, Provider>) -> Result<AnalysisPreferences, String> {
     let saved = SettingsStore::for_current_user()
         .and_then(|store| store.load_analysis())
         .map_err(|error| error.to_string())?;
-    Ok(saved.unwrap_or_else(|| AnalysisPreferences {
-        provider: launch_provider(),
-        model: std::env::var("GLASSBOX_AI_MODEL").ok(),
-        ..AnalysisPreferences::default()
-    }))
+    Ok(saved.unwrap_or_else(
+        || match launch_provider().filter(|id| registry.contains_key(id)) {
+            Some(provider) => AnalysisPreferences {
+                provider: Some(provider),
+                model: std::env::var("GLASSBOX_AI_MODEL").ok(),
+                ..AnalysisPreferences::default()
+            },
+            None => AnalysisPreferences {
+                provider: detected_default(registry),
+                ..AnalysisPreferences::default()
+            },
+        },
+    ))
+}
+
+fn detected_default<T>(registry: &BTreeMap<String, T>) -> Option<String> {
+    if registry.contains_key(PREFERRED_PROVIDER) {
+        return Some(PREFERRED_PROVIDER.to_owned());
+    }
+    registry.keys().next().cloned()
 }
 
 pub(super) fn model_revision(id: &str, model: Option<&str>) -> Option<String> {
@@ -171,45 +196,46 @@ fn launch_provider() -> Option<String> {
         .filter(|id| !id.trim().is_empty())
 }
 
-fn approved_ids() -> BTreeSet<String> {
-    let extra = std::env::var("GLASSBOX_AI_TRUSTED_PROVIDERS").unwrap_or_default();
-    extra
-        .split(',')
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .map(str::to_owned)
-        .chain(launch_provider())
-        .collect()
-}
-
+/// Every provider Glassbox can find is selectable. Choosing one in AI Settings is the
+/// user's approval; discovery never starts a process (GB2-NH3MXH).
 pub(super) fn registry() -> Result<BTreeMap<String, Provider>, String> {
-    resolve_registry(&approved_ids())
-}
-
-fn resolve_registry(approved: &BTreeSet<String>) -> Result<BTreeMap<String, Provider>, String> {
-    if approved.is_empty() {
-        return Ok(BTreeMap::new());
-    }
     let manifest_directory = std::env::var_os("GLASSBOX_AI_PROVIDER_DIRECTORY")
         .filter(|path| !path.is_empty())
         .map(PathBuf::from);
     let tool_directory = std::env::var_os("GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY")
         .filter(|path| !path.is_empty())
         .map(PathBuf::from);
-    let tool_search_path = approved
-        .iter()
-        .any(|id| id.starts_with("hotsheet-"))
-        .then(|| std::env::var_os("PATH"))
-        .flatten();
-    let mut providers = discover_providers(
+    let search_path = std::env::var_os("GLASSBOX_AI_TOOL_PATH").unwrap_or_else(|| {
+        tool_search_path(std::env::var_os("PATH"), std::env::home_dir().as_deref())
+    });
+    Ok(discover_providers(
         manifest_directory.as_deref(),
         tool_directory.as_deref(),
-        tool_search_path.as_deref(),
+        Some(&search_path),
     )
     .map_err(|error| format!("Could not read the provider registry: {error:?}"))?
-    .providers;
-    providers.retain(|id, _| approved.contains(id));
-    Ok(providers)
+    .providers)
+}
+
+/// The inherited `PATH` plus common install directories. An app opened from Finder or
+/// the Dock inherits a minimal `PATH` that omits where CLI tools usually live.
+fn tool_search_path(path: Option<OsString>, home: Option<&Path>) -> OsString {
+    let mut directories: Vec<PathBuf> = path
+        .as_deref()
+        .map(|path| std::env::split_paths(path).collect())
+        .unwrap_or_default();
+    if cfg!(unix) {
+        let common = home
+            .map(|home| home.join(".local/bin"))
+            .into_iter()
+            .chain(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+        for directory in common {
+            if !directories.contains(&directory) {
+                directories.push(directory);
+            }
+        }
+    }
+    std::env::join_paths(directories).unwrap_or_default()
 }
 
 pub(super) fn adapter_settings(id: &str) -> Result<BTreeMap<String, Value>, String> {
@@ -235,5 +261,68 @@ pub(super) async fn list_models(
     match outcome {
         Outcome::Models { models } => Ok(models),
         _ => Err("The AI provider returned an unexpected reply.".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn directories(path: &OsString) -> Vec<PathBuf> {
+        std::env::split_paths(path).collect()
+    }
+
+    #[test]
+    fn gb2_nh3mxh_tool_search_adds_common_install_directories_after_path() {
+        let path = std::env::join_paths(["/custom/bin", "/usr/local/bin"]).unwrap();
+        let found = directories(&tool_search_path(
+            Some(path),
+            Some(Path::new("/home/reviewer")),
+        ));
+        if cfg!(unix) {
+            assert_eq!(
+                found,
+                [
+                    "/custom/bin",
+                    "/usr/local/bin",
+                    "/home/reviewer/.local/bin",
+                    "/opt/homebrew/bin",
+                ]
+                .map(PathBuf::from)
+            );
+        } else {
+            assert_eq!(found, ["/custom/bin", "/usr/local/bin"].map(PathBuf::from));
+        }
+    }
+
+    #[test]
+    fn gb2_nh3mxh_tool_search_works_without_path_or_home() {
+        let found = directories(&tool_search_path(None, None));
+        if cfg!(unix) {
+            assert_eq!(
+                found,
+                ["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from)
+            );
+        } else {
+            assert!(
+                found
+                    .iter()
+                    .all(|directory| directory.as_os_str().is_empty())
+            );
+        }
+    }
+
+    #[test]
+    fn gb2_nh3mxh_default_prefers_claude_code_then_the_first_provider() {
+        let mut registry = BTreeMap::new();
+        assert_eq!(detected_default(&registry), None);
+        registry.insert("alpha".to_owned(), ());
+        registry.insert("zeta".to_owned(), ());
+        assert_eq!(detected_default(&registry).as_deref(), Some("alpha"));
+        registry.insert(PREFERRED_PROVIDER.to_owned(), ());
+        assert_eq!(
+            detected_default(&registry).as_deref(),
+            Some(PREFERRED_PROVIDER)
+        );
     }
 }

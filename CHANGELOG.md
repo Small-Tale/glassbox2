@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Detect installed AI tools such as Claude Code without launch configuration, including from the desktop app, and use Claude Code by default until you choose a provider. `GLASSBOX_AI_TRUSTED_PROVIDERS` is no longer needed (`GB2-NH3MXH`).
+
 - Keep the comparison toolbar visible in Settings and return to the review by choosing a view mode (`GB2-V2FW0A`).
 
 - Try approved AI backup providers when Claude Code reports rate limiting or temporary API unavailability (`GB2-P10SC5`).

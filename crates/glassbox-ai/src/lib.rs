@@ -137,7 +137,7 @@ pub fn discover(directory: &Path) -> Result<BTreeMap<String, Manifest>, Provider
     Ok(registry)
 }
 
-/// Invoke an executable explicitly approved by the host. Dropping the future kills the child.
+/// Invoke an executable the user selected. Dropping the future kills the child.
 pub async fn invoke(
     approved_executable: &Path,
     request: Request,

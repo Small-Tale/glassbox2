@@ -311,11 +311,16 @@ async function withWorkbench(
       const fixture = join(root, 'crates', 'glassbox-server', 'tests', 'fixtures', 'analysis_provider.rs');
       const executable = join(providerHome, `analysis-fixture${process.platform === 'win32' ? '.exe' : ''}`);
       execFileSync('rustc', ['--edition=2024', fixture, '-o', executable], { windowsHide: true });
+      // GB2-NH3MXH: every manifest is detected, so backups are installed only when a test asks for them.
+      const backups = provider === 'with-backups';
       for (const [id, name] of [
         ['desktop', 'Desktop Fixture'],
-        ['backup-alpha', 'Alpha Fixture'],
-        ['backup-beta', 'Beta Fixture'],
-        ['unapproved', 'Unapproved Fixture'],
+        ...(backups
+          ? [
+              ['backup-alpha', 'Alpha Fixture'],
+              ['backup-beta', 'Beta Fixture'],
+            ]
+          : []),
       ]) {
         await writeFile(join(providerHome, `${id}.json`), JSON.stringify({ version: 1, id, name, executable }));
       }
@@ -337,7 +342,8 @@ async function withWorkbench(
           GLASSBOX_PLANTUML_JAR: '',
           GLASSBOX_AI_PROVIDER_DIRECTORY: provider ? providerHome : '',
           GLASSBOX_AI_PROVIDER: '',
-          GLASSBOX_AI_TRUSTED_PROVIDERS: provider ? 'desktop' : '',
+          // GB2-NH3MXH: never detect the developer's installed AI tools.
+          GLASSBOX_AI_TOOL_PATH: '',
           ...environment({ scratch }),
         },
         stdio: ['ignore', 'pipe', 'inherit'],
@@ -2555,24 +2561,25 @@ test('GB2-VKSE5E AI Settings explains why provider choices are unavailable', { t
     {
       status: 'unconfigured',
       environment: () => ({}),
-      message: 'No AI provider is configured for this Glassbox host.',
+      message: 'No supported AI tool is installed on this computer. Install Claude Code, then reopen AI Settings.',
+      options: ['Disabled'],
     },
     {
       status: 'not-found',
-      environment: () => ({ GLASSBOX_AI_TRUSTED_PROVIDERS: 'missing-provider' }),
+      environment: () => ({ GLASSBOX_AI_PROVIDER: 'missing-provider' }),
       message:
         'The host could not find a configured AI provider. Check the provider installation and host launch settings.',
+      options: ['Disabled'],
     },
     {
       status: 'registry-error',
       environment: ({ scratch }) => ({
-        GLASSBOX_AI_TRUSTED_PROVIDERS: 'missing-provider',
         GLASSBOX_AI_PROVIDER_DIRECTORY: join(scratch, 'missing-provider-registry'),
       }),
       message: 'AI Settings Error',
     },
   ];
-  for (const { status, environment, message } of cases) {
+  for (const { status, environment, message, options: expected } of cases) {
     await withWorkbench(
       async (page, url) => {
         await page.goto(url);
@@ -2594,7 +2601,7 @@ test('GB2-VKSE5E AI Settings explains why provider choices are unavailable', { t
         await selector.click();
         const options = view.getByRole('option');
         await options.first().waitFor();
-        assert.deepEqual(await options.allTextContents(), ['Disabled']);
+        assert.deepEqual(await options.allTextContents(), expected);
         if (captures && status === 'unconfigured') await capture(page, 'GB2-VKSE5E-provider-picker-1440');
         await page.keyboard.press('Escape');
         for (const [index, width] of [1440, 940, 390, 1440].entries()) {
@@ -2644,9 +2651,18 @@ test('GB2-RSB3JP AI Settings persists ordered approved backups under a default',
         return JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8')).analysis;
       };
       await selector.waitFor();
-      assert.equal(await backups.count(), 0);
+      // GB2-NH3MXH: every detected provider is listed with no approval, and the first is the default.
+      await backups.waitFor();
+      assert.match(await selector.textContent(), /Alpha Fixture/u);
+      await selector.click();
+      assert.deepEqual(await view.getByRole('option').allTextContents(), [
+        'Disabled',
+        'Alpha Fixture',
+        'Beta Fixture',
+        'Desktop Fixture',
+      ]);
+      await page.keyboard.press('Escape');
       await select('Desktop Fixture');
-      assert.equal(await choice('Unapproved Fixture').count(), 0);
       assert.equal(await choice('Desktop Fixture').count(), 0);
       await choice('Beta Fixture').check();
       await choice('Alpha Fixture').check();
@@ -2685,7 +2701,7 @@ test('GB2-RSB3JP AI Settings persists ordered approved backups under a default',
       await backups.waitFor({ state: 'hidden' });
       assert.deepEqual(await save(), { provider: null, model: null, guidance_topics: [] });
     },
-    { provider: true, environment: () => ({ GLASSBOX_AI_TRUSTED_PROVIDERS: 'desktop,backup-alpha,backup-beta' }) },
+    { provider: 'with-backups' },
   );
 });
 
@@ -2705,8 +2721,10 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await page.goto(url);
       await cancelInitialSource(page);
       await openSetting(page, 'AI Settings');
+      // GB2-NH3MXH: the only detected provider is the default before anything is saved.
+      await page.getByText('Provider Data Destination', { exact: true }).waitFor();
+      assert.match(await combo('Default Provider').textContent(), /Desktop Fixture/u);
       await combo('Default Provider').click();
-      assert.equal(await option('Unapproved Fixture').count(), 0);
       await option('Desktop Fixture').click();
       await page.getByText('Provider Data Destination', { exact: true }).waitFor();
       // GB2-SWK512: the executable path is one press away, with Copy Path, not the first thing read.

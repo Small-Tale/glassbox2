@@ -40,6 +40,17 @@ impl RunningServer {
         settings_directory: Option<&Path>,
         environment: &[(&str, &OsStr)],
     ) -> (Self, SocketAddr) {
+        Self::start_without(assets, args, settings_directory, environment, &[])
+    }
+
+    /// Start with `removed` variables unset after the isolating defaults apply.
+    fn start_without(
+        assets: Option<&Path>,
+        args: &[&OsStr],
+        settings_directory: Option<&Path>,
+        environment: &[(&str, &OsStr)],
+        removed: &[&str],
+    ) -> (Self, SocketAddr) {
         let mut command = Command::new(env!("CARGO_BIN_EXE_glassbox-server"));
         command
             .env_remove("GLASSBOX_AI_PROVIDER_DIRECTORY")
@@ -51,12 +62,16 @@ impl RunningServer {
             .env_remove("GLASSBOX_TEST_GENERATIONS")
             .env_remove("GLASSBOX_FIXTURE_ATTEMPTS")
             .env_remove("GLASSBOX_AI_PROVIDER_SETTINGS")
-            .env_remove("GLASSBOX_AI_TRUSTED_PROVIDERS")
+            // GB2-NH3MXH: never detect the developer's installed AI tools.
+            .env("GLASSBOX_AI_TOOL_PATH", "")
             .env_remove("GLASSBOX_CONTENT_RENDERER")
             .env_remove("GLASSBOX_MERMAID_EXECUTABLE")
             .env_remove("GLASSBOX_GRAPHVIZ_EXECUTABLE");
         for (key, value) in environment {
             command.env(key, value);
+        }
+        for key in removed {
+            command.env_remove(key);
         }
         if let Some(path) = assets {
             command.arg("--assets").arg(path);
@@ -960,9 +975,6 @@ fn analysis_uses_provider_jobs_with_progress_results_cancellation_stale_and_unav
     );
     let manifest = json!({"version":1,"id":"fixture","name":"Fixture","executable":program});
     std::fs::write(registry.join("fixture.json"), manifest.to_string()).unwrap();
-    let unapproved =
-        json!({"version":1,"id":"unapproved","name":"Unapproved","executable":program});
-    std::fs::write(registry.join("unapproved.json"), unapproved.to_string()).unwrap();
 
     let before = root.path().join("before.txt");
     let after = root.path().join("after.txt");
@@ -1186,12 +1198,12 @@ fn analysis_uses_provider_jobs_with_progress_results_cancellation_stale_and_unav
         (
             "POST",
             "/api/v1/settings/analysis/models",
-            json!({"provider":"unapproved"}),
+            json!({"provider":"not-installed"}),
         ),
         (
             "PUT",
             route,
-            json!({"provider":"unapproved","model":null,"guidance_topics":[]}),
+            json!({"provider":"not-installed","model":null,"guidance_topics":[]}),
         ),
     ] {
         assert!(send(method, path, input).starts_with("HTTP/1.1 400"));
@@ -1244,10 +1256,6 @@ fn analysis_uses_provider_jobs_with_progress_results_cancellation_stale_and_unav
     }
     let fallback_environment = [
         ("GLASSBOX_AI_PROVIDER_DIRECTORY", registry.as_os_str()),
-        (
-            "GLASSBOX_AI_TRUSTED_PROVIDERS",
-            OsStr::new("primary-unavailable,primary-rejected,backup-unavailable,backup-ready"),
-        ),
         ("GLASSBOX_FIXTURE_ATTEMPTS", attempts.as_os_str()),
     ];
     let (_fallback_host, fallback_address) = RunningServer::start_in_environment(
@@ -1267,7 +1275,7 @@ fn analysis_uses_provider_jobs_with_progress_results_cancellation_stale_and_unav
         )
     };
     for (provider, backups) in [
-        (Some("primary-unavailable"), vec!["unapproved"]),
+        (Some("primary-unavailable"), vec!["not-installed"]),
         (Some("primary-unavailable"), vec!["primary-unavailable"]),
         (
             Some("primary-unavailable"),
@@ -1353,17 +1361,14 @@ fn analysis_settings_distinguish_unconfigured_hosts_from_missing_providers_and_r
     for (environment, expected) in [
         (vec![], Some("unconfigured")),
         (
-            vec![("GLASSBOX_AI_TRUSTED_PROVIDERS", OsStr::new("missing"))],
+            vec![("GLASSBOX_AI_PROVIDER", OsStr::new("missing"))],
             Some("not_found"),
         ),
         (
-            vec![
-                ("GLASSBOX_AI_TRUSTED_PROVIDERS", OsStr::new("missing")),
-                (
-                    "GLASSBOX_AI_PROVIDER_DIRECTORY",
-                    missing_registry.as_os_str(),
-                ),
-            ],
+            vec![(
+                "GLASSBOX_AI_PROVIDER_DIRECTORY",
+                missing_registry.as_os_str(),
+            )],
             None,
         ),
     ] {
@@ -1382,6 +1387,163 @@ fn analysis_settings_distinguish_unconfigured_hosts_from_missing_providers_and_r
             assert!(response.contains("Could not read the provider registry"));
         }
     }
+}
+
+/// Compile the structured tool fixture to `path`.
+fn compile_tool_fixture(path: &Path) {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../glassbox-ai/tests/fixtures/structured_tool.rs");
+    let compiler = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    let output = Command::new(compiler)
+        .arg("--edition=2024")
+        .arg(source)
+        .arg("-o")
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn gb2_nh3mxh_installed_tools_are_listed_and_defaulted_without_launch_configuration() {
+    use serde_json::{Value, json};
+
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path();
+    let installed = root.join("bin");
+    std::fs::create_dir(&installed).unwrap();
+    let program = installed.join(format!("fixture-tool{}", std::env::consts::EXE_SUFFIX));
+    compile_tool_fixture(&program);
+    let tools = root.join("tools");
+    std::fs::create_dir_all(tools.join("fixture")).unwrap();
+    std::fs::write(
+        tools.join("fixture/manifest.toml"),
+        r#"
+id = "fixture"
+display_name = "Fixture Tool"
+[detection]
+binaries = ["fixture-tool"]
+[drive]
+program = "fixture-tool"
+transport = "claude-channel"
+structured_call_args = ["{prompt}", "{schema}", "{system_prompt}"]
+models = [{ id = "fixture-default" }]
+"#,
+    )
+    .unwrap();
+    let route = "/api/v1/settings/analysis";
+    let view = |address| -> Value {
+        let response = get(address, route);
+        assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+        serde_json::from_str(response.split_once("\r\n\r\n").unwrap().1).unwrap()
+    };
+    let ids = |view: &Value| -> Vec<String> {
+        view["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let detected = [
+        ("GLASSBOX_AI_TOOL_PATH", installed.as_os_str()),
+        ("GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY", tools.as_os_str()),
+    ];
+
+    // A detected tool is listed and becomes the default with no approval variable.
+    let first = root.join("first-settings");
+    let (_host, address) = RunningServer::start_in_environment(None, &[], Some(&first), &detected);
+    let shown = view(address);
+    assert_eq!(shown["provider_setup"], "available");
+    assert_eq!(ids(&shown), ["hotsheet-fixture"]);
+    assert_eq!(shown["preferences"]["provider"], "hotsheet-fixture");
+
+    // Installed Claude Code is preferred over other detected tools.
+    std::fs::copy(
+        &program,
+        installed.join(format!("claude{}", std::env::consts::EXE_SUFFIX)),
+    )
+    .unwrap();
+    let shown = view(address);
+    assert_eq!(ids(&shown), ["hotsheet-claude", "hotsheet-fixture"]);
+    assert_eq!(shown["preferences"]["provider"], "hotsheet-claude");
+
+    // A saved Disabled stays disabled while the tools remain selectable.
+    let disabled = json!({"provider":null,"model":null,"guidance_topics":[]}).to_string();
+    let saved = exchange(
+        address,
+        "PUT",
+        route,
+        &address.to_string(),
+        "Content-Type: application/json\r\n",
+        &disabled,
+    );
+    assert!(saved.starts_with("HTTP/1.1 204"), "{saved}");
+    let shown = view(address);
+    assert!(shown["preferences"]["provider"].is_null());
+    assert_eq!(ids(&shown), ["hotsheet-claude", "hotsheet-fixture"]);
+
+    // A launch provider still wins over detection when nothing is saved.
+    let launched = root.join("launched-settings");
+    let mut environment = detected.to_vec();
+    environment.push(("GLASSBOX_AI_PROVIDER", OsStr::new("hotsheet-fixture")));
+    let (_launched_host, launched_address) =
+        RunningServer::start_in_environment(None, &[], Some(&launched), &environment);
+    assert_eq!(
+        view(launched_address)["preferences"]["provider"],
+        "hotsheet-fixture"
+    );
+    // A launch provider that is not installed falls back to the detected tool.
+    let fallback = root.join("fallback-settings");
+    let mut environment = detected.to_vec();
+    environment.push(("GLASSBOX_AI_PROVIDER", OsStr::new("not-installed")));
+    let (_fallback_host, fallback_address) =
+        RunningServer::start_in_environment(None, &[], Some(&fallback), &environment);
+    let shown = view(fallback_address);
+    assert_eq!(shown["provider_setup"], "available");
+    assert_eq!(shown["preferences"]["provider"], "hotsheet-claude");
+}
+
+#[cfg(unix)]
+#[test]
+fn gb2_nh3mxh_a_minimal_desktop_path_still_finds_claude_code_in_the_home_directory() {
+    let fixture = tempfile::tempdir().unwrap();
+    let home = fixture.path().join("home");
+    let local = home.join(".local/bin");
+    std::fs::create_dir_all(&local).unwrap();
+    compile_tool_fixture(&local.join("claude"));
+    let settings = fixture.path().join("settings");
+    // The PATH an app opened from Finder or the Dock inherits.
+    let environment = [
+        ("PATH", OsStr::new("/usr/bin:/bin:/usr/sbin:/sbin")),
+        ("HOME", home.as_os_str()),
+    ];
+    let (_host, address) = RunningServer::start_without(
+        None,
+        &[],
+        Some(&settings),
+        &environment,
+        &["GLASSBOX_AI_TOOL_PATH"],
+    );
+    let response = get(address, "/api/v1/settings/analysis");
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+    let body: serde_json::Value =
+        serde_json::from_str(response.split_once("\r\n\r\n").unwrap().1).unwrap();
+    let claude = body["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["id"] == "hotsheet-claude")
+        .expect("Claude Code in ~/.local/bin is detected");
+    assert_eq!(
+        Path::new(claude["executable"].as_str().unwrap()),
+        local.join("claude").canonicalize().unwrap()
+    );
+    assert_eq!(body["preferences"]["provider"], "hotsheet-claude");
 }
 
 #[test]
@@ -1404,11 +1566,8 @@ fn hotsheet_tool_provider_uses_the_approved_model_for_an_explicit_review_request
             .unwrap()
             .success()
     );
-    let inherited_path = std::env::var_os("PATH").unwrap_or_default();
-    let search_path = std::env::join_paths(
-        std::iter::once(root.to_owned()).chain(std::env::split_paths(&inherited_path)),
-    )
-    .unwrap();
+    // Only the fixture directory, so a developer's real Claude Code is never detected.
+    let search_path = root.as_os_str().to_owned();
     let tools = root.join("tools");
     let manifest = r#"
 id = "fixture"
@@ -1434,8 +1593,10 @@ default_model = "fixture-default"
                 ),
         ),
         (
-            "unapproved",
-            manifest.replace("id = \"fixture\"", "id = \"unapproved\""),
+            "not-installed",
+            manifest
+                .replace("id = \"fixture\"", "id = \"not-installed\"")
+                .replace("fixture-tool", "not-installed-tool"),
         ),
     ] {
         let directory = tools.join(directory);
@@ -1451,12 +1612,8 @@ default_model = "fixture-default"
     let marker = root.join("invocations");
     let cache = root.join("analysis-cache");
     let environment = [
-        ("PATH", search_path.as_os_str()),
+        ("GLASSBOX_AI_TOOL_PATH", search_path.as_os_str()),
         ("GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY", tools.as_os_str()),
-        (
-            "GLASSBOX_AI_TRUSTED_PROVIDERS",
-            OsStr::new("hotsheet-fixture,hotsheet-backup"),
-        ),
         ("GLASSBOX_TOOL_FIXTURE_INVOCATIONS", marker.as_os_str()),
         ("GLASSBOX_ANALYSIS_CACHE_DIRECTORY", cache.as_os_str()),
     ];
@@ -1486,7 +1643,8 @@ default_model = "fixture-default"
         .collect();
     assert_eq!(ids, ["hotsheet-backup", "hotsheet-fixture"]);
     assert!(
-        call("POST", models, json!({"provider":"hotsheet-unapproved"})).starts_with("HTTP/1.1 400")
+        call("POST", models, json!({"provider":"hotsheet-not-installed"}))
+            .starts_with("HTTP/1.1 400")
     );
     assert_eq!(
         body(call("POST", models, json!({"provider":"hotsheet-fixture"}))),

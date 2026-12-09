@@ -82,7 +82,7 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
           </ListInsetControl>
           {view.provider_setup === 'unconfigured' ? (
             <Text tone="quiet" controlMargins="rl">
-              No AI provider is configured for this Glassbox host.
+              No supported AI tool is installed on this computer. Install Claude Code, then reopen AI Settings.
             </Text>
           ) : null}
           {view.provider_setup === 'not_found' ? (

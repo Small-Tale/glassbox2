@@ -29,11 +29,11 @@ choices, and one-shot structured call for review analysis (`GB2-Z31YHP`).
 Claude Code is the bundled tool that declares this capability. Hot Sheet
 targets, terminal sessions and ticket orchestration belong to Hot Sheet.
 
-Install Claude Code on the host and make its executable available on `PATH`.
-Add `hotsheet-claude` to the host’s `GLASSBOX_AI_TRUSTED_PROVIDERS` and start the
-host. In **AI Settings**, choose **Claude Code**, load its declared models,
-and save the model you want. Glassbox uses the default declared model when
-the approved provider has no explicit selection. The installed CLI uses its
+Install Claude Code on the host. Glassbox detects it with no launch
+configuration, the same way Hot Sheet 2 does (`GB2-NH3MXH`). When nothing is
+saved, Claude Code is the default provider. In **AI Settings** you can load its
+declared models and save the one you want. Glassbox uses the default declared
+model when the provider has no explicit selection. The installed CLI uses its
 own authentication and backend configuration. Starting an analysis submits
 the text diff to that CLI.
 
@@ -44,7 +44,7 @@ An operator can also set `GLASSBOX_AI_HOTSHEET_PLUGIN_DIRECTORY` to a directory
 of Hot Sheet plugin folders containing `manifest.toml`. A compatible profile
 declares an installed program, the `claude-channel` transport, the structured
 call capability with `{prompt}`, `{schema}` and `{system_prompt}`, and model
-IDs. Its Glassbox provider ID is `hotsheet-<id>` and requires host approval.
+IDs. Its Glassbox provider ID is `hotsheet-<id>`. It is listed when its program is installed.
 The bundled tool wins over a directory profile with the same ID. An existing
 Glassbox provider retains its registered ID when the sources overlap. The
 shared Rust `discover_providers` API returns skipped and duplicate profile
@@ -61,9 +61,9 @@ deadline, and direct subprocess cancellation as the JSON provider protocol.
 The host chooses a provider directory and loads its regular JSON files. Each
 manifest declares `version` (currently 1), `id`, `name`, and an absolute
 `executable` path. Discovery is read-only, reports invalid manifests and
-duplicate IDs, and never starts a process. Before invoking a provider, the
-host must explicitly approve its executable path. The subprocess runs with the
-host user’s OS permissions, so only approve executables the user trusts.
+duplicate IDs, and never starts a process. A provider runs only after the
+user selects it in AI Settings and then loads models or starts an analysis.
+The subprocess runs with the host user’s OS permissions.
 
 The host sends a UTF-8 JSON object to stdin and closes the stream. It contains
 the protocol version, a provider-specific settings object, and a request
@@ -83,7 +83,7 @@ The local adapter also bounds its HTTP responses.
 
 `cargo test --locked -p glassbox-ai` runs registry and subprocess contract tests
 against a local HTTP fixture, including discovery, generation, typed errors,
-deadline and cancellation. The host HTTP suite also verifies approval, model
+deadline and cancellation. The host HTTP suite also verifies detection, the default provider, model
 selection and explicit submission with a synthetic Hot Sheet tool. To
 exercise a real OpenAI-compatible engine,
 start an engine with a model installed and run:
@@ -104,38 +104,47 @@ GLASSBOX_AI_SMOKE_EXECUTABLE=/tmp/glassbox-provider-apple \
 
 ## Optional review analysis
 
-Set `GLASSBOX_AI_PROVIDER_DIRECTORY` to the provider manifest directory and
-`GLASSBOX_AI_PROVIDER` to the ID of a trusted provider before starting the
-shared host. The host never chooses or runs a provider by discovery alone.
-`GLASSBOX_AI_MODEL` can select a specific advertised model. If omitted, the
+**AI Settings** lists every provider Glassbox finds, and choosing one is the
+user's approval (`GB2-NH3MXH`). Glassbox looks for installed tools in the
+inherited `PATH`. On macOS and Linux it also checks `~/.local/bin`,
+`/opt/homebrew/bin` and `/usr/local/bin`, so a desktop app opened from Finder
+or the Dock still finds them. `GLASSBOX_AI_TOOL_PATH` replaces that search
+path; an empty value turns tool detection off.
+
+Before a choice is saved, the default is `GLASSBOX_AI_PROVIDER` when set,
+then Claude Code when installed, then the first provider found. A saved
+Disabled stays disabled.
+
+Set `GLASSBOX_AI_PROVIDER_DIRECTORY` to add providers from a manifest
+directory. `GLASSBOX_AI_MODEL` can select a specific advertised model for the
+launch provider. If omitted, the
 first advertised model is used. An optional `GLASSBOX_AI_PROVIDER_SETTINGS`
 JSON object supplies adapter options. For example, a local HTTP adapter can
 use `{"address":"127.0.0.1:1234"}`.
 
-`GLASSBOX_AI_TRUSTED_PROVIDERS` may list additional comma-separated provider
-IDs approved by the host for selection in **AI Settings**. Their adapters use
-their default options. The browser and Tauri settings can select a model,
+Providers other than the launch provider use their default options. The
+browser and Tauri settings can select a model,
 disable analysis providers, and choose topics for Code Guidance. Settings
 reads and saves never invoke adapters. The explicit Load Models request
-calls only the approved adapter's model listing and sends no review data.
+calls only the selected adapter's model listing and sends no review data.
 The dialog identifies the executable that receives text diffs when the user
 starts analysis. Each adapter controls any onward transmission.
 
-If AI Settings offers only Disabled, check how the Glassbox host was
-launched. With no provider ID configured, it reports that the host has no
-configured AI provider. If the host has approval IDs but discovers none,
-it asks you to check the provider installation and launch settings.
+If AI Settings offers only Disabled, Glassbox found no provider and asks you
+to install Claude Code. If `GLASSBOX_AI_PROVIDER` names a provider that is not
+found and nothing else is available, it asks you to check the provider
+installation and launch settings.
 An unreadable or invalid provider registry shows an AI Settings Error.
 Disabling analysis with an available provider leaves that provider in the
 selector. The Settings response reports these discovery states separately
 from the saved selection (`GB2-VKSE5E`).
 
-Choose a **Default Provider** and optionally select approved **Backup
+Choose a **Default Provider** and optionally select **Backup
 Providers** in Settings (`GB2-RSB3JP`). Each selected backup displays its
 execution priority, which follows the order of selection. Each backup uses its advertised first model. Starting a review
 analysis authorizes the default and any selected backups to receive its
 text diffs when needed. If the default times out, cannot be found, or
-reports temporary unavailability, Glassbox tries the next approved backup.
+reports temporary unavailability, Glassbox tries the next selected backup.
 The loopback adapter reports rate limiting and HTTP 502, 503, and 504 as
 temporary unavailability. Claude Code also reports those statuses and HTTP
 529 through its [final JSON result](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage)

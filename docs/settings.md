@@ -36,11 +36,12 @@ including during isolated desktop and browser verification.
 The **AI Settings** section saves a provider, a model choice,
 ordered backups, and Code Guidance topics in the same file (`HS2-ZVZGNM`). These fields and
 appearance are updated independently using the shared lock. Before a choice
-is saved, the host's launch configuration supplies the default. Selecting
-Disabled explicitly overrides a launch default. The section loads the model
-list only when requested and displays the approved executable that receives
-analysis input. See [AI providers](ai-providers.md#optional-review-analysis)
-for the host approval boundary and cache behavior.
+is saved, the default is the launch provider, then installed Claude Code,
+then the first detected provider (`GB2-NH3MXH`). Selecting Disabled
+explicitly overrides that default. The section loads the model list only when
+requested and displays the selected executable that receives analysis input.
+See [AI providers](ai-providers.md#optional-review-analysis) for detection
+and cache behavior.
 
 In **Code Guidance Topics**, each row has a leading checkbox and toggles
 when you click anywhere in the row or press Space on the focused checkbox.

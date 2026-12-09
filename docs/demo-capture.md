@@ -107,8 +107,8 @@ separate scroll layer (`GB2-QFGSSJ`).
   processes take turns using the fixtures through a process-owned loopback lock (GB2-7JSV48). The lock test uses a
   separate kernel-assigned port so it can run during a capture (GB2-GENWGQ). The host runs with its
   own settings, analysis cache and feedback folders with optional renderers switched off. An analysis scene opts in
-  with `analysis: 'fixture'`. The runner compiles the local test provider once for its repeated captures and approves
-  only that provider for the scene. The fixture cites a commit from the seeded repository (`GB2-K6ZB5B`).
+  with `analysis: 'fixture'`. The runner compiles the local test provider once for its repeated captures, selects it
+  for the scene and turns off installed-tool detection. The fixture cites a commit from the seeded repository (`GB2-K6ZB5B`).
 - **Frozen environment.** The window is fixed (size, scheme, locale `en-US`, time zone UTC, device scale 1). The page's
   `Date`, `Math.random` and `crypto.randomUUID` are replaced before any page script runs, and animations, transitions and
   the caret are switched off.

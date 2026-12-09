@@ -207,7 +207,7 @@ export async function startHost(
       GLASSBOX_PLANTUML_JAR: '',
       GLASSBOX_AI_PROVIDER_DIRECTORY: analysisFixture?.directory ?? '',
       GLASSBOX_AI_PROVIDER: '',
-      GLASSBOX_AI_TRUSTED_PROVIDERS: analysisFixture ? 'demo' : '',
+      GLASSBOX_AI_TOOL_PATH: '',
       GLASSBOX_FIXTURE_DEMO_COMMIT: analysisFixture ? git(changed, 'rev-parse', 'HEAD').trim() : '',
       HOTSHEET_STORE: join(scratch, 'unconfigured-hotsheet'),
     },
