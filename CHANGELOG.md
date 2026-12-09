@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Keep the Inspector rail in Settings, empty and collapsible, instead of removing it (GB2-26T0DM).
 - Choose the diagram renderer and tool paths in Settings > Plugins; a saved path applies without a restart, and an environment variable still takes precedence (GB2-8YY3TM). The in-app environment-variable instructions are gone (GB2-CTHYR6).
 - Rename the Diagram Renderers settings section to Plugins (GB2-GDQG2Y).
 - Save each AI Settings change as you make it; the Save and Cancel buttons are gone (GB2-F9EGVV).

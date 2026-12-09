@@ -2283,6 +2283,71 @@ test(
   },
 );
 
+// GB2-26T0DM: the Inspector rail stays in Settings, empty, and keeps its visibility both ways.
+test('GB2-26T0DM keeps an empty, collapsible Inspector rail in Settings', async () => {
+  await withWorkbench(async (page, url) => {
+    await page.goto(url);
+    await cancelInitialSource(page);
+    const review = page.locator('.review-workbench');
+    const rail = (scope) => scope.getByRole('heading', { name: 'Inspector', exact: true, level: 2 });
+    const toggle = (scope, verb) => scope.getByRole('button', { name: `${verb} Inspector`, exact: true });
+    const railWidth = (scope) =>
+      rail(scope).evaluate(
+        (heading) => heading.closest('[data-component="workbench"] > *, aside, section')?.getBoundingClientRect().width,
+      );
+    await rail(review).waitFor();
+    const reviewWidth = await railWidth(review);
+    const view = await openSetting(page, 'General');
+    await rail(view).waitFor();
+    assert.equal(await railWidth(view), reviewWidth, 'the rail keeps its width');
+    await view
+      .getByText('No Discussion Selected', { exact: true })
+      .waitFor({ state: 'detached' })
+      .catch(() => {});
+    assert.equal(await view.getByText('No Discussion Selected', { exact: true }).count(), 0, 'the rail is empty');
+    await capture(page, 'GB2-26T0DM-settings-1440');
+
+    // Collapsing in Settings carries back to the review, and expanding there carries into Settings.
+    await toggle(view, 'Hide').click();
+    await rail(view).waitFor({ state: 'hidden' });
+    await toggle(view, 'Show').waitFor();
+    await closeSettings(view);
+    await toggle(review, 'Show').waitFor();
+    assert.equal(await rail(review).isVisible(), false);
+    await toggle(review, 'Show').click();
+    await rail(review).waitFor();
+    await openSetting(page, 'Plugins');
+    await rail(view).waitFor();
+
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      await view.getByRole('heading', { name: 'Plugins', exact: true, level: 1 }).waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      if (width > 1080) await rail(view).waitFor();
+      await capture(page, `GB2-26T0DM-settings-${index}-${width}`);
+    }
+    if (captures) {
+      await page.setViewportSize({ width: 2048, height: 1128 });
+      await capture(page, 'GB2-26T0DM-settings-2048');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await capture(page, 'GB2-26T0DM-settings-dark-2048');
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+    // A narrow window's overlay stays closed on entering Settings, and the wide choice returns afterwards.
+    await page.setViewportSize({ width: 940, height: 900 });
+    await closeSettings(view);
+    await toggle(review, 'Show').waitFor();
+    await openSetting(page, 'General');
+    await toggle(view, 'Show').waitFor();
+    assert.equal(await rail(view).isVisible(), false);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await rail(view).waitFor();
+    await closeSettings(view);
+    await rail(review).waitFor();
+  });
+});
+
 test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review state in Settings', async () => {
   await withWorkbench(async (page, url, { repo }) => {
     await page.goto(url);

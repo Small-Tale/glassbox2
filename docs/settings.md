@@ -10,7 +10,8 @@ toolbar keeps Settings selected and disables actions that need the visible
 comparison, including Find in Diff. Select Settings again to return to the
 same comparison, or choose another view mode to return in that mode
 (`GB2-V2FW0A`). On narrow screens, show Settings Categories to choose another
-section.
+section. The Inspector rail stays in Settings, empty, at the same width; hiding or
+showing it there carries back to the comparison, and the reverse (`GB2-26T0DM`).
 
 Choose System, Light, or Dark under Appearance in General (`HS2-9T7RCB`, `GB2-8S6WPV`). System follows OS
 changes without a reload. The choices preview the Workbench in their respective schemes. System shows both previews together (`GB2-JFHNMS`).

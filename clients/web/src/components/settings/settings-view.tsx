@@ -121,6 +121,21 @@ export function SettingsView({
             </List>
           ),
         }}
+        // GB2-26T0DM: the Inspector stays in Settings, empty, so the window keeps its shape (as in Hot Sheet 2).
+        rightRail={{
+          label: 'Inspector',
+          size: state.inspector.size.value,
+          collapsed: state.inspector.collapsed.value,
+          overlaid: state.inspector.overlay.value,
+          responsiveOverlayAt: 1080,
+          resizable: { min: 240, max: 480 },
+          toolbar: {
+            label: 'Inspector',
+            title: <ToolbarText text="Inspector" size="xlarge-fixed" headingLevel={2} />,
+            toggle: { name: 'Inspector', action: `${id}:inspector` },
+          },
+          content: <></>,
+        }}
       />
     </div>
   );

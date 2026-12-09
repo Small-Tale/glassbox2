@@ -104,7 +104,8 @@ export function ReviewWorkbench({
           size: state.inspector.size.value,
           collapsed: state.inspector.collapsed.value,
           overlaid: state.inspector.overlay.value,
-          responsiveOverlayAt: 1080,
+          // GB2-26T0DM: hidden behind Settings, the rail has no width, so it must not collapse as an overlay.
+          responsiveOverlayAt: hidden === true ? undefined : 1080,
           resizable: { min: 240, max: 480 },
           toolbar: {
             label: 'Inspector',

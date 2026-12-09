@@ -26,10 +26,14 @@ import { createSettingsViewState, settingsActions } from '../components/settings
 import { renderStorageSettingsSection, wireStorageDialog } from '../components/settings/storage-dialog.js';
 import { createStorageState } from '../components/settings/storage-state.js';
 
-export function createSettingsRuntime(root: HTMLElement, reviewModeActions: ReadonlySet<string>) {
+export function createSettingsRuntime(
+  root: HTMLElement,
+  reviewModeActions: ReadonlySet<string>,
+  inspector?: Parameters<typeof createSettingsViewState>[0],
+) {
   const appearance = createAppearanceState();
   const settingsViewId = 'glassbox-settings';
-  const settingsView = createSettingsViewState();
+  const settingsView = createSettingsViewState(inspector);
   const rendererId = 'glassbox-renderers';
   const renderers = createRendererState();
   const storageId = 'glassbox-storage';

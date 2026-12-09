@@ -134,6 +134,7 @@ const findId = 'glassbox-diff-find';
 const settings = createSettingsRuntime(
   root,
   new Set([`${diffToolbarId}:split`, `${diffToolbarId}:inline`, ...mediaModes.map(({ key }) => `${mediaId}:${key}`)]),
+  workbench.inspector,
 );
 const handoff = createHandoffState();
 const shareId = 'glassbox-share';
