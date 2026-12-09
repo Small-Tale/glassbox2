@@ -24,7 +24,7 @@ function svgDataUrl(bytes: Uint8Array): string {
   return `data:image/svg+xml;base64,${btoa(binary)}`;
 }
 
-async function fetchContent(selection: Selection, abort: AbortSignal): Promise<FileContent> {
+export async function fetchContent(selection: Selection, abort: AbortSignal): Promise<FileContent> {
   const response = await fetch('/api/v1/review/file', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

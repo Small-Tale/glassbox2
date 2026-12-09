@@ -27,6 +27,8 @@ interface ReviewWorkbenchProps {
   navigatorToolbar?: SafeHtml | null;
   navigatorFooter?: SafeHtml | null;
   comparison: SafeHtml;
+  /** GB2-NXF851: `sunken` while the comparison shows several files as cards. */
+  comparisonAppearance?: 'default' | 'sunken';
   comparisonNavigation?: SafeHtml;
   comparisonToolbar?: SafeHtml;
   comparisonToolbarEnd?: SafeHtml;
@@ -47,6 +49,7 @@ export function ReviewWorkbench({
   navigatorToolbar,
   navigatorFooter,
   comparison,
+  comparisonAppearance = 'default',
   comparisonNavigation,
   comparisonToolbar,
   comparisonToolbarEnd,
@@ -62,7 +65,7 @@ export function ReviewWorkbench({
         label="Review Workbench"
         mainLabel="Comparison"
         mainMinSize={320}
-        mainPane={{ contentClassName: comparisonScrollClass }}
+        mainPane={{ contentClassName: comparisonScrollClass, appearance: comparisonAppearance }}
         main={comparison}
         mainHeader={comparisonHeader}
         mainToolbar={{

@@ -21,7 +21,9 @@ import { settingsActions } from '../components/settings/settings-view-state.js';
 
 export type ComparisonToolbarContent =
   | { kind: 'text'; diagramAvailable: boolean; symbolsAvailable: boolean; readout: string; matches: number }
-  | { kind: 'media'; images: MediaDiffImages; diagram: boolean };
+  | { kind: 'media'; images: MediaDiffImages; diagram: boolean }
+  /** GB2-NXF851: several files as cards; only the layout and settings tools apply to all of them. */
+  | { kind: 'files' };
 
 type ToolbarOptions = {
   text: { id: string; state: TextDiffState };
@@ -43,7 +45,8 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
     if (content === undefined) return {};
     const disabledReason = settingsActive ? 'Available in the comparison' : loading ? 'Loading comparison' : undefined;
     const diagramShown = content.kind === 'media' && content.diagram;
-    const diagramAvailable = content.kind === 'text' ? content.diagramAvailable : content.diagram;
+    const diagramAvailable =
+      content.kind === 'text' ? content.diagramAvailable : content.kind === 'media' && content.diagram;
     const diagramLabel = diagramShown ? 'Show Diagram Source' : 'Render Diagram';
     const diagramControl = diagramAvailable ? (
       <ToolbarControlGroup label="Diagram View" content="icon">
@@ -105,7 +108,7 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
         label: 'Symbol Outline',
         icon: ListTree,
         iconName: 'list-tree',
-        disabled: !content.symbolsAvailable,
+        disabled: content.kind !== 'text' || !content.symbolsAvailable,
       },
       {
         action: `${analysis.id}:risk`,
@@ -122,6 +125,23 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
         checked: analysis.state.modes.guidance.enabled.value,
       },
     ];
+    if (content.kind === 'files') {
+      const shared = [`${text.id}:split`, `${text.id}:inline`, settingsActions.open, `${text.id}:wrap`];
+      return {
+        controls: (
+          <>
+            <TextDiffToolbar
+              id={text.id}
+              state={text.state}
+              settings={settings()}
+              disabledReason={disabledReason}
+              settingsActive={settingsActive}
+            />
+            <ComparisonToolsMenu id={toolsId} tools={tools.filter(({ action }) => shared.includes(action))} />
+          </>
+        ),
+      };
+    }
     return {
       controls: (
         <>

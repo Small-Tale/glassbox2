@@ -5755,8 +5755,9 @@ test('GB2-51GSNA selects several changed files with modifier keys', { timeout: 1
     await row('flow.dot').click({ modifiers: ['ControlOrMeta'] });
     await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 2);
     assert.deepEqual(await selected(), ['bundle.ts', 'flow.dot']);
+    // GB2-NXF851: the comparison shows both files.
     await page.waitForFunction(() =>
-      document.querySelector('header[aria-label="Comparison"] [aria-level="1"]')?.textContent.includes('flow.dot'),
+      document.querySelector('header[aria-label="Comparison"] [aria-level="1"]')?.textContent.includes('2 Files'),
     );
     // The same gesture removes it; the remaining file is shown.
     await row('flow.dot').click({ modifiers: ['ControlOrMeta'] });
@@ -5771,7 +5772,9 @@ test('GB2-51GSNA selects several changed files with modifier keys', { timeout: 1
     await row('mark.svg').click({ modifiers: ['Shift'] });
     await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 4);
     assert.deepEqual(await selected(), ['bundle.ts', 'flow.dot', 'long.txt', 'mark.svg']);
-    assert.equal((await title.innerText()).trim(), 'bundle.ts');
+    await page.waitForFunction(() =>
+      document.querySelector('header[aria-label="Comparison"] [aria-level="1"]')?.textContent.includes('4 Files'),
+    );
     for (const [index, width] of [1440, 940, 390, 1440].entries()) {
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -5878,6 +5881,78 @@ test('GB2-CT90CY file actions apply to every selected file', { timeout: 120_000 
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
     await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
     await reviewed(2);
+  });
+});
+
+// GB2-NXF851: several selected files show as cards in a sunken comparison, in the order of the list.
+test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { timeout: 120_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    const row = (name) => page.getByRole('treeitem', { name: new RegExp(name.replace('.', '\\.'), 'u') });
+    const title = page.locator('header[aria-label="Comparison"] [role="heading"][aria-level="1"]');
+    const cards = page.locator('[data-selected-file]');
+    await row('long.txt').click();
+    await page.locator('.text-diff').waitFor();
+    // Toggled in reverse list order; the cards still follow the list.
+    await row('bundle.ts').click({ modifiers: ['ControlOrMeta'] });
+    await row('mark.svg').click({ modifiers: ['ControlOrMeta'] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-selected-file]').length === 3);
+    assert.equal((await title.innerText()).trim(), '3 Files');
+    assert.deepEqual(await cards.evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))), [
+      'bundle.ts',
+      'long.txt',
+      'mark.svg',
+    ]);
+    // Each card loads its own content: a text diff, and a media file that offers to open alone.
+    await cards.nth(0).locator('.text-diff').waitFor();
+    await cards.nth(2).getByRole('button', { name: 'Open This File', exact: true }).waitFor();
+    assert.equal(
+      await page
+        .locator('.selected-files-view')
+        .evaluate((view) => view.closest('[data-appearance]')?.dataset.appearance),
+      'sunken',
+    );
+    assert.equal(await page.locator('[data-selected-file] [data-line-comment]').count(), 0, 'cards are read-only');
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      const box = await cards.nth(0).boundingBox();
+      assert.ok(box !== null && box.width > 200, `the first card has room at ${width}`);
+      await capture(page, `GB2-NXF851-cards-${index}-${width}`);
+    }
+    // Layout applies to every card.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('button', { name: 'Inline', exact: true }).click();
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('[data-selected-file] .text-diff')).every(
+        (diff) => diff.dataset.layout === 'inline',
+      ),
+    );
+    await page.getByRole('button', { name: 'Side by Side', exact: true }).click();
+
+    // Open This File shows that file alone, with its own tools.
+    await cards.nth(2).scrollIntoViewIfNeeded();
+    await capture(page, 'GB2-NXF851-media-card-1440');
+    assert.equal(
+      await page.getByRole('button', { name: 'Comment on Whole After Image', exact: true }).count(),
+      0,
+      'no one file is the comment target while several show',
+    );
+    await cards.nth(2).getByRole('button', { name: 'Open This File', exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-selected-file]').length === 0);
+    assert.equal((await title.innerText()).trim(), 'mark.svg');
+    assert.deepEqual(
+      await page.locator('[role="treeitem"][aria-selected="true"]').evaluateAll((items) => items.length),
+      1,
+    );
+    assert.notEqual(
+      await page
+        .locator('header[aria-label="Comparison"]')
+        .evaluate((header) => header.closest('[data-appearance]')?.dataset.appearance),
+      'sunken',
+    );
   });
 });
 

@@ -1766,6 +1766,90 @@
       }
     },
     {
+      "key": "glassbox2:selected-files-view",
+      "package": "glassbox2",
+      "id": "selected-files-view",
+      "name": "Selected Files View",
+      "kind": "component",
+      "purpose": "Show every selected changed file's diff as a card, loading later cards as they near the viewport.",
+      "publicExports": [
+        {
+          "name": "SelectedFilesView"
+        },
+        {
+          "name": "wireSelectedFilesView"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/review/selected-files-view.tsx",
+        "src/components/review/selected-files.ts"
+      ],
+      "source": "src/components/review/selected-files-view.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wireSelectedFilesView"
+        ],
+        "sources": [
+          {
+            "export": "wireSelectedFilesView",
+            "source": "src/components/review/selected-files-view.tsx",
+            "returnsDisposer": true
+          }
+        ],
+        "obligations": [
+          "Load the next cards as the list end nears the viewport, and open one file alone from a card."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "stack-cards"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "structure"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Name each card by its path and keep Show More Files reachable by keyboard."
+        ]
+      },
+      "boundaries": {
+        "rootClass": "selected-files-view",
+        "publicClasses": [
+          "selected-files-view"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/review/selected-files-view.tsx",
+        "composition": "src/components/review/selected-files-view.tsx"
+      }
+    },
+    {
       "key": "glassbox2:settings-view",
       "package": "glassbox2",
       "id": "settings-view",

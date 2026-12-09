@@ -18,6 +18,8 @@ import {
   supportsDefinitions,
 } from '../components/review/definition-navigation.js';
 import type { ReviewFile, ReviewSourceState } from '../components/review/review-source.js';
+import type { SelectedFilesState } from '../components/review/selected-files.js';
+import { SelectedFilesView, wireSelectedFilesView } from '../components/review/selected-files-view.js';
 import type { ComparisonToolbarContent } from './comparison-toolbar.js';
 
 type ComparisonViewOptions = {
@@ -32,6 +34,8 @@ type ComparisonViewOptions = {
   find: FindState;
   discussion: ReturnType<typeof createDiscussionState>;
   analysis: AnalysisState;
+  cards: SelectedFilesState;
+  cardsId: string;
 };
 
 export function createComparisonView({
@@ -46,8 +50,20 @@ export function createComparisonView({
   find,
   discussion,
   analysis,
+  cards,
+  cardsId,
 }: ComparisonViewOptions) {
   function render(file: ReviewFile | undefined, index: number | undefined, definition: Definition | undefined) {
+    // GB2-NXF851: several selected files show as cards in a sunken comparison.
+    const files = cards.targets().length;
+    if (files > 1) {
+      return {
+        comparison: <SelectedFilesView id={cardsId} cards={cards} text={textDiff} />,
+        toolbarContent: { kind: 'files' } as ComparisonToolbarContent,
+        snapshot: false,
+        files,
+      };
+    }
     const result = diff.result.value;
     const review = source.review.value;
     const snapshot =
@@ -185,14 +201,18 @@ export function createComparisonView({
         }
       }
     }
-    return { comparison, toolbarContent, snapshot };
+    return { comparison, toolbarContent, snapshot, files: 0 };
   }
 
   function wire(root: HTMLElement, onRegion: Parameters<typeof wireMediaDiff>[3]) {
     const context = wireContextExpander(root, contextId, (gap, direction) => void diffContext.expand(gap, direction));
     const media = wireMediaDiff(root, mediaId, mediaDiff, onRegion);
     const diffWindow = wireDiffWindow(root, textDiff);
+    const selectedFiles = wireSelectedFilesView(root, cardsId, source, cards);
+    const stopCards = cards.watch();
     return () => {
+      stopCards();
+      selectedFiles();
       diffWindow();
       media();
       context();

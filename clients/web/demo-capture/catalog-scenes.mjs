@@ -146,6 +146,7 @@ export const focusedCatalogStates = {
   'share-feedback-menu': ['empty'],
   'diff-find-field': [],
   'settings-view': [],
+  'selected-files-view': ['loading', 'error'],
 };
 
 for (const [id, states] of Object.entries(focusedCatalogStates)) {
@@ -157,6 +158,12 @@ for (const [id, states] of Object.entries(focusedCatalogStates)) {
 }
 examples['appearance-choices'] = { populated: 'Color Scheme', overflow: 'Color Scheme' };
 examples['settings-view'] = { populated: 'Settings Categories', overflow: 'Settings Categories' };
+examples['selected-files-view'] = {
+  populated: 'Several File Kinds',
+  loading: 'Loading Files',
+  error: 'Files That Could Not Open',
+  overflow: 'More Files Below',
+};
 
 const menus = {
   'appearance-menu/populated': 'Appearance',

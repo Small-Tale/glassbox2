@@ -742,6 +742,36 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
+      "id": "selected-files-view",
+      "name": "Selected Files View",
+      "kind": "component",
+      "purpose": "Show every selected changed file's diff as a card, loading later cards as they near the viewport.",
+      "useWhen": [
+        "Show the diffs of several selected changed files together (GB2-NXF851)."
+      ],
+      "avoidWhen": [
+        "Show one file with its full comparison tools."
+      ],
+      "publicClasses": [
+        "selected-files-view"
+      ],
+      "publicTokens": [],
+      "uses": [
+        "content-item",
+        "text",
+        "button",
+        "text-diff-view"
+      ],
+      "source": "src/components/review/selected-files-view.tsx",
+      "demoSource": "src/ux-demo/demos/review/selected-files-view.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "src/components/review/README.md"
+    },
+    {
       "id": "settings-view",
       "name": "Settings View",
       "kind": "composition",

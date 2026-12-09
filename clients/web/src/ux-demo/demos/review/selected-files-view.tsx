@@ -1,0 +1,139 @@
+import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
+import { Pane } from '@kerfjs/ui/pane';
+
+import { createTextDiffState } from '../../../components/diff/text-diff.js';
+import type { FileContent } from '../../../components/diff/text-diff-model.js';
+import { createReviewSourceState, type ReviewFiles } from '../../../components/review/review-source.js';
+import { createSelectedFiles } from '../../../components/review/selected-files.js';
+import { SelectedFilesView, wireSelectedFilesView } from '../../../components/review/selected-files-view.js';
+import { resetDemo, wireDemoAction } from '../focused-examples.js';
+
+// GB2-NXF851: deterministic files and content; nothing is fetched.
+const line = (kind: 'context' | 'added' | 'removed', number: number, text: string) => ({
+  kind,
+  before_line: kind === 'added' ? null : number,
+  after_line: kind === 'removed' ? null : number,
+  text,
+  ends_with_newline: true,
+});
+const textChange = (name: string): FileContent => ({
+  kind: 'text',
+  revision: name,
+  hunks: [
+    {
+      before_start: 1,
+      before_count: 3,
+      after_start: 1,
+      after_count: 3,
+      lines: [
+        line('context', 1, `// ${name}`),
+        line('removed', 2, 'export const limit = 10;'),
+        line('added', 2, 'export const limit = 25;'),
+        line('context', 3, 'export const enabled = true;'),
+      ],
+    },
+  ],
+});
+const mixed: ReviewFiles = {
+  identity: 'Fieldnotes',
+  branch: 'feature/review-bundles',
+  comparison: 'Working tree',
+  files: [
+    { path: 'src/bundle.ts', previous_path: null, status: 'modified' },
+    { path: 'src/settings.ts', previous_path: 'src/config.ts', status: 'renamed' },
+    { path: 'assets/mark.svg', previous_path: null, status: 'modified' },
+    { path: 'assets/archive.bin', previous_path: null, status: 'added' },
+  ],
+};
+const many: ReviewFiles = {
+  ...mixed,
+  files: Array.from({ length: 14 }, (_, index) => ({
+    path: `src/module-${String(index + 1).padStart(2, '0')}.ts`,
+    previous_path: null,
+    status: 'modified' as const,
+  })),
+};
+const content = (path: string): FileContent =>
+  path.endsWith('.bin')
+    ? { kind: 'binary' }
+    : path.endsWith('.svg')
+      ? { kind: 'media', before: null, after: null }
+      : textChange(path);
+
+const mixedId = 'demo-selected-files';
+const manyId = 'demo-selected-files-many';
+const loadingId = 'demo-selected-files-loading';
+const errorId = 'demo-selected-files-error';
+const text = createTextDiffState();
+const mixedState = createReviewSourceState(mixed, () => Promise.resolve(mixed));
+const mixedCards = createSelectedFiles(mixedState, ({ path }) => Promise.resolve(content(path)));
+const manyState = createReviewSourceState(many, () => Promise.resolve(many));
+const manyCards = createSelectedFiles(manyState, ({ path }) => Promise.resolve(content(path)));
+const selectAll = (state: typeof mixedState, count: number) => () => {
+  const files = Array.from({ length: count }, (_, index) => index);
+  state.selected.value = 0;
+  state.fileSelection.value = { files, anchor: 0, active: 0 };
+};
+const resetMixed = selectAll(mixedState, mixed.files.length);
+const resetMany = selectAll(manyState, many.files.length);
+const pair = { ...mixed, files: mixed.files.slice(0, 2) };
+const loadingState = createReviewSourceState(pair, () => Promise.resolve(pair));
+// A host that has not answered yet.
+const loadingCards = createSelectedFiles(loadingState, () => new Promise<FileContent>(() => undefined));
+const errorState = createReviewSourceState(pair, () => Promise.resolve(pair));
+const errorCards = createSelectedFiles(errorState, () =>
+  Promise.reject(new Error('The changed-file list has changed. Open the comparison again.')),
+);
+const resetLoading = selectAll(loadingState, pair.files.length);
+const resetError = selectAll(errorState, pair.files.length);
+
+export function SelectedFilesViewDemo() {
+  return (
+    <CatalogExampleStack label="Selected Files" rootAttributes={{ 'data-demo': 'selected-files-view' }}>
+      <CatalogExample label="Several File Kinds" viewport={{ height: 'tall' }}>
+        <Pane appearance="sunken">
+          <SelectedFilesView id={mixedId} cards={mixedCards} text={text} />
+        </Pane>
+        {resetDemo(mixedId)}
+      </CatalogExample>
+      <CatalogExample label="Loading Files">
+        <Pane appearance="sunken">
+          <SelectedFilesView id={loadingId} cards={loadingCards} text={text} />
+        </Pane>
+      </CatalogExample>
+      <CatalogExample label="Files That Could Not Open">
+        <Pane appearance="sunken">
+          <SelectedFilesView id={errorId} cards={errorCards} text={text} />
+        </Pane>
+      </CatalogExample>
+      <CatalogExample label="More Files Below" viewport={{ height: 'medium' }}>
+        <Pane appearance="sunken" fill>
+          <SelectedFilesView id={manyId} cards={manyCards} text={text} />
+        </Pane>
+        {resetDemo(manyId)}
+      </CatalogExample>
+    </CatalogExampleStack>
+  );
+}
+
+export function wireSelectedFilesViewDemo(root: HTMLElement) {
+  const stops = [
+    mixedCards.watch(),
+    manyCards.watch(),
+    wireSelectedFilesView(root, mixedId, mixedState, mixedCards),
+    wireSelectedFilesView(root, manyId, manyState, manyCards),
+    wireDemoAction(root, `${mixedId}:reset`, resetMixed),
+    wireDemoAction(root, `${manyId}:reset`, resetMany),
+    loadingCards.watch(),
+    errorCards.watch(),
+    wireSelectedFilesView(root, loadingId, loadingState, loadingCards),
+    wireSelectedFilesView(root, errorId, errorState, errorCards),
+  ];
+  void loadingState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetLoading);
+  void errorState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetError);
+  void mixedState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetMixed);
+  void manyState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetMany);
+  return () => {
+    for (const stop of stops) stop();
+  };
+}

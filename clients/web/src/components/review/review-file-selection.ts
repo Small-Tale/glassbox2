@@ -8,10 +8,25 @@ import type { ReviewSourceState } from './review-source.js';
  * GB2-51GSNA: applies a selection request from the Changed Files tree. A plain click on a folder expands or collapses
  * it; otherwise the set, its anchor and the active file change together, and `onFileSelect` hears each file opened.
  */
-export function fileSelectionHandler(treeId: string, state: ReviewSourceState, onFileSelect?: (index: number) => void) {
+export function fileSelectionHandler(
+  treeId: string,
+  state: ReviewSourceState,
+  onFileSelect?: (index: number) => void,
+  root?: ParentNode,
+) {
   return (change: TreeListSelectionChange) => {
     if (change.treeId !== treeId) return;
-    const result = applyTreeSelection(change, state.selected.peek());
+    // GB2-NXF851: keep the set in the order the list shows it, which the comparison's cards follow.
+    const shown = Array.from(
+      root?.querySelectorAll<HTMLElement>(`#${CSS.escape(treeId)} [data-item-id^="file:"]`) ?? [],
+      (row) => row.dataset.itemId,
+    );
+    const position = (id: string) => {
+      const found = shown.indexOf(id);
+      return found === -1 ? shown.length : found;
+    };
+    const ordered = { ...change, selected: [...change.selected].sort((a, b) => position(a) - position(b)) };
+    const result = applyTreeSelection(ordered, state.selected.peek());
     if (result.kind === 'folder') {
       const collapsed = new Set(state.collapsed.peek());
       if (collapsed.has(result.id)) collapsed.delete(result.id);

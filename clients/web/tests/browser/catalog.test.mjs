@@ -522,6 +522,45 @@ test('GB2-51GSNA the Review Navigator demo selects several files and resets', as
   });
 });
 
+// GB2-NXF851: the Selected Files demo renders later cards in batches as the list end nears.
+test('GB2-NXF851 the Selected Files demo shows more cards on request and on approach', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('selected-files-view');
+    const many = page.locator('#demo-selected-files-many');
+    await many.locator('[data-selected-file]').first().waitFor();
+    const count = () => many.locator('[data-selected-file]').count();
+    const before = await count();
+    assert.ok(before >= 6 && before < 14, `a first batch renders (${before})`);
+    const more = many.getByRole('button', { name: 'Show More Files', exact: true });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(
+      (shown) => document.querySelectorAll('#demo-selected-files-many [data-selected-file]').length > shown,
+      before,
+    );
+    await many.locator('[data-selected-file]').last().scrollIntoViewIfNeeded();
+    await page.waitForFunction(
+      () => document.querySelectorAll('#demo-selected-files-many [data-selected-file]').length === 14,
+    );
+    assert.equal(await more.count(), 0, 'nothing more to show');
+    const mixed = page.locator('#demo-selected-files');
+    assert.deepEqual(
+      await mixed
+        .locator('[data-selected-file]')
+        .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))),
+      ['src/bundle.ts', 'src/settings.ts', 'assets/mark.svg', 'assets/archive.bin'],
+    );
+    await mixed.getByText('Renamed from src/config.ts', { exact: true }).waitFor();
+    await mixed.getByText('Binary file changed.', { exact: true }).waitFor();
+    await page
+      .locator('#demo-selected-files-error')
+      .getByText(/changed-file list has changed/u)
+      .first()
+      .waitFor();
+    await page.locator('#demo-selected-files-loading').getByText('Loading File…').first().waitFor();
+  });
+});
+
 // GB2-J4SPZ6: the Text Diff demo shows a long change through the same windowed rendering as the app.
 test('GB2-J4SPZ6 the Text Diff demo windows a long diff and resets', async () => {
   await withCatalog(async (page, visit) => {

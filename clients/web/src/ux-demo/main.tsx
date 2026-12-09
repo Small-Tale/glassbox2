@@ -43,6 +43,7 @@ import { wireShareFeedbackMenuDemo } from './demos/handoff/share-feedback-menu.j
 import { wireShareMenuDemo } from './demos/handoff/share-menu.js';
 import { wireReviewNavigatorDemo } from './demos/review/review-navigator.js';
 import { wireReviewWorkbenchDemo } from './demos/review/review-workbench.js';
+import { wireSelectedFilesViewDemo } from './demos/review/selected-files-view.js';
 import { wireSourceDialogDemo } from './demos/review/source-dialog.js';
 import { wireSourceFormDemo } from './demos/review/source-form.js';
 import { wireSymbolOutlineActionDemo } from './demos/review/symbol-outline-action.js';
@@ -167,6 +168,7 @@ void wireCatalog(root, {
 void wireReviewWorkbenchDemo(root);
 
 void wireReviewNavigatorDemo(root);
+void wireSelectedFilesViewDemo(root);
 
 void wireDiffFindControlsDemo(root);
 void wireMediaDiffDemo(root);

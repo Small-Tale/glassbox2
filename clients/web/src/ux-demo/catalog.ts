@@ -31,6 +31,7 @@ import { ShareMenuDemo } from './demos/handoff/share-menu.js';
 import { ShareStatusDemo } from './demos/handoff/share-status.js';
 import { ReviewNavigatorDemo } from './demos/review/review-navigator.js';
 import { ReviewWorkbenchDemo } from './demos/review/review-workbench.js';
+import { SelectedFilesViewDemo } from './demos/review/selected-files-view.js';
 import { SourceContextDemo } from './demos/review/source-context.js';
 import { SourceDialogDemo } from './demos/review/source-dialog.js';
 import { SourceFormDemo } from './demos/review/source-form.js';
@@ -69,6 +70,7 @@ export const componentDemos = {
   'symbol-outline-dialog': SymbolOutlineDialogDemo,
   'storage-dialog': StorageDialogDemo,
   'review-navigator': ReviewNavigatorDemo,
+  'selected-files-view': SelectedFilesViewDemo,
   'review-workbench': ReviewWorkbenchDemo,
   'analysis-settings-action': AnalysisSettingsActionDemo,
   'renderer-action': RendererActionDemo,

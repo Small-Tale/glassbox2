@@ -56,6 +56,7 @@ import {
   ReviewWorkbench,
   wireReviewWorkbench,
 } from '../components/review/review-workbench.js';
+import { createSelectedFiles } from '../components/review/selected-files.js';
 import { SourceDialog, wireSourceDialog } from '../components/review/source-dialog.js';
 import { createSymbolOutline } from '../components/review/symbol-outline.js';
 import { SymbolOutlineDialog, wireSymbolOutline } from '../components/review/symbol-outline-dialog.js';
@@ -73,6 +74,7 @@ const history = createReviewHistory();
 const definitions = createDefinitionLookup();
 const textDiff = createTextDiffState();
 const diff = selectedDiff(source);
+const cards = createSelectedFiles(source);
 const fileOrder = signal<FileOrder>('path');
 const progress = createReviewProgress(source, diff.result);
 void watchReviewProgress(progress);
@@ -162,6 +164,8 @@ const comparisonView = createComparisonView({
   find,
   discussion,
   analysis,
+  cards,
+  cardsId: 'glassbox-selected-files',
 });
 const outline = createSymbolOutline();
 const delivery = createExportState();
@@ -171,7 +175,7 @@ mount(root, () => {
   const file = index === undefined ? undefined : review?.files[index];
   const result = diff.result.value;
   const definition = history.active()?.definition;
-  const { comparison, toolbarContent, snapshot } = comparisonView.render(file, index, definition);
+  const { comparison, toolbarContent, snapshot, files } = comparisonView.render(file, index, definition);
   const inSettings = settings.active.value;
   const toolbar = comparisonToolbar.render(
     toolbarContent,
@@ -179,7 +183,7 @@ mount(root, () => {
     diff.diagramPending.value,
     inSettings,
   );
-  const selected = snapshot ? undefined : selectedAnalysis();
+  const selected = snapshot || files > 1 ? undefined : selectedAnalysis();
   const navigation =
     review === null ? undefined : (
       <>
@@ -209,7 +213,10 @@ mount(root, () => {
         hidden={inSettings}
         state={workbench}
         projectTitle={review?.identity ?? 'Changed Files'}
-        comparisonTitle={(definition?.path ?? file?.path)?.split(/[\\/]/u).at(-1) ?? 'Review'}
+        comparisonTitle={
+          files > 1 ? `${files} Files` : ((definition?.path ?? file?.path)?.split(/[\\/]/u).at(-1) ?? 'Review')
+        }
+        comparisonAppearance={files > 1 ? 'sunken' : 'default'}
         inspectorTitle={
           discussion.adding.value !== null
             ? 'New Comment'
@@ -255,10 +262,11 @@ mount(root, () => {
           ) : (
             <DiscussionInspector
               state={discussion}
-              path={file?.path ?? discussion.staleFile.value?.path}
-              revision={result?.kind === 'text' ? result.revision : undefined}
+              // GB2-NXF851: with several files shown, no one file is the comment target.
+              path={files > 1 ? undefined : (file?.path ?? discussion.staleFile.value?.path)}
+              revision={files <= 1 && result?.kind === 'text' ? result.revision : undefined}
               mediaRevisions={
-                result?.kind === 'media'
+                files <= 1 && result?.kind === 'media'
                   ? { before: result.before?.revision, after: result.after?.revision }
                   : undefined
               }

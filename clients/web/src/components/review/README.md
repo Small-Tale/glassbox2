@@ -6,6 +6,11 @@ parses startup links. [`review-navigator.tsx`](review-navigator.tsx) shows
 the files, [`file-order.ts`](file-order.ts) orders them, and
 [`review-progress.ts`](review-progress.ts) tracks reviewed marks.
 [`review-workbench.tsx`](review-workbench.tsx) composes the review regions.
+Several files can be selected: [`file-selection.ts`](file-selection.ts) holds the rules and
+[`review-file-selection.ts`](review-file-selection.ts) applies the tree's requests (GB2-51GSNA);
+[`file-action-menu.ts`](file-action-menu.ts) builds the file commands for them (GB2-CT90CY); and
+[`selected-files-view.tsx`](selected-files-view.tsx) shows their diffs as cards, which
+[`selected-files.ts`](selected-files.ts) loads in batches (GB2-NXF851).
 [`source-dialog.tsx`](source-dialog.tsx) opens the Comparison Source dialog, connects dismissal state, and
 renders Open Comparison in the footer (GB2-J2XKG7).
 [`source-form.tsx`](source-form.tsx) owns the fields, validation banner, and submit handler

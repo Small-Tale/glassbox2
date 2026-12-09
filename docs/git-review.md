@@ -143,9 +143,27 @@ adds a file and opens it, or removes it. Shift-click selects the visible range
 from the anchor. On a focused row, Shift+Up/Down and Shift+Home/End extend the
 range and Cmd/Ctrl+A selects every visible file.
 
-The comparison shows one file: the one most recently opened. Opening a file any
-other way, through file history, the next-file shortcut or a new comparison,
-selects just that file. Showing every selected file together is `GB2-NXF851`.
+With one file selected, the comparison shows that file with all its tools.
+Opening a file any other way, through file history, the next-file shortcut or a
+new comparison, selects just that file.
+
+### Several files in the comparison (`GB2-NXF851`)
+
+With two or more files selected, the comparison turns into a sunken surface that
+holds one rounded card per file, in the order of the Changed Files list, and its
+title reads "N Files". Each card names the file and its status and shows the
+file's diff in the comparison's layout and wrap settings, which the toolbar
+keeps (Side by Side, Inline, Wrap, Settings). Find, Symbol Outline, the analysis
+tools and Diagram act on one file and are not offered here, and the cards show
+no comment controls; the Inspector has no file target.
+
+Cards render six at a time. Only rendered cards load their content, and the next
+six render as the end of the list comes within a screen of view; Show More Files
+does the same from the keyboard. A card whose change is longer than 400 rows
+shows its first whole hunks. A card for an image or diagram, or a long card,
+offers **Open This File**, which shows that file alone with all its tools.
+Media previews in cards, comments and Find across cards, and windowing inside a
+long card are planned (`GB2-JP199Z`, `GB2-YWRTNW`, `GB2-2N5PPJ`).
 
 ## Changed-file actions
 

@@ -413,7 +413,7 @@ export function wireReviewNavigator(
   } = {},
 ) {
   const stopTree = wireKeyboard
-    ? wireTreeList(root, { onSelectionChange: fileSelectionHandler(`${id}-files`, state, onFileSelect) })
+    ? wireTreeList(root, { onSelectionChange: fileSelectionHandler(`${id}-files`, state, onFileSelect, root) })
     : undefined;
   const controller = new AbortController();
   const { signal } = controller;
