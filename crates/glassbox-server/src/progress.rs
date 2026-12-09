@@ -27,6 +27,21 @@ pub(crate) struct MarkInput {
     reviewed: bool,
 }
 
+/// One file of a batch: its position and path in the changed-file list.
+#[derive(Deserialize)]
+pub(crate) struct BatchFile {
+    index: usize,
+    path: String,
+}
+
+/// GB2-CT90CY: several selected files marked or cleared together.
+#[derive(Deserialize)]
+pub(crate) struct BatchMarkInput {
+    source: ReviewSource,
+    files: Vec<BatchFile>,
+    reviewed: bool,
+}
+
 #[derive(Serialize)]
 struct ProgressView {
     files: Vec<FileProgress>,
@@ -117,6 +132,45 @@ pub(crate) async fn mark(input: MarkInput, difftool: Option<DifftoolInput>) -> R
                 .set_reviewed(&identity, &file.path, None)
                 .map_err(store_failure)?;
         }
+        Ok(serde_json::json!({}))
+    })
+    .await
+}
+
+/// Mark several files reviewed at their current revisions, or clear their marks, in one settings write
+/// (GB2-CT90CY). The files were chosen in the list rather than opened, so each is marked at the content the host has
+/// now. A stale entry refuses the whole batch, so no partial set is stored.
+pub(crate) async fn mark_batch(input: BatchMarkInput, difftool: Option<DifftoolInput>) -> Response {
+    blocking(move || {
+        let BatchMarkInput {
+            source,
+            files,
+            reviewed,
+        } = input;
+        let comparison = review_files::load(source.clone(), difftool.clone()).map_err(failure)?;
+        for file in &files {
+            review_files::validate_selection(&comparison, file.index, &file.path)
+                .map_err(failure)?;
+        }
+        let context = comparison.bundle_context(&source, difftool.as_ref());
+        let identity = source_identity(&source, &context, difftool.as_ref())?;
+        let revisions = if reviewed {
+            files
+                .iter()
+                .map(|file| comparison.file_revision(file.index).map(Some))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(failure)?
+        } else {
+            vec![None; files.len()]
+        };
+        let marks: Vec<(&str, Option<&str>)> = files
+            .iter()
+            .zip(&revisions)
+            .map(|(file, revision)| (file.path.as_str(), revision.as_deref()))
+            .collect();
+        SettingsStore::for_current_user()
+            .and_then(|store| store.set_reviewed_many(&identity, &marks))
+            .map_err(store_failure)?;
         Ok(serde_json::json!({}))
     })
     .await

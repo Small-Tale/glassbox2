@@ -142,3 +142,52 @@ test('file action status follows the latest action for the current selection', a
   await state.open({ ...source });
   assert.equal(state.fileActionStatus.value, '');
 });
+
+// GB2-CT90CY: with several files selected, path copies cover them all and one-file commands do nothing.
+test('GB2-CT90CY file actions on several selected files copy every path', async () => {
+  const files = ['a.ts', 'b.ts', 'c.ts'].map((path) => ({ path, previous_path: null, status: 'modified' }));
+  const loaded = { ...review, files };
+  const single = [];
+  const copies = [];
+  const state = createReviewSourceState(
+    loaded,
+    async () => loaded,
+    async (...args) => {
+      single.push(args);
+      return '';
+    },
+    async (action, from, targets) => {
+      copies.push({ action, from, targets });
+      return `${targets.length} paths copied.`;
+    },
+  );
+  await state.open(source);
+  state.selected.value = 2;
+  state.fileSelection.value = { files: [0, 2], anchor: 0, active: 2 };
+  await state.runFileAction('copy_relative');
+  await state.runFileAction('copy_absolute');
+  await state.runFileAction('reveal');
+  assert.deepEqual(copies, [
+    {
+      action: 'copy_relative',
+      from: source,
+      targets: [
+        { index: 0, path: 'a.ts' },
+        { index: 2, path: 'c.ts' },
+      ],
+    },
+    {
+      action: 'copy_absolute',
+      from: source,
+      targets: [
+        { index: 0, path: 'a.ts' },
+        { index: 2, path: 'c.ts' },
+      ],
+    },
+  ]);
+  assert.deepEqual(single, [], 'one-file commands are not run for a selection of several');
+  // A set made around another file no longer applies: the open file alone is acted on.
+  state.selected.value = 1;
+  await state.runFileAction('copy_relative');
+  assert.deepEqual(single, [['copy_relative', source, 1, 'b.ts']]);
+});

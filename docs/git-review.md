@@ -145,15 +145,22 @@ range and Cmd/Ctrl+A selects every visible file.
 
 The comparison shows one file: the one most recently opened. Opening a file any
 other way, through file history, the next-file shortcut or a new comparison,
-selects just that file. Showing every selected file together is `GB2-NXF851`,
-and actions on all of them are `GB2-CT90CY`.
+selects just that file. Showing every selected file together is `GB2-NXF851`.
 
 ## Changed-file actions
 
 Open **File Actions** from the Changed Files toolbar for the selected file.
 Right-clicking a file or pressing Shift+F10 on its focused row opens the same
 commands (`GB2-AYPW18`). Inside a group of selected files the menu keeps the
-group and acts on the row it opened on; outside it, it selects just that row. Copy its relative or absolute
+group and acts on the row it opened on; outside it, it selects just that row.
+
+With several files selected, both menus act on all of them (`GB2-CT90CY`). Mark
+Reviewed marks each one at the content the host has now, in one write, and reads
+Mark N Files as Unreviewed when every one is reviewed already. Copy Relative
+Paths and Copy Absolute Paths copy one path per line, in list order. Reveal in
+File Manager and Open in Default Editor act on one file at a time, so they are
+disabled with that reason. A file that has left the changed-file list refuses
+the whole batch, so no partial set is stored. Copy its relative or absolute
 path, reveal it in the file manager, or open it in the system’s default application.
 The web and Tauri clients resolve absolute paths and desktop
 actions through the shared local host. Git comparisons resolve the selected
@@ -201,6 +208,10 @@ Progress is tracked per file.
 - `POST /api/v1/review/progress` lists the marks for a source as `reviewed` or `changed`.
   `POST /api/v1/review/progress/mark` sets or clears one; it answers 409 when the revision the client
   shows is no longer current, so a mark is never stored against content you did not see.
+  `POST /api/v1/review/progress/mark-batch` takes `{source, files: [{index, path}], reviewed}` for
+  several selected files and stores their current revisions, or clears them, in one write
+  (`GB2-CT90CY`). `POST /api/v1/review/file/paths` returns the absolute paths of several files in
+  request order.
 
 ## File navigation history
 

@@ -5781,10 +5781,10 @@ test('GB2-51GSNA selects several changed files with modifier keys', { timeout: 1
 
     // A context menu inside the group keeps it; outside it, it selects just that row.
     await row('long.txt').click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Mark Reviewed', exact: true }).waitFor();
+    await page.getByRole('menuitem', { name: 'Mark 4 Files Reviewed', exact: true }).waitFor();
     assert.deepEqual(await selected(), ['bundle.ts', 'flow.dot', 'long.txt', 'mark.svg']);
     await page.keyboard.press('Escape');
-    await page.getByRole('menuitem', { name: 'Mark Reviewed', exact: true }).waitFor({ state: 'hidden' });
+    await page.getByRole('menuitem', { name: 'Mark 4 Files Reviewed', exact: true }).waitFor({ state: 'hidden' });
 
     // A plain click replaces the selection.
     await row('long.txt').click();
@@ -5801,6 +5801,83 @@ test('GB2-51GSNA selects several changed files with modifier keys', { timeout: 1
     await page.getByRole('button', { name: 'Previous File Visit', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 1);
     assert.deepEqual(await selected(), ['bundle.ts']);
+  });
+});
+
+// GB2-CT90CY: the Changed Files menus act on every selected file.
+test('GB2-CT90CY file actions apply to every selected file', { timeout: 120_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    await enableTextClipboard(page, url);
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    const row = (name) => page.getByRole('treeitem', { name: new RegExp(name.replace('.', '\\.'), 'u') });
+    const reviewed = (count) =>
+      page.waitForFunction(
+        (expected) => new RegExp(`Files Reviewed\\s+${expected} of 4`, 'u').test(document.body.innerText),
+        count,
+      );
+    await row('bundle.ts').click();
+    await page.locator('.text-diff').waitFor();
+    await reviewed(0);
+    await row('flow.dot').click({ modifiers: ['Shift'] });
+    await row('mark.svg').click({ modifiers: ['ControlOrMeta'] });
+    await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 3);
+
+    // The toolbar menu counts the files and disables commands that open one file at a time.
+    let menu = await openFileActions(page);
+    for (const name of ['Mark 3 Files Reviewed', 'Copy 3 Relative Paths', 'Copy 3 Absolute Paths']) {
+      assert.equal(await fileCommand(menu, name).isDisabled(), false, name);
+    }
+    for (const name of ['Reveal in File Manager', 'Open in Default Editor']) {
+      assert.equal(await fileCommand(menu, name).isDisabled(), true, name);
+    }
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width === 390) await page.getByRole('button', { name: 'Show Files', exact: true }).click();
+      if (index > 0) menu = await openFileActions(page);
+      assert.equal(await page.locator('[role="treeitem"][aria-selected="true"]').count(), 3);
+      await capture(page, `GB2-CT90CY-menu-${index}-${width}`);
+      if (index < 3) {
+        await page.keyboard.press('Escape');
+        await menu.waitFor({ state: 'hidden' });
+      }
+    }
+    await fileCommand(menu, 'Mark 3 Files Reviewed').click();
+    await reviewed(3);
+
+    // The context menu inside the group acts on the group too.
+    await row('flow.dot').click({ button: 'right' });
+    const context = page.getByRole('menuitem', { name: 'Mark 3 Files as Unreviewed', exact: true });
+    await context.waitFor();
+    assert.equal(await page.locator('[role="treeitem"][aria-selected="true"]').count(), 3);
+    await page.getByRole('menuitem', { name: 'Copy 3 Relative Paths', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: '3 relative paths copied.' }).waitFor();
+    assert.deepEqual((await page.evaluate(() => navigator.clipboard.readText())).split('\n'), [
+      'bundle.ts',
+      'flow.dot',
+      'mark.svg',
+    ]);
+    await fileCommand(await openFileActions(page), 'Copy 3 Absolute Paths').click();
+    await page.getByRole('status').filter({ hasText: '3 absolute paths copied.' }).waitFor();
+    const absolute = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
+    const checkout = await realpath(repo);
+    assert.deepEqual(
+      absolute.map((path) => path.replaceAll('\\', '/')),
+      ['bundle.ts', 'flow.dot', 'mark.svg'].map((name) => join(checkout, name).replaceAll('\\', '/')),
+    );
+    await fileCommand(await openFileActions(page), 'Mark 3 Files as Unreviewed').click();
+    await reviewed(0);
+
+    // The marks persist with the comparison: reload, select two, and mark only those.
+    await row('long.txt').click();
+    await row('mark.svg').click({ modifiers: ['ControlOrMeta'] });
+    await fileCommand(await openFileActions(page), 'Mark 2 Files Reviewed').click();
+    await reviewed(2);
+    await page.reload();
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await reviewed(2);
   });
 });
 

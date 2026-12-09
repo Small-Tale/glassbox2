@@ -30,6 +30,7 @@ import {
 } from 'lucide';
 
 import type { AnalysisState } from '../analysis/analysis-state.js';
+import { fileActionCommands } from './file-action-menu.ts';
 import { type FileOrder, orderFiles } from './file-order.js';
 import { selectedFiles, selectionAnchor } from './file-selection.ts';
 import { fileSelectionHandler, selectForContextMenu } from './review-file-selection.ts';
@@ -47,33 +48,43 @@ const statuses = {
   unmerged: { letter: 'U', label: 'Unmerged', tone: 'warning' },
 } as const;
 
-const fileActions = [
-  { action: 'copy_relative', label: 'Copy Relative Path', icon: Link, name: 'link' },
-  { action: 'copy_absolute', label: 'Copy Absolute Path', icon: Copy, name: 'copy' },
-  { action: 'reveal', label: 'Reveal in File Manager', icon: FolderOpen, name: 'folder-open' },
-  { action: 'open', label: 'Open in Default Editor', icon: ExternalLink, name: 'external-link' },
-] satisfies readonly { action: FileAction; label: string; icon: typeof Link; name: string }[];
+const icons = {
+  copy_relative: <LucideIcon icon={Link} name="link" />,
+  copy_absolute: <LucideIcon icon={Copy} name="copy" />,
+  reveal: <LucideIcon icon={FolderOpen} name="folder-open" />,
+  open: <LucideIcon icon={ExternalLink} name="external-link" />,
+} satisfies Record<FileAction, unknown>;
 
+const isFileAction = (value: unknown): value is FileAction => typeof value === 'string' && value in icons;
+
+/** GB2-CT90CY: the commands act on every selected file, or on the one open file. */
 function fileActionItems(state: ReviewSourceState, progress: ReviewProgress | undefined): PopupMenuEntry[] {
   const source = state.activeSource.value;
-  const selected = state.selected.value;
-  const file = selected === undefined ? undefined : state.review.value?.files[selected];
-  const items: PopupMenuEntry[] = fileActions.map(({ action, label, icon, name }) => ({
+  const active = state.selected.value;
+  const count = selectedFiles(state.fileSelection.value, active).filter(
+    (index) => state.review.value?.files[index] !== undefined,
+  ).length;
+  return fileActionCommands({
+    count,
+    hasSource: source !== null,
+    difftool: source?.kind === 'difftool',
+    progress: progress === undefined ? undefined : { allReviewed: progress.allReviewed(), ready: progress.ready() },
+  }).map(({ value, label, disabled, disabledReason, unmark }) => ({
     label,
-    value: action,
-    disabled: file === undefined || source === null || (source.kind === 'difftool' && action !== 'copy_relative'),
-    icon: <LucideIcon icon={icon} name={name} />,
+    value,
+    disabled,
+    ...(disabledReason === undefined ? {} : { disabledReason }),
+    icon:
+      value === 'toggle-reviewed' ? (
+        unmark === true ? (
+          <LucideIcon icon={EyeOff} name="eye-off" />
+        ) : (
+          <LucideIcon icon={Eye} name="eye" />
+        )
+      ) : (
+        icons[value]
+      ),
   }));
-  if (progress !== undefined) {
-    const reviewed = file !== undefined && progress.files.value.get(file.path) === 'reviewed';
-    items.unshift({
-      label: reviewed ? 'Mark as Unreviewed' : 'Mark Reviewed',
-      value: 'toggle-reviewed',
-      disabled: file === undefined || !progress.ready(),
-      icon: reviewed ? <LucideIcon icon={EyeOff} name="eye-off" /> : <LucideIcon icon={Eye} name="eye" />,
-    });
-  }
-  return items;
 }
 
 export function renderReviewFileActions(id: string, state: ReviewSourceState, progress?: ReviewProgress) {
@@ -451,8 +462,7 @@ export function wireReviewNavigator(
       const detail: unknown = event.detail;
       if (typeof detail !== 'object' || detail === null || !('value' in detail)) return;
       if (detail.value === 'toggle-reviewed') onToggleReviewed?.();
-      const fileAction = fileActions.find((item) => item.action === detail.value);
-      if (fileAction !== undefined) void state.runFileAction(fileAction.action);
+      if (isFileAction(detail.value)) void state.runFileAction(detail.value);
     },
     { signal },
   );

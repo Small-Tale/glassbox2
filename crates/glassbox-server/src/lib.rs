@@ -140,6 +140,7 @@ fn router(
     let context_launch = difftool.clone();
     let progress_launch = difftool.clone();
     let mark_launch = difftool.clone();
+    let batch_mark_launch = difftool.clone();
     let diagram_launch = difftool.clone();
     let renderer = diagrams::Renderers::from_environment(assets.is_some());
     let report_renderer = renderer.clone();
@@ -237,6 +238,10 @@ fn router(
             post(move |Json(input)| progress::mark(input, mark_launch)),
         )
         .route(
+            "/api/v1/review/progress/mark-batch",
+            post(move |Json(input)| progress::mark_batch(input, batch_mark_launch)),
+        )
+        .route(
             "/api/v1/review/media",
             post(move |Json(media)| review_files::media(media, media_launch)),
         )
@@ -307,6 +312,10 @@ fn router(
         .route(
             "/api/v1/review/file/action",
             post(move |Json(input)| review_files::file_action(input, None)),
+        )
+        .route(
+            "/api/v1/review/file/paths",
+            post(move |Json(input)| review_files::file_paths(input, None)),
         );
     if let Some(difftool) = difftool {
         router = router.route("/api/v1/difftool", get(move || async { Json(difftool) }));

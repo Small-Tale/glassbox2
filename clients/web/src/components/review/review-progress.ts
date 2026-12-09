@@ -1,5 +1,6 @@
 import { effect, signal } from 'kerfjs';
 
+import { selectedFiles } from './file-selection.ts';
 import type { ReviewSource, ReviewSourceState } from './review-source.js';
 
 /** HS2-FTEQVQ: `reviewed` while the marked content is current, `changed` once the file moved on after the mark. */
@@ -15,6 +16,12 @@ type Content = {
 type Fetchers = {
   list: (source: ReviewSource, abort: AbortSignal) => Promise<{ path: string; state: FileProgress }[]>;
   mark: (selection: Selection, revision: string, reviewed: boolean) => Promise<void>;
+  /** GB2-CT90CY: several files marked at their current revisions, or cleared, in one host write. */
+  markMany: (
+    source: ReviewSource,
+    files: readonly { index: number; path: string }[],
+    reviewed: boolean,
+  ) => Promise<void>;
 };
 
 /**
@@ -55,6 +62,9 @@ const host: Fetchers = {
   },
   async mark(selection, revision, reviewed) {
     await post('progress/mark', { ...selection, revision, reviewed });
+  },
+  async markMany(source, files, reviewed) {
+    await post('progress/mark-batch', { source, files, reviewed });
   },
 };
 
@@ -100,8 +110,60 @@ export function createReviewProgress(
       : { source: active, index, path: file.path };
   }
 
-  /** Mark the selected file reviewed, or clear its mark when it is reviewed now. */
+  /** The selected files when there are several (GB2-51GSNA); empty for one file or none. */
+  function several() {
+    const index = source.selected.value;
+    const chosen = selectedFiles(source.fileSelection.value, index);
+    if (chosen.length < 2) return [];
+    return chosen.flatMap((position) => {
+      const file = source.review.value?.files[position];
+      return file === undefined ? [] : [{ index: position, path: file.path }];
+    });
+  }
+
+  /** Whether every target of the reviewed command is reviewed now. */
+  function allReviewed() {
+    const targets = several();
+    if (targets.length > 0) return targets.every(({ path }) => files.value.get(path) === 'reviewed');
+    const target = selection();
+    return target !== null && files.value.get(target.path) === 'reviewed';
+  }
+
+  /**
+   * GB2-CT90CY: mark every selected file reviewed, or clear them all when every one is reviewed now. The marks record
+   * the content the host has, since most of the files were chosen rather than opened.
+   */
+  async function toggleSeveral(targets: readonly { index: number; path: string }[]) {
+    const active = source.activeSource.value;
+    if (active === null || pending.peek()) return;
+    const reviewed = !targets.every(({ path }) => files.peek().get(path) === 'reviewed');
+    const { signal: abort } = controller;
+    pending.value = true;
+    error.value = '';
+    try {
+      await fetchers.markMany(active, targets, reviewed);
+      if (abort.aborted) return;
+      const next = new Map(files.peek());
+      for (const { path } of targets) {
+        if (reviewed) next.set(path, 'reviewed');
+        else next.delete(path);
+      }
+      files.value = next;
+    } catch (failure) {
+      if (abort.aborted) return;
+      error.value = failure instanceof Error ? failure.message : 'Could not save review progress.';
+    } finally {
+      if (!abort.aborted) pending.value = false;
+    }
+  }
+
+  /** Mark the selected file reviewed, or clear its mark when it is reviewed now; several selected files together. */
   async function toggleSelected() {
+    const targets = several();
+    if (targets.length > 0) {
+      await toggleSeveral(targets);
+      return;
+    }
     const target = selection();
     const revision = fileRevision(content.value);
     if (target === null || revision === null || pending.peek()) return;
@@ -124,9 +186,9 @@ export function createReviewProgress(
     }
   }
 
-  /** Whether a file is loaded to mark and no mark is being saved. */
+  /** Whether a file is loaded to mark, or several are selected, and no mark is being saved. */
   function ready() {
-    return fileRevision(content.value) !== null && !pending.value;
+    return (several().length > 0 || fileRevision(content.value) !== null) && !pending.value;
   }
 
   function reviewedCount() {
@@ -135,7 +197,7 @@ export function createReviewProgress(
     return count;
   }
 
-  return { files, pending, error, reload, toggleSelected, ready, reviewedCount };
+  return { files, pending, error, reload, toggleSelected, ready, reviewedCount, allReviewed };
 }
 
 export type ReviewProgress = ReturnType<typeof createReviewProgress>;

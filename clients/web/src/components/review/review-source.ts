@@ -1,6 +1,7 @@
 import { signal } from 'kerfjs';
 
-import { emptyFileSelection, type FileSelection } from './file-selection.ts';
+import { copiedMessage } from './file-action-menu.ts';
+import { emptyFileSelection, type FileSelection, selectedFiles } from './file-selection.ts';
 import type { RangeTarget } from './review-link.js';
 
 export const gitModes = [
@@ -35,6 +36,29 @@ export type ReviewFiles = {
 
 export type FileAction = 'copy_relative' | 'copy_absolute' | 'reveal' | 'open';
 
+/**
+ * GB2-CT90CY: copy the relative or absolute paths of several selected files, one per line, in list order. Absolute
+ * paths come from one host request.
+ */
+export async function copyFilePaths(
+  action: 'copy_relative' | 'copy_absolute',
+  source: ReviewSource,
+  files: readonly { index: number; path: string }[],
+) {
+  let paths = files.map(({ path }) => path);
+  if (action === 'copy_absolute') {
+    const response = await fetch('/api/v1/review/file/paths', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source, files }),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    paths = (await response.json()) as string[];
+  }
+  await navigator.clipboard.writeText(paths.join('\n'));
+  return copiedMessage(action, paths.length);
+}
+
 export async function performFileAction(action: FileAction, source: ReviewSource, index: number, path: string) {
   if (action === 'copy_relative') {
     await navigator.clipboard.writeText(path);
@@ -64,7 +88,12 @@ async function loadFiles(source: ReviewSource): Promise<ReviewFiles> {
   return (await response.json()) as ReviewFiles;
 }
 
-export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles, runAction = performFileAction) {
+export function createReviewSourceState(
+  initial?: ReviewFiles,
+  load = loadFiles,
+  runAction = performFileAction,
+  copyPaths = copyFilePaths,
+) {
   const review = signal<ReviewFiles | null>(initial ?? null);
   const sourceKind = signal<SourceKind>('git');
   const gitMode = signal<GitMode>('working_tree');
@@ -141,11 +170,21 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
     const source = activeSource.value;
     const file = index === undefined ? undefined : review.value?.files[index];
     if (source === null || index === undefined || file === undefined) return;
+    const several = selectedFiles(fileSelection.value, index).flatMap((position) => {
+      const entry = review.value?.files[position];
+      return entry === undefined ? [] : [{ index: position, path: entry.path }];
+    });
     const request = ++actionNumber;
     fileActionStatus.value = '';
     const isCurrent = () => request === actionNumber && source === activeSource.value && index === selected.value;
     try {
-      const message = await runAction(action, source, index, file.path);
+      // GB2-CT90CY: with several files selected, only the path copies apply; one-file commands are disabled.
+      const message =
+        several.length > 1
+          ? action === 'copy_relative' || action === 'copy_absolute'
+            ? await copyPaths(action, source, several)
+            : ''
+          : await runAction(action, source, index, file.path);
       if (isCurrent()) fileActionStatus.value = message;
     } catch (failure) {
       if (isCurrent()) {

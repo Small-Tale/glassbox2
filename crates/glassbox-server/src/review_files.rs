@@ -531,6 +531,68 @@ pub(crate) struct FileActionInput {
     action: FileAction,
 }
 
+/// The live path of a validated changed file: its after side, or its before side for a deletion.
+fn absolute_path(result: &Comparison, index: usize) -> io::Result<PathBuf> {
+    let candidate = match &result.entries {
+        Entries::Git(review) => {
+            let entry = &review.changes[index];
+            review.root.join(
+                entry
+                    .after_path
+                    .as_ref()
+                    .or(entry.before_path.as_ref())
+                    .expect("validated Git entry"),
+            )
+        }
+        Entries::Direct(entries) => {
+            let entry = &entries[index];
+            entry
+                .after
+                .as_ref()
+                .or(entry.before.as_ref())
+                .expect("validated direct entry")
+                .source_path
+                .clone()
+        }
+    };
+    std::path::absolute(candidate)
+}
+
+/// GB2-CT90CY: several selected files whose absolute paths are copied together.
+#[derive(Deserialize)]
+pub(crate) struct FilePathsInput {
+    source: ReviewSource,
+    files: Vec<SelectedIndex>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct SelectedIndex {
+    index: usize,
+    path: String,
+}
+
+/// The absolute paths of several selected files, in request order, from one load of the comparison.
+pub(crate) async fn file_paths(input: FilePathsInput, difftool: Option<DifftoolInput>) -> Response {
+    blocking(move || {
+        if matches!(input.source, ReviewSource::Difftool) {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "Git difftool supplies temporary comparison inputs without a verified live path.",
+            ));
+        }
+        let result = load(input.source, difftool)?;
+        input
+            .files
+            .iter()
+            .map(|file| {
+                validate_selection(&result, file.index, &file.path)?;
+                absolute_path(&result, file.index)
+            })
+            .collect::<io::Result<Vec<_>>>()
+    })
+    .await
+}
+
 pub(crate) async fn file_action(
     input: FileActionInput,
     difftool: Option<DifftoolInput>,
@@ -549,29 +611,7 @@ pub(crate) async fn file_action(
         }
         let result = load(source, difftool)?;
         validate_selection(&result, index, &path)?;
-        let candidate = match &result.entries {
-            Entries::Git(review) => {
-                let entry = &review.changes[index];
-                review.root.join(
-                    entry
-                        .after_path
-                        .as_ref()
-                        .or(entry.before_path.as_ref())
-                        .expect("validated Git entry"),
-                )
-            }
-            Entries::Direct(entries) => {
-                let entry = &entries[index];
-                entry
-                    .after
-                    .as_ref()
-                    .or(entry.before.as_ref())
-                    .expect("validated direct entry")
-                    .source_path
-                    .clone()
-            }
-        };
-        let absolute = std::path::absolute(candidate)?;
+        let absolute = absolute_path(&result, index)?;
         match input.action {
             FileAction::CopyAbsolute => Ok(Some(absolute)),
             FileAction::Reveal | FileAction::Open => {

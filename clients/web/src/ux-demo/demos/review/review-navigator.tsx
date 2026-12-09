@@ -46,6 +46,7 @@ const progressFixture = {
       { path: 'README.md', state: 'changed' as const },
     ]),
   mark: () => Promise.resolve(),
+  markMany: () => Promise.resolve(),
 };
 const progressContent = { value: { kind: 'text', revision: 'fixture' } };
 const progress = createReviewProgress(progressState, progressContent, progressFixture);

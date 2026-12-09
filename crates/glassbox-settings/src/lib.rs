@@ -211,18 +211,29 @@ impl SettingsStore {
         path: &str,
         revision: Option<&str>,
     ) -> Result<(), SettingsError> {
+        self.set_reviewed_many(comparison, &[(path, revision)])
+    }
+
+    /// Apply several marks under one comparison identity in one settings write (GB2-CT90CY).
+    pub fn set_reviewed_many(
+        &self,
+        comparison: &str,
+        marks: &[(&str, Option<&str>)],
+    ) -> Result<(), SettingsError> {
         self.update(|document| {
             let mut all: BTreeMap<String, ReviewedFiles> = match document.extra.remove(PROGRESS) {
                 Some(value) => serde_json::from_value(value)?,
                 None => BTreeMap::new(),
             };
             let files = all.entry(comparison.to_owned()).or_default();
-            match revision {
-                Some(revision) => {
-                    files.insert(path.to_owned(), revision.to_owned());
-                }
-                None => {
-                    files.remove(path);
+            for (path, revision) in marks {
+                match revision {
+                    Some(revision) => {
+                        files.insert((*path).to_owned(), (*revision).to_owned());
+                    }
+                    None => {
+                        files.remove(*path);
+                    }
                 }
             }
             if files.is_empty() {

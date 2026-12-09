@@ -209,3 +209,40 @@ fn gb2_8yy3tm_plugin_paths_are_saved_cleared_and_leave_other_settings_alone() {
         serde_json::from_slice(&fs::read(directory.path().join("settings.json")).unwrap()).unwrap();
     assert!(document.get("plugins").is_none(), "{document}");
 }
+
+#[test]
+fn gb2_ct90cy_several_marks_apply_together_and_leave_other_comparisons_alone() {
+    let directory = tempdir().unwrap();
+    let store = SettingsStore::in_directory(directory.path());
+    store.set_reviewed("two", "src/a.rs", Some("r9")).unwrap();
+    store
+        .set_reviewed_many(
+            "one",
+            &[
+                ("a.rs", Some("r1")),
+                ("b.rs", Some("r2")),
+                ("c.rs", Some("r3")),
+            ],
+        )
+        .unwrap();
+    let one = store.load_reviewed("one").unwrap();
+    assert_eq!(one.len(), 3);
+    assert_eq!(one["b.rs"], "r2");
+    store
+        .set_reviewed_many("one", &[("a.rs", None), ("c.rs", None), ("never.rs", None)])
+        .unwrap();
+    assert_eq!(
+        store
+            .load_reviewed("one")
+            .unwrap()
+            .keys()
+            .collect::<Vec<_>>(),
+        ["b.rs"]
+    );
+    store.set_reviewed_many("one", &[("b.rs", None)]).unwrap();
+    assert!(store.load_reviewed("one").unwrap().is_empty());
+    assert_eq!(store.load_reviewed("two").unwrap()["src/a.rs"], "r9");
+    // An empty batch changes nothing.
+    store.set_reviewed_many("two", &[]).unwrap();
+    assert_eq!(store.load_reviewed("two").unwrap().len(), 1);
+}

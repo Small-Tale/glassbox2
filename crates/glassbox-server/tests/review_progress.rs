@@ -175,3 +175,115 @@ fn a_mark_for_a_file_outside_the_comparison_is_refused() {
     assert_eq!(post(address, "progress/mark", &input).0, 400);
     assert_eq!(progress(address, &only), json!([]));
 }
+
+/// A directory comparison with three changed files, listed in path order.
+fn folders(root: &Path) -> Value {
+    let (before, after) = (root.join("before"), root.join("after"));
+    fs::create_dir_all(&before).unwrap();
+    fs::create_dir_all(&after).unwrap();
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        fs::write(before.join(name), "old\n").unwrap();
+        fs::write(after.join(name), format!("new {name}\n")).unwrap();
+    }
+    json!({"kind": "paths", "before": before, "after": after})
+}
+
+fn listed(address: SocketAddr, source: &Value) -> Vec<String> {
+    let (status, review) = post(address, "files", source);
+    assert_eq!(status, 200);
+    review["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|file| file["path"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn batch(paths: &[String], indexes: &[usize]) -> Value {
+    Value::Array(
+        indexes
+            .iter()
+            .map(|&index| json!({"index": index, "path": paths[index]}))
+            .collect(),
+    )
+}
+
+#[test]
+fn gb2_ct90cy_several_files_are_marked_and_cleared_together() {
+    let scratch = tempfile::tempdir().unwrap();
+    let source = folders(&scratch.path().join("tree"));
+    let (_host, address) = start(&scratch.path().join("settings"));
+    let paths = listed(address, &source);
+    assert_eq!(paths.len(), 3);
+    let progress = |address| {
+        let (status, view) = post(address, "progress", &json!({"source": source}));
+        assert_eq!(status, 200);
+        let mut files: Vec<(String, String)> = view["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|file| {
+                (
+                    file["path"].as_str().unwrap().to_owned(),
+                    file["state"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        files.sort();
+        files
+    };
+
+    let input = json!({"source": source, "files": batch(&paths, &[0, 2]), "reviewed": true});
+    assert_eq!(post(address, "progress/mark-batch", &input).0, 200);
+    assert_eq!(
+        progress(address),
+        [
+            (paths[0].clone(), "reviewed".to_owned()),
+            (paths[2].clone(), "reviewed".to_owned())
+        ]
+    );
+
+    // One stale entry refuses the whole batch, and nothing more is stored.
+    let mut stale = batch(&paths, &[1]);
+    stale
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"index": 2, "path": "elsewhere.txt"}));
+    let refused = json!({"source": source, "files": stale, "reviewed": true});
+    assert_eq!(post(address, "progress/mark-batch", &refused).0, 400);
+    assert_eq!(progress(address).len(), 2);
+
+    let clear = json!({"source": source, "files": batch(&paths, &[0, 1, 2]), "reviewed": false});
+    assert_eq!(post(address, "progress/mark-batch", &clear).0, 200);
+    assert!(progress(address).is_empty());
+}
+
+#[test]
+fn gb2_ct90cy_absolute_paths_of_several_files_come_back_in_order() {
+    let scratch = tempfile::tempdir().unwrap();
+    let source = folders(&scratch.path().join("tree"));
+    let (_host, address) = start(&scratch.path().join("settings"));
+    let paths = listed(address, &source);
+    let (status, absolute) = post(
+        address,
+        "file/paths",
+        &json!({"source": source, "files": batch(&paths, &[2, 0])}),
+    );
+    assert_eq!(status, 200);
+    let absolute: Vec<std::path::PathBuf> = serde_json::from_value(absolute).unwrap();
+    assert_eq!(absolute.len(), 2);
+    assert!(absolute[0].is_absolute() && absolute[0].ends_with(&paths[2]));
+    assert!(absolute[1].ends_with(&paths[0]));
+    let (status, _) = post(
+        address,
+        "file/paths",
+        &json!({"source": source, "files": [{"index": 0, "path": "elsewhere.txt"}]}),
+    );
+    assert_eq!(status, 400);
+    let (status, _) = post(
+        address,
+        "file/paths",
+        &json!({"source": {"kind": "difftool"}, "files": []}),
+    );
+    assert_ne!(status, 200);
+}

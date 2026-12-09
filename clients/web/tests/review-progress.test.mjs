@@ -172,3 +172,63 @@ test('a failed load reports the error and an empty comparison asks nothing', asy
     empty.progress.stop();
   }
 });
+
+// GB2-CT90CY: several selected files are marked and cleared together in one host write.
+test('GB2-CT90CY several selected files are marked together, then cleared together', async () => {
+  const single = [];
+  const batches = [];
+  const { state, progress } = await fixture({
+    list: async () => [],
+    mark: async (selection) => {
+      single.push(selection.path);
+    },
+    markMany: async (source, targets, reviewed) => {
+      batches.push({ kind: source.kind, paths: targets.map(({ path }) => path), reviewed });
+    },
+  });
+  try {
+    state.selected.value = 0;
+    state.fileSelection.value = { files: [0, 1], anchor: 0, active: 0 };
+    assert.equal(progress.ready(), true);
+    assert.equal(progress.allReviewed(), false);
+    await progress.toggleSelected();
+    assert.deepEqual(batches, [{ kind: 'paths', paths: ['a.rs', 'b.rs'], reviewed: true }]);
+    assert.equal(progress.reviewedCount(), 2);
+    assert.equal(progress.allReviewed(), true);
+    await progress.toggleSelected();
+    assert.deepEqual(batches.at(-1), { kind: 'paths', paths: ['a.rs', 'b.rs'], reviewed: false });
+    assert.equal(progress.reviewedCount(), 0);
+    // One reviewed and one not: the command marks the rest rather than clearing.
+    progress.files.value = new Map([['a.rs', 'reviewed']]);
+    assert.equal(progress.allReviewed(), false);
+    await progress.toggleSelected();
+    assert.equal(batches.at(-1).reviewed, true);
+    assert.deepEqual(single, [], 'no single-file mark is sent for a batch');
+    // Back to one file: the single-file path with the shown revision.
+    state.fileSelection.value = { files: [0], anchor: 0, active: 0 };
+    await progress.toggleSelected();
+    assert.deepEqual(single, ['a.rs']);
+  } finally {
+    progress.stop();
+  }
+});
+
+test('GB2-CT90CY a failed batch keeps the marks and reports the error', async () => {
+  const { state, progress } = await fixture({
+    list: async () => [],
+    mark: async () => undefined,
+    markMany: async () => {
+      throw new Error('The changed-file list has changed. Open the comparison again.');
+    },
+  });
+  try {
+    state.selected.value = 1;
+    state.fileSelection.value = { files: [0, 1], anchor: 0, active: 1 };
+    await progress.toggleSelected();
+    assert.equal(progress.reviewedCount(), 0);
+    assert.match(progress.error.value, /changed-file list has changed/u);
+    assert.equal(progress.pending.value, false);
+  } finally {
+    progress.stop();
+  }
+});
