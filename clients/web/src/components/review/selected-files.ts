@@ -3,7 +3,7 @@ import { effect, signal } from 'kerfjs';
 import { createMediaDiffState, type MediaDiffState } from '../diff/media-diff-state.ts';
 import { fetchContent, fetchMediaImage, type MediaImage } from '../diff/selected-diff.ts';
 import type { TextDiffState } from '../diff/text-diff.js';
-import type { FileContent, MediaSides, TextHunk } from '../diff/text-diff-model.js';
+import type { FileContent, MediaSides } from '../diff/text-diff-model.js';
 import { selectedFiles } from './file-selection.ts';
 import type { ReviewFile, ReviewSource, ReviewSourceState } from './review-source.js';
 
@@ -13,7 +13,7 @@ import type { ReviewFile, ReviewSource, ReviewSourceState } from './review-sourc
  */
 export const FIRST_CARDS = 6;
 export const MORE_CARDS = 6;
-/** The rows one card shows before it offers to open the file alone (GB2-2N5PPJ windows a long card). */
+/** Past this many rows a card renders only the rows near the viewport (GB2-2N5PPJ). */
 export const CARD_ROWS = 400;
 
 /** A card's content; an image card holds both sides ready to show (GB2-JP199Z). */
@@ -23,6 +23,7 @@ export type CardContent =
   | Exclude<FileContent, { kind: 'media' }>
   | ({ kind: 'media' } & MediaSides<MediaImage>);
 export type CardTarget = { index: number; file: ReviewFile };
+type CardWindow = TextDiffState['window'];
 
 /** The selected files in the order the set holds them, which follows the Changed Files list; empty for one file. */
 export function cardTargets(state: ReviewSourceState): CardTarget[] {
@@ -33,34 +34,6 @@ export function cardTargets(state: ReviewSourceState): CardTarget[] {
     return file === undefined ? [] : [{ index, file }];
   });
   return chosen.length > 1 ? chosen : [];
-}
-
-/**
- * The hunks one card shows: whole hunks up to `limit` rows (a hunk's lines and its header), or the first part of a
- * first hunk that is longer than that on its own.
- */
-export function cardHunks(hunks: readonly TextHunk[], limit = CARD_ROWS): { hunks: TextHunk[]; truncated: boolean } {
-  const shown: TextHunk[] = [];
-  let rows = 0;
-  for (const hunk of hunks) {
-    const size = hunk.lines.length + 1;
-    if (rows + size <= limit) {
-      shown.push(hunk);
-      rows += size;
-      continue;
-    }
-    if (shown.length === 0) {
-      const lines = hunk.lines.slice(0, Math.max(1, limit - 1));
-      shown.push({
-        ...hunk,
-        lines,
-        before_count: lines.filter(({ kind }) => kind !== 'added').length,
-        after_count: lines.filter(({ kind }) => kind !== 'removed').length,
-      });
-    }
-    return { hunks: shown, truncated: true };
-  }
-  return { hunks: shown, truncated: false };
 }
 
 type Selection = { source: ReviewSource; index: number; path: string };
@@ -81,6 +54,8 @@ export function createSelectedFiles(
   const contents = signal<ReadonlyMap<string, CardContent>>(new Map());
   // Each image card keeps its own view (Focus and zoom), created when its preview first shows (GB2-JP199Z).
   const mediaStates = new Map<string, MediaDiffState>();
+  // Each long card keeps its own window of rendered rows (GB2-2N5PPJ).
+  const windows = new Map<string, CardWindow>();
   const shown = signal(FIRST_CARDS);
   let controller = new AbortController();
   let key = '';
@@ -171,6 +146,7 @@ export function createSelectedFiles(
   function drop(id: string, content: CardContent) {
     for (const url of blobUrls(content)) URL.revokeObjectURL(url);
     mediaStates.delete(id);
+    windows.delete(id);
   }
 
   /** Stop watching, and release every image the cards hold. */
@@ -200,10 +176,18 @@ export function createSelectedFiles(
     return contents.value.get(cardKey(target)) ?? { kind: 'loading' };
   }
 
-  /** The row window every card's diff shares; cards stay below the windowing threshold, so it stays empty. */
-  const window = signal<TextDiffState['window']['value']>(null);
+  /** The rows one card's diff renders, kept while the card's content is. */
+  function rowWindow(target: CardTarget): CardWindow {
+    const id = cardKey(target);
+    let rows = windows.get(id);
+    if (rows === undefined) {
+      rows = signal(null);
+      windows.set(id, rows);
+    }
+    return rows;
+  }
 
-  return { contents, shown, more, watch: watching, content, media, window, targets: () => cardTargets(state) };
+  return { contents, shown, more, watch: watching, content, media, rowWindow, targets: () => cardTargets(state) };
 }
 
 export type SelectedFilesState = ReturnType<typeof createSelectedFiles>;

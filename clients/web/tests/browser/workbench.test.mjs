@@ -5887,8 +5887,8 @@ test('GB2-CT90CY file actions apply to every selected file', { timeout: 120_000 
 // GB2-NXF851: several selected files show as cards in a sunken comparison, in the order of the list.
 test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { timeout: 120_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
-    // A new file longer than a card shows.
-    await writeFile(join(repo, 'huge.txt'), Array.from({ length: 500 }, (_, index) => `line ${index}\n`).join(''));
+    // A new file long enough that its card renders only the rows near the viewport (GB2-2N5PPJ).
+    await writeFile(join(repo, 'huge.txt'), Array.from({ length: 3000 }, (_, index) => `line ${index + 1}\n`).join(''));
     await page.goto(url);
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
     await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
@@ -5955,6 +5955,8 @@ test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { 
     await media.locator('img[data-media-side="after"]').waitFor();
     for (const width of [940, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
+      // Measure once the resized layout has settled.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       const [card, after] = await Promise.all([
         media.boundingBox(),
@@ -5967,20 +5969,91 @@ test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { 
         media.getByRole('heading', { name: 'mark.svg' }).boundingBox(),
         media.locator('[data-media-region-side="before"]').boundingBox(),
       ]);
-      assert.ok(Math.abs(heading.x - before.x) <= 1, `the image lines up with the card title at ${width}`);
+      assert.ok(
+        Math.abs(heading.x - before.x) <= 1,
+        `the image lines up with the card title at ${width}: ${JSON.stringify([heading, before])}`,
+      );
       if (width === 390) {
         await media.scrollIntoViewIfNeeded();
         await capture(page, 'GB2-JP199Z-media-card-390');
       }
     }
 
-    // A card longer than a card shows offers Open This File, which shows that file alone with its own tools.
+    // A long card shows its whole diff in place, rendering only the rows near the pane's viewport (GB2-2N5PPJ).
     await row('huge.txt').click({ modifiers: ['ControlOrMeta'] });
     await page.waitForFunction(() => document.querySelectorAll('[data-selected-file]').length === 4);
     const huge = page.locator('[data-selected-file][aria-label="huge.txt"]');
-    await huge.getByRole('button', { name: 'Open This File', exact: true }).click();
+    const windowed = huge.locator('.text-diff[data-virtual]');
+    await windowed.waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Open This File', exact: true }).count(), 0);
+    const cells = () => windowed.locator('.diff-cell').count();
+    assert.ok((await cells()) < 1_000, `only part of the card renders: ${await cells()} cells`);
+    assert.equal(
+      await windowed.evaluate((diff) => diff.scrollHeight - diff.clientHeight),
+      0,
+      'the card does not scroll on its own',
+    );
+    const pane = async (action) =>
+      huge.evaluate((card, step) => {
+        let scroller = card.parentElement;
+        while (scroller !== null && !/(auto|scroll)/u.test(getComputedStyle(scroller).overflowY)) {
+          scroller = scroller.parentElement;
+        }
+        if (step === 'end') scroller.scrollTop = scroller.scrollHeight;
+        if (step === 'card')
+          scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        return scroller.scrollTop;
+      }, action);
+    const settle = () =>
+      page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const lastLine = windowed.locator('.diff-cell[data-after-line="3000"]');
+    for (let attempt = 0; attempt < 10 && (await lastLine.count()) === 0; attempt++) {
+      await pane('end');
+      await settle();
+    }
+    await lastLine.waitFor();
+    const visible = async (locator) => {
+      const [box, port] = await Promise.all([
+        locator.boundingBox(),
+        page.locator('.selected-files-view').evaluate((view) => {
+          let scroller = view.parentElement;
+          while (scroller !== null && !/(auto|scroll)/u.test(getComputedStyle(scroller).overflowY)) {
+            scroller = scroller.parentElement;
+          }
+          const { top, bottom } = scroller.getBoundingClientRect();
+          return { top, bottom };
+        }),
+      ]);
+      return box !== null && box.y + box.height > port.top && box.y < port.bottom;
+    };
+    assert.ok(await visible(lastLine), 'the last line shows at the end of the pane');
+    assert.ok((await cells()) < 1_000, `the end renders a window too: ${await cells()} cells`);
+    await capture(page, 'GB2-2N5PPJ-long-card-end-1440');
+    // Back to the top of the card: its first lines render again.
+    const firstLine = windowed.locator('.diff-cell[data-after-line="1"]');
+    for (let attempt = 0; attempt < 10 && !((await firstLine.count()) > 0 && (await visible(firstLine))); attempt++) {
+      await pane('card');
+      await settle();
+    }
+    assert.ok(await visible(firstLine), 'the first line shows at the top of the card');
+    // Narrow and back: the rows still follow the viewport.
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settle();
+      await settle();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await pane('card');
+      await settle();
+      await settle();
+      assert.ok(await visible(firstLine), `the card's first line shows at ${width}`);
+      if (width === 390) await capture(page, 'GB2-2N5PPJ-long-card-390');
+    }
+
+    // A click on the file in the list shows that file alone, with its own tools.
+    await row('huge.txt').click();
     await page.waitForFunction(() => document.querySelectorAll('[data-selected-file]').length === 0);
     assert.equal((await title.innerText()).trim(), 'huge.txt');
+    await page.locator('.text-diff[data-virtual]').waitFor();
     assert.deepEqual(
       await page.locator('[role="treeitem"][aria-selected="true"]').evaluateAll((items) => items.length),
       1,

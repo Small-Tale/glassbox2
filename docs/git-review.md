@@ -159,17 +159,18 @@ no comment controls; the Inspector has no file target.
 
 Cards render six at a time. Only rendered cards load their content, and the next
 six render as the end of the list comes within a screen of view; Show More Files
-does the same from the keyboard. A card whose change is longer than 400 rows
-shows its first whole hunks and offers **Open This File**, which shows that
-file alone with all its tools.
+does the same from the keyboard. Every card shows its whole diff. A card whose
+diff is longer than 400 rows renders only the rows near the comparison's
+viewport, as a long one-file diff does past 1,000 rows (`GB2-2N5PPJ`); the card
+does not scroll on its own, so the comparison's scrolling reads it from top to
+end. A click on a file in the list shows that file alone with all its tools.
 
 An image card shows its before and after images side by side (`GB2-JP199Z`).
 Each image card keeps its own view: **Focus Before Image** or **Focus After
 Image** shows one side in that card, **Exit Focus** brings both back, and
 Ctrl or Cmd with the wheel zooms that card's images. The other image modes and
 region comments stay with the one-file view, which a click on the file in the
-list opens. Comments and Find across cards, and windowing inside a long card,
-are planned (`GB2-YWRTNW`, `GB2-2N5PPJ`).
+list opens. Comments and Find across cards are planned (`GB2-YWRTNW`).
 
 ## Changed-file actions
 

@@ -11,7 +11,8 @@ Several files can be selected: [`file-selection.ts`](file-selection.ts) holds th
 [`file-action-menu.ts`](file-action-menu.ts) builds the file commands for them (GB2-CT90CY); and
 [`selected-files-view.tsx`](selected-files-view.tsx) shows their diffs as cards, which
 [`selected-files.ts`](selected-files.ts) loads in batches (GB2-NXF851); an image card loads both sides and keeps its own
-Media Diff view (GB2-JP199Z).
+Media Diff view (GB2-JP199Z), and a long card keeps its own window of rendered rows, following the pane that scrolls
+the cards (GB2-2N5PPJ).
 [`source-dialog.tsx`](source-dialog.tsx) opens the Comparison Source dialog, connects dismissal state, and
 renders Open Comparison in the footer (GB2-J2XKG7).
 [`source-form.tsx`](source-form.tsx) owns the fields, validation banner, and submit handler

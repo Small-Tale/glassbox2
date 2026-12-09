@@ -77,7 +77,32 @@ const image: Parameters<typeof createSelectedFiles>[2] = (_selection, side, meta
   });
 };
 
+// GB2-2N5PPJ: a new file long enough that its card renders only the rows near the viewport.
+const longChange: FileContent = {
+  kind: 'text',
+  revision: 'long',
+  hunks: [
+    {
+      before_start: 0,
+      before_count: 0,
+      after_start: 1,
+      after_count: 2000,
+      lines: Array.from({ length: 2000 }, (_, index) =>
+        line('added', index + 1, `export const entry${index + 1} = ${index + 1};`),
+      ),
+    },
+  ],
+};
+const longFiles: ReviewFiles = {
+  ...mixed,
+  files: [
+    { path: 'src/entries.ts', previous_path: null, status: 'added' },
+    { path: 'src/bundle.ts', previous_path: null, status: 'modified' },
+  ],
+};
+
 const mixedId = 'demo-selected-files';
+const longId = 'demo-selected-files-long';
 const manyId = 'demo-selected-files-many';
 const loadingId = 'demo-selected-files-loading';
 const errorId = 'demo-selected-files-error';
@@ -92,6 +117,11 @@ const selectAll = (state: typeof mixedState, count: number) => () => {
   state.fileSelection.value = { files, anchor: 0, active: 0 };
 };
 const resetMixed = selectAll(mixedState, mixed.files.length);
+const longState = createReviewSourceState(longFiles, () => Promise.resolve(longFiles));
+const longCards = createSelectedFiles(longState, ({ path }) =>
+  Promise.resolve(path === 'src/entries.ts' ? longChange : textChange(path)),
+);
+const resetLong = selectAll(longState, longFiles.files.length);
 const resetMany = selectAll(manyState, many.files.length);
 const pair = { ...mixed, files: mixed.files.slice(0, 2) };
 const loadingState = createReviewSourceState(pair, () => Promise.resolve(pair));
@@ -123,6 +153,12 @@ export function SelectedFilesViewDemo() {
           <SelectedFilesView id={errorId} cards={errorCards} text={text} />
         </Pane>
       </CatalogExample>
+      <CatalogExample label="A Long File" viewport={{ height: 'medium' }}>
+        <Pane appearance="sunken" fill>
+          <SelectedFilesView id={longId} cards={longCards} text={text} />
+        </Pane>
+        {resetDemo(longId)}
+      </CatalogExample>
       <CatalogExample label="More Files Below" viewport={{ height: 'medium' }}>
         <Pane appearance="sunken" fill>
           <SelectedFilesView id={manyId} cards={manyCards} text={text} />
@@ -137,17 +173,21 @@ export function wireSelectedFilesViewDemo(root: HTMLElement) {
   const stops = [
     mixedCards.watch(),
     manyCards.watch(),
-    wireSelectedFilesView(root, mixedId, mixedState, mixedCards),
-    wireSelectedFilesView(root, manyId, manyState, manyCards),
+    wireSelectedFilesView(root, mixedId, mixedCards, text),
+    wireSelectedFilesView(root, manyId, manyCards, text),
     wireDemoAction(root, `${mixedId}:reset`, resetMixed),
     wireDemoAction(root, `${manyId}:reset`, resetMany),
+    longCards.watch(),
+    wireSelectedFilesView(root, longId, longCards, text),
+    wireDemoAction(root, `${longId}:reset`, resetLong),
     loadingCards.watch(),
     errorCards.watch(),
-    wireSelectedFilesView(root, loadingId, loadingState, loadingCards),
-    wireSelectedFilesView(root, errorId, errorState, errorCards),
+    wireSelectedFilesView(root, loadingId, loadingCards, text),
+    wireSelectedFilesView(root, errorId, errorCards, text),
   ];
   void loadingState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetLoading);
   void errorState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetError);
+  void longState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetLong);
   void mixedState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetMixed);
   void manyState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetMany);
   return () => {

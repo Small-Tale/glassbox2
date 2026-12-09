@@ -1,12 +1,12 @@
 import { Button } from '@kerfjs/ui/button';
 import { ContentItem } from '@kerfjs/ui/content-item';
 import { Text } from '@kerfjs/ui/text';
-import { batch, delegate, effect } from 'kerfjs';
+import { delegate, effect } from 'kerfjs';
 
 import { MediaDiff, wireMediaDiff } from '../diff/media-diff.js';
-import { TextDiff, type TextDiffState, wireContextExpander } from '../diff/text-diff.js';
-import type { ReviewFile, ReviewSourceState } from './review-source.js';
-import { type CardContent, cardHunks, type CardTarget, type SelectedFilesState } from './selected-files.ts';
+import { TextDiff, type TextDiffState, wireContextExpander, wireDiffWindow } from '../diff/text-diff.js';
+import type { ReviewFile } from './review-source.js';
+import { CARD_ROWS, type CardContent, type CardTarget, type SelectedFilesState } from './selected-files.ts';
 
 const statusLabels: Record<ReviewFile['status'], string> = {
   added: 'Added',
@@ -22,14 +22,6 @@ const statusLabels: Record<ReviewFile['status'], string> = {
 export const cardMediaId = (id: string, index: number) => `${id}-media-${index}`;
 
 function body(id: string, target: CardTarget, content: CardContent, text: TextDiffState, cards: SelectedFilesState) {
-  const open = (message: string) => (
-    <>
-      <Text flush>{message}</Text>
-      <Button action={`${id}:open`} rootAttributes={{ 'data-file-index': String(target.index) }}>
-        Open This File
-      </Button>
-    </>
-  );
   switch (content.kind) {
     case 'loading':
       return (
@@ -51,12 +43,15 @@ function body(id: string, target: CardTarget, content: CardContent, text: TextDi
       return <MediaDiff id={cardMediaId(id, target.index)} images={content} state={cards.media(target)} flush />;
     case 'text': {
       if (content.hunks.length === 0) return <Text flush>No text changes.</Text>;
-      const { hunks, truncated } = cardHunks(content.hunks);
+      // Layout and wrap follow the comparison's settings. A long card renders the rows near the viewport, as the
+      // one-file diff does (GB2-2N5PPJ).
       return (
-        <>
-          <TextDiff hunks={hunks} path={target.file.path} state={text} />
-          {truncated ? open('This change is longer than a card shows.') : null}
-        </>
+        <TextDiff
+          hunks={content.hunks}
+          path={target.file.path}
+          state={{ ...text, window: cards.rowWindow(target) }}
+          virtualizeAt={CARD_ROWS}
+        />
       );
     }
   }
@@ -69,8 +64,6 @@ function body(id: string, target: CardTarget, content: CardContent, text: TextDi
 export function SelectedFilesView({ id, cards, text }: { id: string; cards: SelectedFilesState; text: TextDiffState }) {
   const targets = cards.targets();
   const shown = targets.slice(0, cards.shown.value);
-  // Each card keeps its own row window; layout and wrap follow the comparison's settings.
-  const cardText = { layout: text.layout, wrap: text.wrap, window: cards.window };
   return (
     <div class="selected-files-view" id={id} aria-label={`${targets.length} Selected Files`} role="region">
       {shown.map((target) => {
@@ -92,7 +85,7 @@ export function SelectedFilesView({ id, cards, text }: { id: string; cards: Sele
             <Text tone="quiet" size="compact" flush>
               {status}
             </Text>
-            {body(id, target, cards.content(target), cardText, cards)}
+            {body(id, target, cards.content(target), text, cards)}
           </ContentItem>
         );
       })}
@@ -106,15 +99,10 @@ export function SelectedFilesView({ id, cards, text }: { id: string; cards: Sele
 }
 
 /**
- * Loads the next cards as the end of the shown ones nears the viewport, and opens one file alone from a card.
+ * Loads the next cards as the end of the shown ones nears the viewport, wires each image card's view, and keeps a
+ * long card's rendered rows on the pane's viewport.
  */
-export function wireSelectedFilesView(
-  root: HTMLElement,
-  id: string,
-  source: ReviewSourceState,
-  cards: SelectedFilesState,
-  onOpen?: (index: number) => void,
-) {
+export function wireSelectedFilesView(root: HTMLElement, id: string, cards: SelectedFilesState, text: TextDiffState) {
   let frame = 0;
   let observer: IntersectionObserver | undefined;
   // The pane that scrolls the cards: later cards render once the end of the list is within a screen of its viewport.
@@ -163,20 +151,41 @@ export function wireSelectedFilesView(
         media.delete(mediaId);
       }
   });
+  // A card whose diff may pass the row limit keeps its own window, following the pane that scrolls the cards.
+  const rows = new Map<number, { window: TextDiffState['window']; stop: () => void }>();
+  const stopRows = effect(() => {
+    const live = new Set<number>();
+    for (const target of cards.targets()) {
+      const content = cards.content(target);
+      if (content.kind !== 'text') continue;
+      // Split rows never outnumber lines, so a diff with fewer lines and headers stays whole.
+      const size = content.hunks.reduce((total, hunk) => total + hunk.lines.length + 1, 0);
+      if (size <= CARD_ROWS) continue;
+      const { index } = target;
+      const rowWindow = cards.rowWindow(target);
+      live.add(index);
+      const wired = rows.get(index);
+      if (wired?.window === rowWindow) continue;
+      wired?.stop();
+      const select = () =>
+        root.querySelector<HTMLElement>(`#${CSS.escape(id)} [data-selected-file="${index}"] .text-diff[data-virtual]`);
+      const stop = wireDiffWindow(
+        root,
+        { ...text, window: rowWindow },
+        { select, scroller: (diff) => scroller(diff.closest('[data-selected-file]') ?? diff) },
+      );
+      rows.set(index, { window: rowWindow, stop });
+    }
+    for (const [index, { stop }] of rows)
+      if (!live.has(index)) {
+        stop();
+        rows.delete(index);
+      }
+  });
   // Cards pass no `context`, so they show no unchanged-line controls and this wiring has nothing to expand.
   const stopContext = wireContextExpander(root, `${id}-context`, () => undefined);
   const stopMore = delegate(root, 'click', `[data-action="${id}:more"]`, () => {
     cards.more();
-  });
-  const stopOpen = delegate<HTMLElement>(root, 'click', `[data-action="${id}:open"]`, (_event, button) => {
-    const index = Number(button.closest<HTMLElement>('[data-file-index]')?.dataset.fileIndex);
-    if (!Number.isInteger(index)) return;
-    batch(() => {
-      source.fileActionStatus.value = '';
-      source.fileSelection.value = { files: [index], anchor: index, active: index };
-      source.selected.value = index;
-    });
-    onOpen?.(index);
   });
   return () => {
     if (frame !== 0) cancelAnimationFrame(frame);
@@ -186,6 +195,7 @@ export function wireSelectedFilesView(
     observer?.disconnect();
     stopContext();
     stopMore();
-    stopOpen();
+    stopRows();
+    for (const { stop } of rows.values()) stop();
   };
 }

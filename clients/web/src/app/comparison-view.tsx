@@ -208,8 +208,11 @@ export function createComparisonView({
   function wire(root: HTMLElement, onRegion: Parameters<typeof wireMediaDiff>[3]) {
     const context = wireContextExpander(root, contextId, (gap, direction) => void diffContext.expand(gap, direction));
     const media = wireMediaDiff(root, mediaId, mediaDiff, onRegion);
-    const diffWindow = wireDiffWindow(root, textDiff);
-    const selectedFiles = wireSelectedFilesView(root, cardsId, source, cards);
+    // The one-file diff; a multi-file card keeps its own window (GB2-2N5PPJ).
+    const diffWindow = wireDiffWindow(root, textDiff, {
+      select: () => root.querySelector<HTMLElement>('.text-diff[data-virtual]:not([data-selected-file] .text-diff)'),
+    });
+    const selectedFiles = wireSelectedFilesView(root, cardsId, cards, textDiff);
     const stopCards = cards.watch();
     return () => {
       stopCards();

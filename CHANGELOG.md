@@ -6,6 +6,7 @@
 - Mark several selected files reviewed or unreviewed at once, and copy all their paths (GB2-CT90CY).
 - Show every selected file's diff as a card in a sunken comparison, loading cards as you scroll (GB2-NXF851).
 - Show an image card's before and after images in the multi-file comparison, with Focus and zoom per card (GB2-JP199Z).
+- Show a long card's whole diff in the multi-file comparison, rendering only the rows near the viewport (GB2-2N5PPJ).
 - Select and copy hundreds of lines of a long diff: a selection keeps its rows rendered while you drag past the screen (GB2-CZRG57).
 - Keep a new comment's text when another line is clicked; only an empty new comment moves (GB2-1AFY7W).
 - Type a new line comment at once: its field takes focus when it opens (GB2-6W6YAX).

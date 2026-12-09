@@ -63,6 +63,7 @@ export function TextDiff({
   snapshot = false,
   context,
   find,
+  virtualizeAt = VIRTUALIZE_AT,
 }: {
   hunks: readonly TextHunk[];
   /** Unchanged-line controls and revealed lines; absent for a diff that cannot fetch more (HS2-DZ8ZR6). */
@@ -76,6 +77,8 @@ export function TextDiff({
   symbols?: boolean;
   definition?: Definition;
   snapshot?: boolean;
+  /** Past this many rows only the rows near the viewport render; a card lowers it (GB2-2N5PPJ). */
+  virtualizeAt?: number;
 }) {
   if (snapshot && definition !== undefined) {
     const lines = definition.text.split(/\r?\n/u);
@@ -133,7 +136,7 @@ export function TextDiff({
       : diffBlocks(hunks, context.total, context.expansion);
   const rows = diffRows(blocks, layout);
   // GB2-SS93CC: a long diff renders the rows near the viewport between two spacers; `wireDiffWindow` moves them.
-  const virtual = rows.length > VIRTUALIZE_AT;
+  const virtual = rows.length > virtualizeAt;
   const saved = state.window.value;
   const shown = virtual
     ? clampWindow(saved?.path === path ? saved : initialWindow(rows.length), rows.length)
@@ -262,12 +265,21 @@ export function wireContextExpander(
   };
 }
 
+/** Which long diff one window wiring keeps, and the element that scrolls it (GB2-2N5PPJ). */
+export type DiffWindowOptions = {
+  /** The diff, when it renders a window; by default the first long diff under `root`. */
+  select?: () => HTMLElement | null;
+  /** The element whose viewport the rows follow; by default the diff itself, which then scrolls on its own. */
+  scroller?: (diff: HTMLElement) => HTMLElement | null;
+};
+
 /**
  * GB2-SS93CC: keeps a long diff's rendered rows on the viewport. It measures each row once it renders, moves the
  * window when scrolling or resizing leaves it, keeps the first visible row in place when the rows change, and
- * renders a row on request (`REVEAL_EVENT`) for Find or a definition. `root` must hold one such diff.
+ * renders a row on request (`REVEAL_EVENT`) for Find or a definition. Without options `root` must hold one such
+ * diff; a multi-file card names its own diff and follows the pane that scrolls the cards (GB2-2N5PPJ).
  */
-export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
+export function wireDiffWindow(root: HTMLElement, state: TextDiffState, options: DiffWindowOptions = {}) {
   const controller = new AbortController();
   const { signal } = controller;
   const measured = new Map<number, number>();
@@ -279,7 +291,9 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
   const resizes = new ResizeObserver(() => {
     schedule();
   });
-  const diff = () => root.querySelector<HTMLElement>('.text-diff[data-virtual]');
+  const diff = options.select ?? (() => root.querySelector<HTMLElement>('.text-diff[data-virtual]'));
+  const port = (element: HTMLElement) => options.scroller?.(element) ?? element;
+  let observedPort: HTMLElement | null = null;
   // GB2-CZRG57: the row a pointer selection started on, while the pointer is down.
   let dragRow: number | undefined;
   /** The row holding `node`: the nearest row start at or before its child of the line grid. */
@@ -300,10 +314,12 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
     const rows = [anchor, focus].filter((row) => row !== undefined);
     return rows.length === 0 ? null : { start: Math.min(...rows), end: Math.max(...rows) + 1 };
   };
-  const rowsTop = (element: HTMLElement) => {
+  /** How far the top of the rows sits below the top of the viewport that scrolls them. */
+  const rowsOffset = (element: HTMLElement, viewport: HTMLElement) => {
     const spacer = element.querySelector('[data-diff-spacer="before"]');
-    if (spacer === null) return 0;
-    return spacer.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop;
+    const top = viewport.getBoundingClientRect().top;
+    if (spacer === null) return element.getBoundingClientRect().top - top;
+    return spacer.getBoundingClientRect().top - top;
   };
 
   /** Records each rendered row's height: from its first cell to the next row's, or to the closing spacer. */
@@ -331,23 +347,25 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
 
   /** Renders `next`, then scrolls so the row that was at the top of the viewport stays where it was. */
   function move(element: HTMLElement, next: DiffWindow, path: string) {
-    const viewport = element.getBoundingClientRect();
+    const scroller = port(element);
+    const viewport = scroller.getBoundingClientRect();
     const anchor = Array.from(element.querySelectorAll<HTMLElement>('[data-diff-row]')).find((cell) => {
       const box = cell.getBoundingClientRect();
       return box.bottom > viewport.top && box.top < viewport.bottom;
     });
     const anchorRow = anchor?.dataset.diffRow;
     const anchorTop = anchor?.getBoundingClientRect().top;
-    const top = element.scrollTop;
+    const top = scroller.scrollTop;
     state.window.value = { ...next, path };
     // The spacers keep the content's height, but WebKit clamps the scroll position while the rows are swapped.
     const rendered = diff();
-    if (rendered !== null && Math.abs(rendered.scrollTop - top) >= 1) rendered.scrollTop = top;
+    const renderedPort = rendered === null ? null : port(rendered);
+    if (renderedPort !== null && Math.abs(renderedPort.scrollTop - top) >= 1) renderedPort.scrollTop = top;
     requestAnimationFrame(() => {
       const current = diff();
       if (current === null || anchorRow === undefined || anchorTop === undefined) return;
       const target = current.querySelector<HTMLElement>(`[data-diff-row="${anchorRow}"]`);
-      if (target !== null) current.scrollTop += target.getBoundingClientRect().top - anchorTop;
+      if (target !== null) port(current).scrollTop += target.getBoundingClientRect().top - anchorTop;
       schedule();
     });
   }
@@ -360,13 +378,19 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
       if (element !== null) resizes.observe(element);
       observed = element;
     }
-    if (element === null) return;
+    const scroller = element === null ? null : port(element);
+    if (scroller !== observedPort) {
+      if (observedPort !== null && observedPort !== observed) resizes.unobserve(observedPort);
+      if (scroller !== null && scroller !== element) resizes.observe(scroller);
+      observedPort = scroller;
+    }
+    if (element === null || scroller === null) return;
     const count = measure(element);
     const path = element.dataset.path ?? '';
     const saved = state.window.peek();
     const shown = saved?.path === path ? clampWindow(saved, count) : initialWindow(count);
     const visible = pinRows(
-      visibleRows(element.scrollTop - rowsTop(element), element.clientHeight, count, height),
+      visibleRows(-rowsOffset(element, scroller), scroller.clientHeight, count, height),
       selectedRows(element),
     );
     if (saved?.path === path && covers(shown, visible)) {
@@ -377,7 +401,7 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
       }
       return;
     }
-    move(element, widen(visible, Math.max(40, Math.ceil(element.clientHeight / estimate)), count, height), path);
+    move(element, widen(visible, Math.max(40, Math.ceil(scroller.clientHeight / estimate)), count, height), path);
   }
 
   function schedule() {
@@ -387,7 +411,8 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
   root.addEventListener(
     'scroll',
     (event) => {
-      if (event.target instanceof HTMLElement && event.target.matches('.text-diff[data-virtual]')) schedule();
+      const element = diff();
+      if (element !== null && event.target instanceof HTMLElement && event.target === port(element)) schedule();
     },
     { capture: true, passive: true, signal },
   );
@@ -396,7 +421,7 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
     (event) => {
       if (event.button !== 0 || !(event.target instanceof Element)) return;
       const element = event.target.closest<HTMLElement>('.text-diff[data-virtual]');
-      dragRow = element === null ? undefined : rowOf(element, event.target);
+      dragRow = element === null || element !== diff() ? undefined : rowOf(element, event.target);
     },
     { signal },
   );
@@ -418,16 +443,18 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState) {
     REVEAL_EVENT,
     (event) => {
       const element = event.target;
-      if (!(event instanceof CustomEvent) || !(element instanceof HTMLElement)) return;
+      if (!(event instanceof CustomEvent) || !(element instanceof HTMLElement) || element !== diff()) return;
       const row = Number(event.detail);
       const count = measure(element);
       if (!Number.isInteger(row) || row < 0 || row >= count) return;
-      const rows = Math.ceil(element.clientHeight / estimate);
+      const scroller = port(element);
+      const rows = Math.ceil(scroller.clientHeight / estimate);
+      const offset = rowsOffset(element, scroller);
       state.window.value = {
         ...widen({ start: row, end: row + 1 }, Math.max(40, rows), count, height),
         path: element.dataset.path ?? '',
       };
-      element.scrollTop = rowsTop(element) + rowTop(row, height) - element.clientHeight / 3;
+      scroller.scrollTop += offset + rowTop(row, height) - scroller.clientHeight / 3;
       schedule();
     },
     { signal },

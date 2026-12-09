@@ -3,13 +3,7 @@ import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 
 import { createReviewSourceState } from '../src/components/review/review-source.ts';
-import {
-  cardHunks,
-  cardTargets,
-  createSelectedFiles,
-  FIRST_CARDS,
-  MORE_CARDS,
-} from '../src/components/review/selected-files.ts';
+import { cardTargets, createSelectedFiles, FIRST_CARDS, MORE_CARDS } from '../src/components/review/selected-files.ts';
 
 // GB2-NXF851: several selected files show as cards that load in batches.
 const turn = () => setImmediate();
@@ -136,18 +130,32 @@ test('GB2-NXF851 a new set starts over, keeps loaded content, and drops stale re
   }
 });
 
-test('GB2-NXF851 a long diff shows whole hunks up to the card limit', () => {
-  const small = [hunk(10), hunk(20)];
-  assert.deepEqual(cardHunks(small, 100), { hunks: small, truncated: false });
-  const result = cardHunks([hunk(10), hunk(200), hunk(5)], 100);
-  assert.equal(result.truncated, true);
-  assert.equal(result.hunks.length, 1);
-  const first = cardHunks([hunk(300, 'removed')], 100);
-  assert.equal(first.truncated, true);
-  assert.equal(first.hunks[0].lines.length, 99);
-  assert.equal(first.hunks[0].before_count, 99);
-  assert.equal(first.hunks[0].after_count, 0);
-  assert.deepEqual(cardHunks([], 100), { hunks: [], truncated: false });
+// GB2-2N5PPJ: each card keeps its own window of rendered rows while its content is kept.
+test('GB2-2N5PPJ each card keeps its own row window until its content is dropped', async () => {
+  const { state, cards, stop } = await fixture(async () => ({ kind: 'text', revision: 'r', hunks: [hunk(900)] }));
+  try {
+    select(state, [0, 1]);
+    await turn();
+    const [zero, one] = cardTargets(state);
+    const window = cards.rowWindow(zero);
+    assert.equal(cards.rowWindow(zero), window, 'the same card keeps one window');
+    assert.notEqual(cards.rowWindow(one), window, 'cards do not share a window');
+    assert.equal(window.value, null);
+    window.value = { start: 100, end: 200, before: 2800, after: 19600, path: zero.file.path };
+    // Another set over the same comparison keeps the card and its place.
+    select(state, [0, 2]);
+    await turn();
+    assert.equal(cards.rowWindow(cardTargets(state)[0]), window);
+    // A new comparison starts the card over.
+    await state.open({ kind: 'paths', before: '/c', after: '/d' });
+    select(state, [0, 2]);
+    await turn();
+    const fresh = cards.rowWindow(cardTargets(state)[0]);
+    assert.notEqual(fresh, window);
+    assert.equal(fresh.value, null);
+  } finally {
+    stop();
+  }
 });
 
 // GB2-JP199Z: an image card loads both sides, keeps its own view, and releases its images when they are dropped.
