@@ -2822,59 +2822,19 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await combo('Default Provider').click();
       await option('Desktop Fixture').click();
       await page.getByText('Provider Data Destination', { exact: true }).waitFor();
-      // GB2-SWK512: the executable path is one press away, with Copy Path, not the first thing read.
-      await page.getByText('Where this provider runs', { exact: true }).click();
-      const copy = button('Copy Path');
-      const executable = await copy.getAttribute('data-copy-value');
-      assert(executable);
-      // GB2-Q4G2JE: exercise the actual icon action with an isolated browser clipboard boundary.
-      await page.evaluate(() => {
-        Object.defineProperty(navigator.clipboard, 'writeText', {
-          configurable: true,
-          value: (text) => {
-            sessionStorage.setItem('GB2-Q4G2JE', text);
-            return Promise.resolve();
-          },
-        });
-      });
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-      });
+      // GB2-2YX9T9: the provider's location is not shown.
+      assert.equal(await page.getByText('Where this provider runs', { exact: true }).count(), 0);
+      assert.equal(await button('Copy Path').count(), 0);
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
         await settingsDialog.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
           state: width === 390 ? 'hidden' : 'visible',
         });
-        // GB2-5WYA4R: measure the path and its Copy Path action in the same layout.
-        const geometry = await settingsDialog
-          .getByRole('button', { name: 'Copy Path', exact: true })
-          .evaluate((button, executable) => {
-            const label = Array.from(button.parentElement?.children ?? []).find(
-              (child) => child !== button && child.textContent?.trim() === executable,
-            );
-            return {
-              viewport: window.innerWidth,
-              label: label?.getBoundingClientRect().toJSON(),
-              icon: button.getBoundingClientRect().toJSON(),
-            };
-          }, executable);
-        const observed = JSON.stringify(geometry);
-        const { label, icon } = geometry;
-        assert.equal(geometry.viewport, width, observed);
-        assert(label?.width > 0 && label.height > 0 && icon.width > 0 && icon.height > 0, observed);
-        assert(label.right <= icon.left && icon.right <= width, observed);
-        assert(icon.top < label.bottom && icon.bottom > label.top, observed);
-        await capture(page, `GB2-Q4G2JE-provider-path-${index}-${width}`);
-        if (width === 390) {
-          await page.emulateMedia({ colorScheme: 'dark' });
-          await capture(page, 'GB2-Q4G2JE-provider-path-dark-390');
-          await page.emulateMedia({ colorScheme: 'light' });
-        }
+        await capture(page, `GB2-2YX9T9-ai-settings-${index}-${width}`);
       }
-      await copy.click();
-      await page.getByRole('status').filter({ hasText: 'Path copied.' }).waitFor();
-      assert.equal(await page.evaluate(() => sessionStorage.getItem('GB2-Q4G2JE')), executable);
-      await page.getByText('Where this provider runs', { exact: true }).click();
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await capture(page, 'GB2-2YX9T9-ai-settings-dark');
+      await page.emulateMedia({ colorScheme: 'light' });
       assert(!requests.includes('/api/v1/settings/analysis/models'));
       await button('Load Models').click();
       await combo('Model').click();

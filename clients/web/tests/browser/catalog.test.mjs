@@ -158,16 +158,14 @@ test('GB2-4883VJ a focused source form can submit, reset and submit again', asyn
   });
 });
 
-test('GB2-Q4G2JE the analysis specimen shows an icon next to the provider path', async () => {
+test('GB2-2YX9T9 the analysis specimen names the data destination without a provider location', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-dialog');
     const example = page.getByRole('region', { name: 'Provider and Guidance Preferences', exact: true });
-    await example.getByText('Where this provider runs', { exact: true }).click();
-    const path = await example.getByText('/opt/glassbox/desktop-adapter', { exact: true }).boundingBox();
-    const icon = await example.getByRole('button', { name: 'Copy Path', exact: true }).boundingBox();
-    assert(path && icon);
-    assert(icon.x >= path.x + path.width);
-    assert(icon.y < path.y + path.height && icon.y + icon.height > path.y);
+    await example.getByText('Provider Data Destination', { exact: true }).waitFor();
+    assert.equal(await example.getByText('Where this provider runs', { exact: true }).count(), 0);
+    assert.equal(await example.getByText('/opt/glassbox/desktop-adapter').count(), 0);
+    assert.equal(await example.getByRole('button', { name: 'Copy Path', exact: true }).count(), 0);
   });
 });
 

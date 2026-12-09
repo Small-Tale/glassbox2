@@ -1,25 +1,21 @@
 import '@kerfjs/ui/select/register';
 
-import { Button } from '@kerfjs/ui/button';
 import { CheckboxGroup } from '@kerfjs/ui/checkbox-group';
 import { px } from '@kerfjs/ui/css-values';
 import { deviceClass } from '@kerfjs/ui/device-class';
-import { Disclosure } from '@kerfjs/ui/disclosure';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { List } from '@kerfjs/ui/list';
 import { ListHeader } from '@kerfjs/ui/list-header';
 import { ListInsetControl } from '@kerfjs/ui/list-inset-control';
 import { ListItem } from '@kerfjs/ui/list-item';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
-import { Row } from '@kerfjs/ui/row';
 import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
-import { Copy, RefreshCw } from 'lucide';
+import { RefreshCw } from 'lucide';
 
 import { type AnalysisSettingsState, guidanceTopics } from './analysis-settings-state.js';
-import { copyText } from './copy-text.js';
 
 const device = deviceClass();
 
@@ -86,26 +82,6 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
                 Glassbox sends text diffs to the default provider only when you start an analysis. An enabled backup can
                 receive the same diffs if the default provider is unavailable.
               </Text>
-              <Disclosure title="Where this provider runs" size="compact" appearance="plain">
-                <Row vAlign="middle">
-                  <Text size="compact" font="monospace" wrap="anywhere" flush>
-                    {approved.executable}
-                  </Text>
-                  <Button
-                    action={`${id}:copy`}
-                    ariaLabel="Copy Path"
-                    icon={<LucideIcon icon={Copy} name="copy" />}
-                    emphasis="plain"
-                    size="compact"
-                    rootAttributes={{ 'data-copy-value': approved.executable }}
-                  />
-                </Row>
-                {state.copied.value === '' ? null : (
-                  <Text role="status" tone="quiet" size="compact" flush>
-                    {state.copied.value}
-                  </Text>
-                )}
-              </Disclosure>
               <ListInsetControl>
                 <Select
                   name="analysis-model"
@@ -201,10 +177,6 @@ export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state:
         openDialog(modal);
       }
       if (action === `${id}:models`) void state.loadModels();
-      if (action === `${id}:copy`) {
-        const value = event.target.closest<HTMLElement>('[data-copy-value]')?.dataset.copyValue;
-        if (value !== undefined) void copyText(value).then((message) => (state.copied.value = message));
-      }
     },
     { signal },
   );

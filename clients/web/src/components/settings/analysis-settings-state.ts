@@ -71,8 +71,6 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
   const pending = signal<'settings' | 'models' | null>(null);
   const saving = signal(false);
   const error = signal('');
-  /** The result of the last Copy Path (GB2-SWK512). */
-  const copied = signal('');
   let sequence = 0;
   /** Changes requested and changes written; a write covers every change made before it started. */
   let requested = 0;
@@ -119,7 +117,6 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     view.value = null;
     models.value = null;
     error.value = '';
-    copied.value = '';
     pending.value = 'settings';
     try {
       await settled();
@@ -197,7 +194,6 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     pending,
     saving,
     error,
-    copied,
     refresh,
     chooseProvider,
     chooseBackup,
