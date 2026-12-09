@@ -138,7 +138,7 @@ export const flowScenes = [
     evidence('confirm', matchText('Clear All Saved Reviews?'), [button('Clear All')]),
   ]),
   flow('workbench-renderer-settings', 'Check diagram renderer setup', [
-    evidence('status', matchText('No Renderer Configured'), [
+    evidence('status', matchText('Needs a Renderer'), [
       key('Escape'),
       button('Settings'),
       button('Plugins'),

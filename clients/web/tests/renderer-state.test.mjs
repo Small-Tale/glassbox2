@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createRendererState } from '../src/components/settings/renderer-state.ts';
+import { chosenPath, createRendererState } from '../src/components/settings/renderer-state.ts';
 
 // HS2-Q9TXER: renderer readiness is read on demand and its failures are reported.
 const readiness = (state) => ({
-  renderer: { state: 'local', variable: 'GLASSBOX_CONTENT_RENDERER', path: '/opt/glassbox-render-local' },
+  renderer: {
+    state: 'local',
+    variable: 'GLASSBOX_CONTENT_RENDERER',
+    key: 'renderer',
+    source: 'settings',
+    path: '/opt/glassbox-render-local',
+  },
   formats: [{ id: 'plantuml', name: 'PlantUML', extensions: ['.puml'], state, requirements: [], install: '' }],
 });
 
@@ -53,4 +59,77 @@ test('a read already in flight is not started twice', async () => {
   await first;
   assert.equal(state.loading.value, false);
   assert.equal(state.readiness.value.formats[0].state, 'ready');
+});
+
+// GB2-8YY3TM: paths saved in Settings > Plugins.
+const withJava = (source, path) => ({
+  ...readiness('needs_setup'),
+  formats: [
+    {
+      id: 'plantuml',
+      name: 'PlantUML',
+      extensions: ['.puml'],
+      state: 'needs_setup',
+      install: '',
+      requirements: [{ label: 'Java', variable: 'GLASSBOX_JAVA_EXECUTABLE', key: 'java', state: 'ok', source, path }],
+    },
+  ],
+});
+
+test('GB2-8YY3TM a field shows only a chosen path; a found path is a placeholder', () => {
+  assert.equal(chosenPath({ source: 'settings', path: '/a' }), '/a');
+  assert.equal(chosenPath({ source: 'environment', path: '/b' }), '/b');
+  assert.equal(chosenPath({ source: 'detected', path: '/c' }), '');
+  assert.equal(chosenPath({ source: 'none' }), '');
+});
+
+test('GB2-8YY3TM a committed path saves, clears when empty, and reads readiness again', async () => {
+  const writes = [];
+  let report = withJava('detected', '/usr/bin/java');
+  const state = createRendererState(
+    () => Promise.resolve(report),
+    (key, path) => {
+      writes.push([key, path]);
+      report = path === null ? withJava('detected', '/usr/bin/java') : withJava('settings', path);
+      return Promise.resolve();
+    },
+  );
+  await state.savePath('java', '/opt/java');
+  assert.deepEqual(writes, [], 'nothing saves before readiness is read');
+  await state.refresh();
+  await state.savePath('java', '  ');
+  assert.deepEqual(writes, [], 'an empty field over a found path is unchanged');
+  await state.savePath('java', ' /opt/java ');
+  assert.deepEqual(writes, [['java', '/opt/java']]);
+  assert.equal(state.readiness.value.formats[0].requirements[0].source, 'settings');
+  await state.savePath('java', '/opt/java');
+  assert.equal(writes.length, 1, 'an unchanged path is not saved again');
+  await state.savePath('java', '');
+  assert.deepEqual(writes.at(-1), ['java', null]);
+  assert.equal(state.readiness.value.formats[0].requirements[0].source, 'detected');
+  await state.savePath('unknown', '/x');
+  assert.equal(writes.length, 2);
+  assert.equal(state.saving.value, null);
+});
+
+test('GB2-8YY3TM a variable owns its path, and a failed save is reported on that field only', async () => {
+  const report = withJava('environment', '/env/java');
+  let fail = true;
+  const writes = [];
+  const state = createRendererState(
+    () => Promise.resolve(report),
+    (key, path) => {
+      writes.push([key, path]);
+      return fail ? Promise.reject(new Error('Enter an absolute path.')) : Promise.resolve();
+    },
+  );
+  await state.refresh();
+  await state.savePath('java', '/opt/java');
+  assert.deepEqual(writes, [], 'a path set by a variable is read-only');
+  await state.savePath('renderer', 'relative');
+  assert.deepEqual(state.pathErrors.value, { renderer: 'Enter an absolute path.' });
+  fail = false;
+  await state.savePath('renderer', '/opt/renderer');
+  assert.deepEqual(state.pathErrors.value, {});
+  assert.equal(state.saving.value, null);
 });

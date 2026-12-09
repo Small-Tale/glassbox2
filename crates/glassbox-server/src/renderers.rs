@@ -1,21 +1,28 @@
-//! Readiness of the local diagram renderers (HS2-Q9TXER).
+//! Readiness of the local diagram renderers (HS2-Q9TXER) and the paths saved for them (GB2-8YY3TM).
 //!
-//! The report reads the host's own environment and the file system and runs nothing: it says what the
-//! renderer contract in `docs/content-plugins.md` needs and which parts are missing. Installing a tool and
-//! trusting it stay with the person who starts the host.
+//! The report reads the host's own environment, the paths saved in Settings > Plugins and the file system,
+//! and runs nothing: it says what the renderer contract in `docs/content-plugins.md` needs and which parts
+//! are missing. An environment variable wins over a saved path, which wins over automatic detection.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use axum::Json;
+use axum::extract::Path as RoutePath;
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use glassbox_render_local::{Location, Tool};
-use serde::Serialize;
+use glassbox_settings::SettingsStore;
+use serde::{Deserialize, Serialize};
 
-use crate::diagrams::{BrowserRenderers, DiagramFormat};
+use crate::diagrams::{
+    BrowserRenderers, DiagramFormat, RENDERER_KEY, RENDERER_VARIABLE, Renderers, saved_paths,
+};
 
-const RENDERER: &str = "GLASSBOX_CONTENT_RENDERER";
 const LOCAL_ADAPTER: &str = "glassbox-render-local";
+
+/// Where a path came from: `environment`, `settings`, `detected` (tools only) or `none`.
+type Source = &'static str;
 
 #[derive(Serialize)]
 struct Readiness {
@@ -28,6 +35,8 @@ struct Renderer {
     /// `not_configured`, `missing`, `local` (the bundled adapter) or `custom` (any other trusted executable).
     state: &'static str,
     variable: &'static str,
+    key: &'static str,
+    source: Source,
     #[serde(skip_serializing_if = "Option::is_none")]
     path: Option<String>,
 }
@@ -49,48 +58,70 @@ struct Format {
 struct Requirement {
     label: &'static str,
     variable: &'static str,
+    key: &'static str,
     /// `ok`, `unset`, `relative` (not an absolute path) or `missing` (no such file).
     state: &'static str,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    detected: bool,
+    source: Source,
     #[serde(skip_serializing_if = "Option::is_none")]
     path: Option<String>,
 }
 
 struct Environment {
-    renderer: Option<OsString>,
+    renderer: Option<(OsString, Source)>,
     homebrew: bool,
     browser: BrowserRenderers,
-    tools: Vec<(Tool, Location)>,
+    tools: Vec<(Tool, Location, Source)>,
+}
+
+/// A tool's location by precedence: its variable, then a saved path, then known install locations.
+fn locate(
+    tool: Tool,
+    environment: Option<&OsString>,
+    saved: Option<&String>,
+) -> (Location, Source) {
+    if let Some(value) = environment {
+        return (Location::from_setting(value), "environment");
+    }
+    if let Some(path) = saved {
+        return (Location::from_setting(path.as_ref()), "settings");
+    }
+    match tool.detect() {
+        Location::Unset => (Location::Unset, "none"),
+        location => (location, "detected"),
+    }
 }
 
 fn requirement(environment: &Environment, label: &'static str, tool: Tool) -> Requirement {
-    let location = environment
+    let found = environment
         .tools
         .iter()
-        .find_map(|(candidate, location)| (*candidate == tool).then_some(location));
-    let (state, path, detected) = match location {
-        Some(Location::Configured(path)) => ("ok", Some(path), false),
-        Some(Location::Detected(path)) => ("ok", Some(path), true),
-        Some(Location::Relative(path)) => ("relative", Some(path), false),
-        Some(Location::Missing(path)) => ("missing", Some(path), false),
-        Some(Location::Unset) | None => ("unset", None, false),
+        .find_map(|(candidate, location, source)| {
+            (*candidate == tool).then_some((location, *source))
+        });
+    let (location, source) = found.map_or((None, "none"), |(location, source)| {
+        (Some(location), source)
+    });
+    let (state, path) = match location {
+        Some(Location::Configured(path) | Location::Detected(path)) => ("ok", Some(path)),
+        Some(Location::Relative(path)) => ("relative", Some(path)),
+        Some(Location::Missing(path)) => ("missing", Some(path)),
+        Some(Location::Unset) | None => ("unset", None),
     };
     Requirement {
         label,
         variable: tool.variable(),
+        key: tool.id(),
         state,
-        detected,
+        source,
         path: path.map(|path| path.to_string_lossy().into_owned()),
     }
 }
 
 fn readiness(environment: &Environment) -> Readiness {
-    let renderer_path = environment
-        .renderer
-        .as_ref()
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from);
+    let (renderer_path, renderer_source) = match &environment.renderer {
+        Some((value, source)) if !value.is_empty() => (Some(PathBuf::from(value)), *source),
+        _ => (None, "none"),
+    };
     let state = match &renderer_path {
         None => "not_configured",
         Some(path) if !path.is_absolute() || !path.is_file() => "missing",
@@ -163,7 +194,9 @@ fn readiness(environment: &Environment) -> Readiness {
     Readiness {
         renderer: Renderer {
             state,
-            variable: RENDERER,
+            variable: RENDERER_VARIABLE,
+            key: RENDERER_KEY,
+            source: renderer_source,
             path: renderer_path.map(|path| path.to_string_lossy().into_owned()),
         },
         formats,
@@ -175,20 +208,34 @@ fn is_local_adapter(path: &Path) -> bool {
         .is_some_and(|stem| stem.to_string_lossy() == LOCAL_ADAPTER)
 }
 
-/// Re-reads the paths each call, so a tool installed after launch is noticed; the variables themselves are
-/// those the host started with.
-pub(crate) async fn report(browser: BrowserRenderers) -> Response {
+/// Re-reads the saved paths and the file system each call, so a tool installed after launch is noticed; the
+/// variables themselves are those the host started with.
+pub(crate) async fn report(renderers: Renderers) -> Response {
     match tokio::task::spawn_blocking(move || {
+        let saved = saved_paths();
+        let variables = renderers.environment();
         let environment = Environment {
-            renderer: std::env::var_os(RENDERER),
-            browser,
+            renderer: variables
+                .renderer
+                .clone()
+                .map(|value| (value, "environment"))
+                .or_else(|| {
+                    saved
+                        .get(RENDERER_KEY)
+                        .map(|path| (OsString::from(path), "settings"))
+                }),
+            browser: renderers.browser(&saved),
             homebrew: cfg!(target_os = "macos")
                 && ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
                     .into_iter()
                     .any(|path| Path::new(path).is_file()),
             tools: Tool::ALL
                 .into_iter()
-                .map(|tool| (tool, tool.locate()))
+                .map(|tool| {
+                    let (location, source) =
+                        locate(tool, variables.tool(tool), saved.get(tool.id()));
+                    (tool, location, source)
+                })
                 .collect(),
         };
         readiness(&environment)
@@ -200,13 +247,51 @@ pub(crate) async fn report(browser: BrowserRenderers) -> Response {
     }
 }
 
+#[derive(Deserialize)]
+pub(crate) struct PathInput {
+    path: Option<String>,
+}
+
+/// Validates a Settings > Plugins path before it is saved: a known key and an absolute path, or empty to clear.
+fn validated(key: &str, path: Option<String>) -> Result<Option<String>, &'static str> {
+    if key != RENDERER_KEY && Tool::from_id(key).is_none() {
+        return Err("Unknown plugin path.");
+    }
+    match path.map(|path| path.trim().to_owned()) {
+        None => Ok(None),
+        Some(path) if path.is_empty() => Ok(None),
+        Some(path) if Path::new(&path).is_absolute() => Ok(Some(path)),
+        Some(_) => Err("Enter an absolute path."),
+    }
+}
+
+/// Saves or clears one path in Settings > Plugins (GB2-8YY3TM).
+pub(crate) async fn save_path(
+    RoutePath(key): RoutePath<String>,
+    Json(input): Json<PathInput>,
+) -> Response {
+    let path = match validated(&key, input.path) {
+        Ok(path) => path,
+        Err(message) => return (StatusCode::BAD_REQUEST, message).into_response(),
+    };
+    match tokio::task::spawn_blocking(move || {
+        SettingsStore::for_current_user()?.set_plugin_path(&key, path.as_deref())
+    })
+    .await
+    {
+        Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Err(error)) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn environment(renderer: Option<&Path>, tools: &[(&'static str, &Path)]) -> Environment {
         Environment {
-            renderer: renderer.map(|path| path.as_os_str().to_owned()),
+            renderer: renderer.map(|path| (path.as_os_str().to_owned(), "environment")),
             homebrew: false,
             browser: BrowserRenderers::default(),
             tools: Tool::ALL
@@ -218,7 +303,12 @@ mod tests {
                         .map_or(Location::Unset, |(_, path)| {
                             Location::from_setting(path.as_os_str())
                         });
-                    (tool, location)
+                    let source = if location == Location::Unset {
+                        "none"
+                    } else {
+                        "environment"
+                    };
+                    (tool, location, source)
                 })
                 .collect(),
         }
@@ -244,13 +334,84 @@ mod tests {
         let adapter = file(scratch.path(), LOCAL_ADAPTER);
         let dot = file(scratch.path(), "dot");
         let mut environment = environment(Some(&adapter), &[]);
-        environment.tools = vec![(Tool::Graphviz, Location::Detected(dot.clone()))];
+        environment.tools = vec![(Tool::Graphviz, Location::Detected(dot.clone()), "detected")];
         let report = readiness(&environment);
         let graphviz = format(&report, "graphviz");
         assert_eq!(graphviz.state, "ready");
-        assert!(graphviz.requirements[0].detected);
+        assert_eq!(graphviz.requirements[0].source, "detected");
         assert_eq!(graphviz.requirements[0].path.as_deref(), dot.to_str());
         assert_eq!(format(&report, "mermaid").state, "needs_setup");
+    }
+
+    #[test]
+    fn gb2_8yy3tm_a_variable_wins_over_a_saved_path_which_wins_over_detection() {
+        let scratch = tempfile::tempdir().unwrap();
+        let variable = file(scratch.path(), "java-from-variable");
+        let saved = file(scratch.path(), "java-from-settings");
+        let saved = saved.to_string_lossy().into_owned();
+        let (location, source) = locate(
+            Tool::Java,
+            Some(&variable.clone().into_os_string()),
+            Some(&saved),
+        );
+        assert_eq!(
+            (location, source),
+            (Location::Configured(variable), "environment")
+        );
+        let (location, source) = locate(Tool::Java, None, Some(&saved));
+        assert_eq!(
+            (location, source),
+            (Location::Configured(PathBuf::from(&saved)), "settings")
+        );
+        let missing = scratch.path().join("absent").to_string_lossy().into_owned();
+        assert_eq!(
+            locate(Tool::Java, None, Some(&missing)).0,
+            Location::Missing(PathBuf::from(&missing))
+        );
+        let (_, source) = locate(Tool::PlantumlJar, None, None);
+        assert!(matches!(source, "detected" | "none"), "{source}");
+    }
+
+    #[test]
+    fn gb2_8yy3tm_the_renderer_reports_where_its_path_came_from() {
+        let scratch = tempfile::tempdir().unwrap();
+        let adapter = file(scratch.path(), LOCAL_ADAPTER);
+        let mut environment = environment(None, &[]);
+        assert_eq!(readiness(&environment).renderer.source, "none");
+        environment.renderer = Some((adapter.clone().into_os_string(), "settings"));
+        let report = readiness(&environment);
+        assert_eq!(
+            (report.renderer.state, report.renderer.source),
+            ("local", "settings")
+        );
+        assert_eq!(report.renderer.key, "renderer");
+        assert_eq!(report.renderer.path.as_deref(), adapter.to_str());
+    }
+
+    #[test]
+    fn gb2_8yy3tm_saved_paths_must_be_absolute_for_a_known_key() {
+        let absolute = std::env::temp_dir()
+            .join("render")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(
+            validated("renderer", Some(absolute.clone())),
+            Ok(Some(absolute.clone()))
+        );
+        assert_eq!(
+            validated("java", Some(format!("  {absolute}  "))),
+            Ok(Some(absolute))
+        );
+        assert_eq!(validated("plantuml_jar", Some(String::new())), Ok(None));
+        assert_eq!(validated("graphviz", None), Ok(None));
+        assert_eq!(
+            validated("mermaid", Some("bin/mmdc".into())),
+            Err("Enter an absolute path.")
+        );
+        assert_eq!(
+            validated("GLASSBOX_JAVA_EXECUTABLE", None),
+            Err("Unknown plugin path.")
+        );
     }
 
     #[test]

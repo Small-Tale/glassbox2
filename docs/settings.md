@@ -51,6 +51,11 @@ when you click anywhere in the row or press Space on the focused checkbox.
 Each toggle saves immediately (`GB2-JNTCQF`, `GB2-F9EGVV`). Until a selection
 is saved, every topic is selected (`GB2-4Y32Y4`); a saved empty selection stays empty.
 
+Plugins saves an absolute path for the diagram renderer and each of its tools as you
+commit it, in the same file under `plugins`; an environment variable the host started
+with wins and its field is read-only (`GB2-8YY3TM`). See
+[Choosing paths](content-plugins.md#choosing-paths).
+
 Review Storage shows saved review counts and project usage. Its [retention
 policy](feedback.md#review-storage) defaults to the 50 most recent reviews for
 new stores. For existing reviews, Glassbox asks for confirmation before

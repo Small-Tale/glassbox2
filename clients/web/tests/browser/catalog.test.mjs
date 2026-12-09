@@ -253,6 +253,32 @@ test('GB2-W6XE14 the renderer catalog copies only the requested install command'
   });
 });
 
+test('GB2-8YY3TM the renderer catalog shows every path source and saves an edited path', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('renderer-dialog');
+    const example = page.getByRole('region', { name: 'Local Adapter Needing Setup', exact: true });
+    const field = (label) => example.getByRole('textbox', { name: label, exact: true });
+    // Detected: a placeholder; a variable: read-only; saved but missing: the field's error.
+    assert.equal(await field('Graphviz dot executable').inputValue(), '');
+    assert.equal(await field('Graphviz dot executable').getAttribute('placeholder'), '/opt/homebrew/bin/dot');
+    assert.equal(await field('Java executable').isEditable(), false);
+    await example.getByText('Using the path specified in GLASSBOX_JAVA_EXECUTABLE.', { exact: true }).waitFor();
+    await example.getByText('File not found.', { exact: true }).waitFor();
+    const mermaid = field('Mermaid CLI executable');
+    await mermaid.fill('/opt/tools/mmdc');
+    await mermaid.press('Enter');
+    await example.locator('[data-renderer-format="mermaid"]').getByText('Ready', { exact: true }).waitFor();
+    assert.equal(await field('Mermaid CLI executable').inputValue(), '/opt/tools/mmdc');
+
+    const failing = page.getByRole('region', { name: 'Path Save Error', exact: true });
+    const jar = failing.getByRole('textbox', { name: 'PlantUML jar', exact: true });
+    await jar.fill('/opt/plantuml/other.jar');
+    await jar.press('Enter');
+    await failing.getByText('Could not save the path. Try again.', { exact: true }).waitFor();
+    assert.equal(await jar.inputValue(), '/opt/plantuml/other.jar');
+  });
+});
+
 test('GB2-JNTCQF AI Settings catalog renders full-width Code Guidance Topic rows', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-dialog');

@@ -1361,7 +1361,7 @@
       "id": "renderer-dialog",
       "name": "Plugins",
       "kind": "component",
-      "purpose": "Show whether the diagram renderer and each format's tools are ready, and what to set when one is missing.",
+      "purpose": "Show whether the diagram renderer and each format's tools are ready, and choose their paths.",
       "source": "src/components/settings/renderer-dialog.tsx",
       "publicExports": [
         {
@@ -2522,7 +2522,7 @@
       "id": "renderer-status",
       "name": "Renderer Status",
       "kind": "component",
-      "purpose": "Show the configured diagram adapter and the setup or path details it needs.",
+      "purpose": "Show the configured diagram adapter and its path field.",
       "source": "src/components/settings/renderer-status.tsx",
       "publicExports": [
         {
@@ -2575,9 +2575,9 @@
         "composition": "src/components/settings/renderer-status.tsx"
       },
       "selection": {
-        "useWhen": ["Show the configured diagram adapter and the setup or path details it needs."],
+        "useWhen": ["Show the configured diagram adapter and its path field."],
         "avoidWhen": ["Open settings or show per-format readiness as a whole."],
-        "uses": ["button", "content-item", "disclosure", "state-banner", "text"],
+        "uses": ["content-item", "text", "text-field"],
         "demoSource": "src/ux-demo/demos/settings/renderer-status.tsx",
         "documentation": "src/components/settings/README.md"
       }

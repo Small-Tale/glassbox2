@@ -14,8 +14,8 @@ import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-g
 import { RefreshCw } from 'lucide';
 
 import { copyText } from './copy-text.js';
-import type { Format, RendererState, Requirement, RequirementState } from './renderer-state.js';
-import { RendererStatus, renderRendererSetup } from './renderer-status.js';
+import type { Format, RendererState } from './renderer-state.js';
+import { RendererStatus, renderPathField } from './renderer-status.js';
 
 const device = deviceClass();
 
@@ -27,22 +27,12 @@ const states: Record<Format['state'], string> = {
   unchecked: 'Not Checked',
 };
 
-/** The plain sentence for a requirement; the variable and path are in its disclosure (GB2-SWK512). */
-const plainProblems: Record<Exclude<RequirementState, 'ok'>, string> = {
-  unset: 'not set up',
-  relative: 'needs an absolute path',
-  missing: 'file not found',
-};
-
-function need({ label, state, detected }: Requirement) {
-  if (state !== 'ok') return `${label}: ${plainProblems[state]}.`;
-  return detected === true ? `Found ${label} automatically.` : `${label}: found`;
-}
-
 export function renderRendererSettingsSection(id: string, state: RendererState) {
   const readiness = state.readiness.value;
   const loading = state.loading.value;
   const error = state.error.value;
+  const saving = state.saving.value;
+  const pathErrors = state.pathErrors.value;
   const headerActions = (
     <ToolbarControlGroup appearance="borderless" single>
       <ToolbarButton
@@ -68,7 +58,8 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
           <RendererStatus
             id={id}
             renderer={readiness.renderer}
-            builtInFormats={readiness.formats.filter(({ state }) => state === 'builtin').map(({ name }) => name)}
+            saving={saving === readiness.renderer.key}
+            error={pathErrors[readiness.renderer.key]}
           />
           <ListHeader label="Diagram Formats" />
           {readiness.formats.map((format) => (
@@ -100,27 +91,24 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
                   )}
                 </>
               ) : null}
-              {format.requirements.map((requirement) => (
-                <>
-                  <Text tone="quiet" size="compact" wrap="anywhere" flush>
-                    {need(requirement)}
-                  </Text>
-                  {requirement.state === 'ok'
-                    ? null
-                    : renderRendererSetup({
-                        id,
-                        variable: requirement.variable,
-                        path: requirement.path,
-                        restart: false,
-                        embedded: true,
-                      })}
-                </>
-              ))}
+              {format.requirements.map((requirement) =>
+                renderPathField({
+                  id,
+                  label: requirement.label,
+                  pathKey: requirement.key,
+                  variable: requirement.variable,
+                  source: requirement.source,
+                  path: requirement.path,
+                  state: requirement.state,
+                  saving: saving === requirement.key,
+                  error: pathErrors[requirement.key],
+                }),
+              )}
             </ContentItem>
           ))}
           <Text tone="quiet" controlMargins="rl">
             Check Again notices a tool installed since Glassbox started. Glassbox only checks whether tools are
-            available. A changed setting needs a restart.
+            available.
           </Text>
           {state.copied.value === '' ? null : (
             <Text role="status" tone="quiet" controlMargins="rl">
@@ -175,13 +163,21 @@ export function wireRendererDialog(root: HTMLElement, id: string, state: Rendere
         openDialog(modal);
       }
       if (action === `${id}:refresh`) void state.refresh();
-      if (action === `${id}:copy` || action === `${id}:copy-command`) {
+      if (action === `${id}:copy-command`) {
         const value = event.target.closest<HTMLElement>('[data-copy-value]')?.dataset.copyValue;
-        if (value !== undefined) {
-          const what = action === `${id}:copy-command` ? 'Command' : 'Path';
-          void copyText(value, what).then((message) => (state.copied.value = message));
-        }
+        if (value !== undefined) void copyText(value, 'Command').then((message) => (state.copied.value = message));
       }
+    },
+    { signal: controller.signal },
+  );
+  // GB2-8YY3TM: a path saves when committed (blur or Enter), never on each keystroke.
+  root.addEventListener(
+    'change',
+    (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.name !== `${id}:path`) return;
+      const key = input.closest<HTMLElement>('[data-plugin-path]')?.dataset.pluginPath;
+      if (key !== undefined) void state.savePath(key, input.value);
     },
     { signal: controller.signal },
   );

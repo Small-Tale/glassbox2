@@ -180,3 +180,32 @@ fn a_malformed_progress_record_is_reported_and_not_overwritten() {
     assert!(store.set_reviewed("one", "a.rs", Some("r1")).is_err());
     assert_eq!(fs::read_to_string(&path).unwrap(), original);
 }
+
+#[test]
+fn gb2_8yy3tm_plugin_paths_are_saved_cleared_and_leave_other_settings_alone() {
+    let directory = tempdir().unwrap();
+    let store = SettingsStore::in_directory(directory.path());
+    assert!(store.load_plugin_paths().unwrap().is_empty());
+    store
+        .save(ApplicationSettings {
+            appearance: Appearance::Dark,
+        })
+        .unwrap();
+    store
+        .set_plugin_path("renderer", Some("/opt/render"))
+        .unwrap();
+    store.set_plugin_path("java", Some("/opt/java")).unwrap();
+    store.set_plugin_path("java", Some("/opt/java-21")).unwrap();
+    let paths = store.load_plugin_paths().unwrap();
+    assert_eq!(paths.len(), 2);
+    assert_eq!(paths["renderer"], "/opt/render");
+    assert_eq!(paths["java"], "/opt/java-21");
+    assert_eq!(store.load().unwrap().appearance, Appearance::Dark);
+
+    store.set_plugin_path("renderer", None).unwrap();
+    store.set_plugin_path("java", None).unwrap();
+    assert!(store.load_plugin_paths().unwrap().is_empty());
+    let document: Value =
+        serde_json::from_slice(&fs::read(directory.path().join("settings.json")).unwrap()).unwrap();
+    assert!(document.get("plugins").is_none(), "{document}");
+}

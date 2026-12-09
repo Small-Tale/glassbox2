@@ -9,30 +9,43 @@ import { focusedExamples, resetDemo, wireDemoAction } from '../focused-examples.
 const id = 'focused-renderer-status';
 const state = createRendererState();
 const variable = 'GLASSBOX_CONTENT_RENDERER';
+const key = 'renderer';
 
 export function RendererStatusDemo() {
   return (
     <CatalogExampleStack rootAttributes={{ 'data-demo': 'renderer-status' }}>
       {focusedExamples({
-        populated: <RendererStatus id={id} renderer={{ state: 'local', variable }} />,
+        populated: (
+          <RendererStatus
+            id={id}
+            renderer={{
+              state: 'local',
+              variable,
+              key,
+              source: 'environment',
+              path: '/opt/glassbox/glassbox-render-local',
+            }}
+          />
+        ),
         overflow: (
           <RendererStatus
             id={id}
             renderer={{
               state: 'custom',
               variable,
+              key,
+              source: 'settings',
               path: '/opt/glassbox/diagram-renderers/custom-renderer-for-long-paths',
             }}
           />
         ),
-        empty: (
+        empty: <RendererStatus id={id} renderer={{ state: 'not_configured', variable, key, source: 'none' }} />,
+        error: (
           <RendererStatus
             id={id}
-            renderer={{ state: 'not_configured', variable }}
-            builtInFormats={['Graphviz', 'Mermaid']}
+            renderer={{ state: 'missing', variable, key, source: 'settings', path: '/opt/missing-adapter' }}
           />
         ),
-        error: <RendererStatus id={id} renderer={{ state: 'missing', variable, path: 'missing-adapter' }} />,
         viewport: { width: 'compact' },
       })}
       <Text role="status">{state.copied.value}</Text>

@@ -15,6 +15,10 @@ use tempfile::NamedTempFile;
 const SETTINGS_VERSION: u32 = 1;
 const ANALYSIS: &str = "analysis";
 const PROGRESS: &str = "reviewProgress";
+const PLUGINS: &str = "plugins";
+
+/// Absolute paths chosen in Settings > Plugins, keyed by `renderer` or a tool id (GB2-8YY3TM).
+pub type PluginPaths = BTreeMap<String, String>;
 
 /// Reviewed files of one comparison: each path with the revision of the content that was reviewed (HS2-FTEQVQ).
 pub type ReviewedFiles = BTreeMap<String, String>;
@@ -151,6 +155,41 @@ impl SettingsStore {
         let preferences = serde_json::to_value(preferences)?;
         self.update(|document| {
             document.extra.insert(ANALYSIS.into(), preferences);
+            Ok(())
+        })
+    }
+
+    /// Plugin paths saved in Settings; empty when none were saved (GB2-8YY3TM).
+    pub fn load_plugin_paths(&self) -> Result<PluginPaths, SettingsError> {
+        self.load_document()?
+            .extra
+            .remove(PLUGINS)
+            .map(serde_json::from_value)
+            .transpose()
+            .map(Option::unwrap_or_default)
+            .map_err(Into::into)
+    }
+
+    /// Save one plugin path, or clear it with `None`. Other keys are preserved.
+    pub fn set_plugin_path(&self, key: &str, path: Option<&str>) -> Result<(), SettingsError> {
+        self.update(|document| {
+            let mut paths: PluginPaths = match document.extra.remove(PLUGINS) {
+                Some(value) => serde_json::from_value(value)?,
+                None => PluginPaths::new(),
+            };
+            match path {
+                Some(path) => {
+                    paths.insert(key.to_owned(), path.to_owned());
+                }
+                None => {
+                    paths.remove(key);
+                }
+            }
+            if !paths.is_empty() {
+                document
+                    .extra
+                    .insert(PLUGINS.into(), serde_json::to_value(paths)?);
+            }
             Ok(())
         })
     }

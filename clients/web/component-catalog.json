@@ -569,7 +569,7 @@
       "id": "renderer-dialog",
       "name": "Plugins",
       "kind": "component",
-      "purpose": "Show whether the diagram renderer and each format's tools are ready, and what to set when one is missing.",
+      "purpose": "Show whether the diagram renderer and each format's tools are ready, and choose their paths.",
       "useWhen": [
         "Check whether diagram previews can render and find installation instructions for missing tools."
       ],
@@ -607,9 +607,9 @@
       "id": "renderer-status",
       "name": "Renderer Status",
       "kind": "component",
-      "purpose": "Show the configured diagram adapter and the setup or path details it needs.",
+      "purpose": "Show the configured diagram adapter and its path field.",
       "useWhen": [
-        "Show the configured diagram adapter and the setup or path details it needs."
+        "Show the configured diagram adapter and its path field."
       ],
       "avoidWhen": [
         "Open settings or show per-format readiness as a whole."
@@ -617,11 +617,9 @@
       "publicClasses": [],
       "publicTokens": [],
       "uses": [
-        "button",
         "content-item",
-        "disclosure",
-        "state-banner",
-        "text"
+        "text",
+        "text-field"
       ],
       "source": "src/components/settings/renderer-status.tsx",
       "demoSource": "src/ux-demo/demos/settings/renderer-status.tsx",

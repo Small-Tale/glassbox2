@@ -1362,7 +1362,7 @@
       "id": "renderer-dialog",
       "name": "Plugins",
       "kind": "component",
-      "purpose": "Show whether the diagram renderer and each format's tools are ready, and what to set when one is missing.",
+      "purpose": "Show whether the diagram renderer and each format's tools are ready, and choose their paths.",
       "publicExports": [
         {
           "name": "RendererDialog"
@@ -1446,7 +1446,7 @@
       "id": "renderer-status",
       "name": "Renderer Status",
       "kind": "component",
-      "purpose": "Show the configured diagram adapter and the setup or path details it needs.",
+      "purpose": "Show the configured diagram adapter and its path field.",
       "publicExports": [
         {
           "name": "RendererStatus"

@@ -5226,13 +5226,17 @@ test('GB2-C1S8YM the local adapter notices installed Java without searching PATH
       await writeFile(java, 'synthetic executable metadata', { mode: 0o700 });
       await view.getByRole('button', { name: 'Check Again', exact: true }).click();
       await plantuml.getByText('Ready', { exact: true }).waitFor();
-      await plantuml.getByText('Found Java executable automatically.', { exact: true }).waitFor();
+      // GB2-8YY3TM: a found path is the field's placeholder, not a saved value.
+      const javaField = plantuml.getByRole('textbox', { name: 'Java executable', exact: true });
+      assert.equal(await javaField.inputValue(), '');
+      assert.equal(await javaField.getAttribute('placeholder'), java);
+      await plantuml.getByText('Found automatically.', { exact: true }).waitFor();
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
         await view.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
           state: width === 390 ? 'hidden' : 'visible',
         });
-        await plantuml.getByText('Found Java executable automatically.', { exact: true }).waitFor();
+        await plantuml.getByText('Found automatically.', { exact: true }).waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         await capture(page, `GB2-C1S8YM-discovery-${index}-${width}`);
       }
@@ -5278,28 +5282,24 @@ test(
     };
     const format = (dialog, id) => dialog.locator(`[data-renderer-format="${id}"]`);
 
-    // No renderer: the dialog says which variable to set and that formats need one.
-    await withWorkbench(async (page, url) => {
+    const field = (scope, label) => scope.getByRole('textbox', { name: label, exact: true });
+    const commit = async (input, value) => {
+      await input.fill(value);
+      await input.press('Enter');
+    };
+    const savedPlugins = async (settings) =>
+      JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8').catch(() => '{}')).plugins;
+
+    // No renderer: a Renderer Path field replaces the variable instructions (GB2-8YY3TM, GB2-CTHYR6).
+    await withWorkbench(async (page, url, _paths, settings) => {
       const dialog = await open(page, url);
-      await dialog.getByText('No Renderer Configured', { exact: true }).waitFor();
-      // GB2-SWK512: the plain sentence leads; the variable name is one press away.
-      await dialog
-        .getByText(
-          'Graphviz and Mermaid previews are built in. Other diagram formats open as source until a trusted renderer is set up.',
-          { exact: true },
-        )
-        .waitFor();
-      assert.equal(
-        await dialog.getByText(/GLASSBOX_CONTENT_RENDERER/u).isVisible(),
-        false,
-        'the variable starts hidden',
-      );
-      await dialog.getByText('How to set this up', { exact: true }).first().click();
-      await dialog
-        .getByText('Set GLASSBOX_CONTENT_RENDERER to the absolute path of the tool, then restart Glassbox.', {
-          exact: true,
-        })
-        .waitFor();
+      const rendererPath = field(dialog, 'Renderer Path');
+      await rendererPath.waitFor();
+      assert.equal(await rendererPath.inputValue(), '');
+      assert.equal(await rendererPath.isEditable(), true);
+      assert.equal(await dialog.getByText('How to set this up', { exact: true }).count(), 0);
+      assert.equal(await dialog.getByText('No Renderer Configured', { exact: true }).count(), 0);
+      assert.equal(await dialog.getByText(/GLASSBOX_/u).count(), 0, 'no environment variable is shown');
       await format(dialog, 'plantuml').getByText('Needs a Renderer', { exact: true }).waitFor();
       for (const id of ['graphviz', 'mermaid']) {
         await format(dialog, id).getByText('Built In', { exact: true }).waitFor();
@@ -5318,17 +5318,45 @@ test(
       assert.equal(guide.url(), plantumlGuide);
       await guide.close();
       await capture(page, 'renderers-none-1440');
+
+      // A relative path is refused on the field and keeps the person's text.
+      await commit(rendererPath, 'relative/renderer');
+      await dialog.getByText('Enter an absolute path.', { exact: true }).waitFor();
+      assert.equal(await rendererPath.inputValue(), 'relative/renderer');
+      assert.equal(await savedPlugins(settings), undefined);
+
+      // A saved adapter path applies without a restart, and clearing it returns to the built-in previews.
+      const adapter = join(
+        dirname(settings),
+        process.platform === 'win32' ? 'glassbox-render-local.exe' : 'glassbox-render-local',
+      );
+      await writeFile(adapter, 'synthetic adapter metadata');
+      await commit(rendererPath, adapter);
+      await dialog.getByText('Local Diagram Adapter', { exact: true }).waitFor();
+      assert.equal(await field(dialog, 'Renderer Path').inputValue(), adapter);
+      assert.deepEqual(await savedPlugins(settings), { renderer: adapter });
+      await format(dialog, 'mermaid')
+        .getByText(/^(Ready|Needs Setup)$/u)
+        .waitFor();
+      await capture(page, 'GB2-8YY3TM-saved-renderer-1440');
+      await commit(field(dialog, 'Renderer Path'), '');
+      await format(dialog, 'mermaid').getByText('Built In', { exact: true }).waitFor();
+      assert.equal(await savedPlugins(settings), undefined);
       await closeSettings(dialog);
       await openSetting(page, 'Plugins');
       await page.goBack();
       await dialog.waitFor({ state: 'hidden' });
     });
 
-    // A custom renderer owns its tools, so its formats are not checked.
+    // A custom renderer owns its tools, so its formats are not checked; its variable owns the path.
     await withWorkbench(
       async (page, url) => {
         const dialog = await open(page, url);
         await dialog.getByText('Custom Renderer', { exact: true }).waitFor();
+        const rendererPath = field(dialog, 'Renderer Path');
+        assert.equal(await rendererPath.isEditable(), false);
+        assert.notEqual(await rendererPath.inputValue(), '');
+        await dialog.getByText('Using the path specified in GLASSBOX_CONTENT_RENDERER.', { exact: true }).waitFor();
         for (const id of ['graphviz', 'mermaid', 'plantuml']) {
           await format(dialog, id).getByText('Not Checked', { exact: true }).waitFor();
           assert.equal(await format(dialog, id).getByRole('link').count(), 0);
@@ -5343,6 +5371,7 @@ test(
       dot: join(scratch, 'dot'),
       java: join(scratch, 'java'),
       jar: join(scratch, 'plantuml.jar'),
+      mmdc: join(scratch, 'mmdc'),
     });
     await withWorkbench(
       async (page, url, _paths, settings) => {
@@ -5352,9 +5381,20 @@ test(
         await dialog.getByText('Built in. No setup needed.', { exact: true }).waitFor(); // GB2-18R1GY
         await format(dialog, 'graphviz').getByText('Ready', { exact: true }).waitFor();
         await format(dialog, 'mermaid').getByText('Needs Setup', { exact: true }).waitFor();
-        await format(dialog, 'mermaid').getByText('Mermaid CLI executable: not set up.', { exact: true }).waitFor();
-        const location = dialog.locator('summary').filter({ hasText: /^Location$/u });
-        const mermaidSetup = format(dialog, 'mermaid').getByText('How to set this up', { exact: true });
+        // Variables own their paths: read-only, naming the variable.
+        const dot = field(format(dialog, 'graphviz'), 'Graphviz dot executable');
+        assert.equal(await dot.inputValue(), tools(scratch).dot);
+        assert.equal(await dot.isEditable(), false);
+        await format(dialog, 'graphviz')
+          .getByText('Using the path specified in GLASSBOX_GRAPHVIZ_EXECUTABLE.', { exact: true })
+          .waitFor();
+        const mermaid = field(format(dialog, 'mermaid'), 'Mermaid CLI executable');
+        assert.equal(await mermaid.inputValue(), '');
+        assert.equal(await mermaid.isEditable(), true);
+        const jar = field(format(dialog, 'plantuml'), 'PlantUML jar');
+        assert.equal(await jar.inputValue(), tools(scratch).jar);
+        await format(dialog, 'plantuml').getByText('File not found.', { exact: true }).waitFor();
+        assert.equal(await dialog.getByText('How to set this up', { exact: true }).count(), 0);
         const homebrew = format(dialog, 'mermaid').getByText('Use Homebrew', { exact: true });
         const hasHomebrew = (await homebrew.count()) === 1;
         const checkAgain = dialog.locator('header').getByRole('button', { name: 'Check Again', exact: true });
@@ -5378,12 +5418,21 @@ test(
               const summaryBox = summary.getBoundingClientRect();
               return {
                 format: row?.getAttribute('data-renderer-format'),
-                label: label?.textContent?.trim(),
                 disclosure: summary.textContent?.trim(),
                 labelLeft: labelBox?.left,
                 labelWidth: labelBox?.width,
                 summaryLeft: summaryBox.left,
                 summaryWidth: summaryBox.width,
+              };
+            }),
+            // GB2-8YY3TM: every path field fits its row and starts on the row's text edge.
+            fields: Array.from(element.querySelectorAll('[data-plugin-path] input'), (input) => {
+              const row = input.closest('[data-component="content-item"]');
+              const label = row?.querySelector('strong') ?? input.closest('[data-plugin-path]')?.querySelector('label');
+              return {
+                input: input.getBoundingClientRect().toJSON(),
+                row: row?.getBoundingClientRect().toJSON(),
+                labelLeft: label?.getBoundingClientRect().left,
               };
             }),
           }));
@@ -5392,18 +5441,17 @@ test(
           assert.equal(geometry.scrollWidth, width, observed);
           assert.deepEqual(
             geometry.disclosures.map(({ format, disclosure }) => [format, disclosure]),
-            [
-              [null, 'Location'],
-              ...(hasHomebrew ? [['mermaid', 'Use Homebrew']] : []),
-              ['mermaid', 'How to set this up'],
-              ['plantuml', 'How to set this up'],
-            ],
+            hasHomebrew ? [['mermaid', 'Use Homebrew']] : [],
             observed,
           );
           // GB2-VNW790: the nested disclosure's leading edge aligns with the owning row text.
           for (const { labelLeft, labelWidth, summaryLeft, summaryWidth } of geometry.disclosures) {
             assert(labelWidth > 0 && summaryWidth > 0, `the rendered edges have width: ${observed}`);
             assert(Math.abs(labelLeft - summaryLeft) <= 1, `the disclosure has one content inset: ${observed}`);
+          }
+          assert.equal(geometry.fields.length, 5, observed);
+          for (const { input, row } of geometry.fields) {
+            assert(input.width > 0 && row && input.left >= row.left && input.right <= row.right, observed);
           }
           await capture(page, `GB2-W6XE14-guidance-${width}`);
         }
@@ -5419,45 +5467,28 @@ test(
           await page.emulateMedia({ colorScheme: 'light' });
           await page.setViewportSize({ width: 1440, height: 900 });
         }
-        // GB2-84X56Y: the native summary owns focus even when its title is nested.
-        await location.focus();
-        assert(await location.evaluate((summary) => summary === document.activeElement));
-        await page.keyboard.press('Enter');
-        await dialog.getByText(tools(scratch).adapter, { exact: true }).waitFor();
-        await mermaidSetup.click();
-        await format(dialog, 'mermaid')
-          .getByText('Set GLASSBOX_MERMAID_EXECUTABLE to the absolute path of the tool.', { exact: true })
-          .waitFor();
         const installMermaid = format(dialog, 'mermaid').getByRole('link', { name: 'Install Mermaid', exact: true });
         assert.equal(await installMermaid.getAttribute('href'), 'https://github.com/mermaid-js/mermaid-cli');
         if (hasHomebrew) {
           await homebrew.click();
           await format(dialog, 'mermaid').getByText('brew install mermaid-cli', { exact: true }).waitFor();
-          await location.click();
           await capture(page, 'GB2-W6XE14-homebrew-1440');
         }
-        await format(dialog, 'plantuml').getByText('PlantUML jar: file not found.', { exact: true }).waitFor();
-        await format(dialog, 'plantuml').getByText('How to set this up', { exact: true }).click();
-        const current = await format(dialog, 'plantuml')
-          .getByText(/^Currently /u)
-          .innerText();
-        assert.match(current, /plantuml\.jar$/u);
-        // Copy Path puts the path on the clipboard and says so.
-        const readable = process.env.GLASSBOX_BROWSER !== 'webkit';
-        if (readable) await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
-        await format(dialog, 'plantuml').getByRole('button', { name: 'Copy Path', exact: true }).click();
-        // WebKit refuses to grant clipboard access in automation, so it reports the failure in plain words.
-        await dialog.getByText(readable ? 'Path copied.' : /^(Path copied|Could not copy the path)\.$/u).waitFor();
-        if (readable) {
-          assert.equal(await page.evaluate(() => navigator.clipboard.readText()), current.replace(/^Currently /u, ''));
-        }
+        // Typing a path saves it on commit, and the row reads it back as ready.
+        await writeFile(tools(scratch).mmdc, 'synthetic executable metadata', { mode: 0o700 });
+        await commit(mermaid, tools(scratch).mmdc);
+        await format(dialog, 'mermaid').getByText('Ready', { exact: true }).waitFor();
+        assert.equal(
+          await field(format(dialog, 'mermaid'), 'Mermaid CLI executable').inputValue(),
+          tools(scratch).mmdc,
+        );
+        assert.deepEqual(await savedPlugins(settings), { mermaid: tools(scratch).mmdc });
         await capture(page, 'renderers-setup-1440');
-        // Installing the jar after launch is noticed by Check Again; a variable change would need a restart.
+        // Installing the jar after launch is noticed by Check Again.
         await writeFile(tools(scratch).jar, 'jar');
         await checkAgain.click();
         await format(dialog, 'plantuml').getByText('Ready', { exact: true }).waitFor();
-        await format(dialog, 'mermaid').getByText('Needs Setup', { exact: true }).waitFor();
-        await dialog.getByText(/A changed setting needs a restart/u).waitFor();
+        assert.equal(await dialog.getByText(/A changed setting needs a restart/u).count(), 0);
       },
       {
         environment: ({ scratch }) => {

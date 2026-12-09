@@ -126,7 +126,7 @@ fn router(
     let mark_launch = difftool.clone();
     let diagram_launch = difftool.clone();
     let renderer = diagrams::Renderers::from_environment(assets.is_some());
-    let browser_renderers = renderer.browser();
+    let report_renderer = renderer.clone();
     let selected_renderer = renderer.clone();
     let artifact_renderer = renderer.clone();
     let discussion_launch = difftool.clone();
@@ -165,8 +165,9 @@ fn router(
         )
         .route(
             "/api/v1/settings/renderers",
-            get(move || renderers::report(browser_renderers)),
+            get(move || renderers::report(report_renderer)),
         )
+        .route("/api/v1/settings/plugins/{key}", put(renderers::save_path))
         .route("/api/v1/feedback/storage", get(storage::usage))
         .route("/api/v1/feedback/storage/cleanup", post(storage::cleanup))
         .route(

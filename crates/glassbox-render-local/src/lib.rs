@@ -23,6 +23,25 @@ impl Tool {
         }
     }
 
+    /// The key a path for this tool is saved under in Settings > Plugins (GB2-8YY3TM).
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Graphviz => "graphviz",
+            Self::Mermaid => "mermaid",
+            Self::Java => "java",
+            Self::PlantumlJar => "plantuml_jar",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|tool| tool.id() == id)
+    }
+
+    /// Known installation locations only, ignoring any explicit setting.
+    pub fn detect(self) -> Location {
+        self.probe(None, || self.install_locations())
+    }
+
     pub fn locate(self) -> Location {
         self.probe(std::env::var_os(self.variable()).as_deref(), || {
             self.install_locations()
@@ -165,6 +184,15 @@ impl Location {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gb2_8yy3tm_tool_ids_round_trip_and_are_distinct() {
+        for tool in Tool::ALL {
+            assert_eq!(Tool::from_id(tool.id()), Some(tool));
+        }
+        assert_eq!(Tool::from_id("renderer"), None);
+        assert_eq!(Tool::from_id("PLANTUML_JAR"), None);
+    }
 
     #[test]
     fn discovery_uses_the_first_usable_absolute_candidate_without_using_path() {

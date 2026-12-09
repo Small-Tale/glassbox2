@@ -1,5 +1,6 @@
 //! Diagram sources and preview rendering for the local host.
 
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -9,6 +10,8 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use glassbox_model::{DifftoolInput, feedback::FeedbackId};
+use glassbox_render_local::Tool;
+use glassbox_settings::{PluginPaths, SettingsStore};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
@@ -20,6 +23,9 @@ const PROTOCOL_VERSION: u32 = 1;
 pub(crate) const MAX_SOURCE_BYTES: usize = 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const RENDER_TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const RENDERER_VARIABLE: &str = "GLASSBOX_CONTENT_RENDERER";
+/// The Settings key for the renderer path; tools use `Tool::id` (GB2-8YY3TM).
+pub(crate) const RENDERER_KEY: &str = "renderer";
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -40,13 +46,51 @@ impl DiagramFormat {
     }
 }
 
+/// An external renderer and the saved tool paths it receives as variables (GB2-8YY3TM).
 #[derive(Clone)]
-struct Renderer(PathBuf);
+struct Renderer {
+    program: PathBuf,
+    tools: Vec<(&'static str, String)>,
+}
 
+/// The renderer configuration the host started with. Paths saved in Settings > Plugins fill in
+/// what the environment leaves unset, re-read on each use so a saved change needs no restart.
 #[derive(Clone)]
 pub(crate) struct Renderers {
-    external: Option<Renderer>,
-    browser: BrowserRenderers,
+    assets: bool,
+    environment: Environment,
+}
+
+/// Non-empty renderer variables captured at start.
+#[derive(Clone, Default)]
+pub(crate) struct Environment {
+    pub(crate) renderer: Option<OsString>,
+    pub(crate) tools: Vec<(Tool, OsString)>,
+}
+
+impl Environment {
+    pub(crate) fn capture() -> Self {
+        Self {
+            renderer: setting(RENDERER_VARIABLE),
+            tools: Tool::ALL
+                .into_iter()
+                .filter_map(|tool| setting(tool.variable()).map(|value| (tool, value)))
+                .collect(),
+        }
+    }
+
+    pub(crate) fn tool(&self, tool: Tool) -> Option<&OsString> {
+        self.tools
+            .iter()
+            .find_map(|(candidate, value)| (*candidate == tool).then_some(value))
+    }
+}
+
+/// Paths saved in Settings > Plugins; an unreadable settings file counts as none saved.
+pub(crate) fn saved_paths() -> PluginPaths {
+    SettingsStore::for_current_user()
+        .and_then(|store| store.load_plugin_paths())
+        .unwrap_or_default()
 }
 
 #[derive(Clone, Copy, Default)]
@@ -65,52 +109,68 @@ impl BrowserRenderers {
     }
 }
 
-enum PreviewRenderer<'a> {
-    External(&'a Renderer),
+enum PreviewRenderer {
+    External(Renderer),
     Browser,
 }
 
-fn setting(name: &str) -> Option<std::ffi::OsString> {
+fn setting(name: &str) -> Option<OsString> {
     std::env::var_os(name).filter(|value| !value.is_empty())
 }
 
 impl Renderers {
     pub(crate) fn from_environment(assets: bool) -> Self {
-        let external = setting("GLASSBOX_CONTENT_RENDERER");
-        let browser = BrowserRenderers {
-            graphviz: assets
-                && external.is_none()
-                && setting("GLASSBOX_GRAPHVIZ_EXECUTABLE").is_none(),
-            mermaid: assets
-                && external.is_none()
-                && setting("GLASSBOX_MERMAID_EXECUTABLE").is_none(),
-        };
         Self {
-            external: external
-                .map(PathBuf::from)
-                .filter(|path| path.is_absolute())
-                .map(Renderer),
-            browser,
+            assets,
+            environment: Environment::capture(),
         }
     }
 
-    pub(crate) fn browser(&self) -> BrowserRenderers {
-        self.browser
+    pub(crate) fn environment(&self) -> &Environment {
+        &self.environment
+    }
+
+    /// The environment's renderer wins; otherwise the saved one. Either must be absolute.
+    fn external(&self, saved: &PluginPaths) -> Option<Renderer> {
+        let program = self
+            .environment
+            .renderer
+            .clone()
+            .or_else(|| saved.get(RENDERER_KEY).map(OsString::from))
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())?;
+        let tools = Tool::ALL
+            .into_iter()
+            .filter(|tool| self.environment.tool(*tool).is_none())
+            .filter_map(|tool| {
+                saved
+                    .get(tool.id())
+                    .map(|path| (tool.variable(), path.clone()))
+            })
+            .collect();
+        Some(Renderer { program, tools })
+    }
+
+    /// Which formats the built-in Worker renders now. Any configured renderer, usable or not,
+    /// replaces the built-in previews, as does an explicit tool variable.
+    pub(crate) fn browser(&self, saved: &PluginPaths) -> BrowserRenderers {
+        let configured = self.environment.renderer.is_some() || saved.contains_key(RENDERER_KEY);
+        BrowserRenderers {
+            graphviz: self.assets && !configured && self.environment.tool(Tool::Graphviz).is_none(),
+            mermaid: self.assets && !configured && self.environment.tool(Tool::Mermaid).is_none(),
+        }
     }
 
     pub(crate) fn can_preview(&self, path: &Path) -> bool {
         DiagramFormat::for_path(path).is_some_and(|format| self.for_format(format).is_some())
     }
 
-    fn for_format(&self, format: DiagramFormat) -> Option<PreviewRenderer<'_>> {
-        self.external
-            .as_ref()
+    fn for_format(&self, format: DiagramFormat) -> Option<PreviewRenderer> {
+        let saved = saved_paths();
+        let browser = self.browser(&saved);
+        self.external(&saved)
             .map(PreviewRenderer::External)
-            .or_else(|| {
-                self.browser
-                    .supports(format)
-                    .then_some(PreviewRenderer::Browser)
-            })
+            .or_else(|| browser.supports(format).then_some(PreviewRenderer::Browser))
     }
 }
 
@@ -167,7 +227,8 @@ impl Renderer {
     }
 
     async fn exchange(&self, request: &[u8]) -> io::Result<Reply> {
-        let mut child = Command::new(&self.0)
+        let mut child = Command::new(&self.program)
+            .envs(self.tools.iter().map(|(variable, path)| (*variable, path)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

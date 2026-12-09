@@ -24,26 +24,47 @@ installing the CLI with Node.js and its browser dependency. Use the
 [PlantUML quick start](https://plantuml.com/starting) for Java and the JAR.
 On macOS, Glassbox offers optional Homebrew commands for Graphviz and Mermaid
 when Homebrew is in a standard installation location (`GB2-W6XE14`). Copy a
-command to run it yourself. Use the setup disclosure for explicit paths.
+command to run it yourself.
 
-| Renderer              | What it shows                                                                                                                                                                                                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Not configured        | Graphviz and Mermaid read **Built In** when the host serves the Workbench and their matching executable is unset. PlantUML reads **Needs a Renderer**. Set `GLASSBOX_CONTENT_RENDERER` to the absolute path of a trusted executable and restart to use an external renderer. |
-| Not found             | The configured path is not an absolute path to a file. Fix it and restart.                                                                                                                                                                                                   |
-| Local diagram adapter | Each format is **Ready** or **Needs Setup**, with each missing requirement named: the variable to set, whether it is unset, relative or points to no file, and where to install the tool.                                                                                    |
-| Custom renderer       | The host cannot tell which formats it supports, so each reads **Not Checked**; every render reports its own failure.                                                                                                                                                         |
+### Choosing paths
 
-The report reads the host's environment and checks the paths, and runs nothing. The **Check Again** refresh icon
-in the dialog header re-reads the paths to find tools installed since Glassbox started. If you change an environment
-variable, restart Glassbox so the host reads the new value. Glassbox never installs, approves or runs a tool from the dialog: installation and
+Each path has a field in Plugins (`GB2-8YY3TM`): **Renderer Path**, and, while the local adapter is in
+use, one field per tool (the Graphviz dot executable, the Mermaid CLI executable, the Java executable and
+the PlantUML jar). Type an absolute path and press Enter or leave the field to save it in the Glassbox
+settings file; clear the field to remove it. A saved path takes effect immediately, with no restart, and a
+relative path is refused. A path found automatically appears as the field's placeholder with **Found
+automatically**; typing a path overrides it.
+
+Glassbox uses the first of these that exists for each path:
+
+1. The environment variable the host started with. Its field is read-only and says **Using the path
+   specified in** that variable.
+2. The path saved in Plugins.
+3. For tools only, automatic detection (see [Local adapter](#local-adapter)).
+
+The settings view does not explain the variables, which are documented below. When Glassbox starts the
+renderer, it passes each saved tool path as that tool's variable unless the environment already sets it.
+
+| Renderer              | What it shows                                                                                                                                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Not configured        | Graphviz and Mermaid read **Built In** when the host serves the Workbench and their matching executable is unset. PlantUML reads **Needs a Renderer**. Enter a trusted executable in **Renderer Path**, or set `GLASSBOX_CONTENT_RENDERER` before starting the host, to use an external renderer. |
+| Not found             | The renderer path is not an absolute path to a file; its field says **File not found.** Fix the path.                                                                                                                                                                                             |
+| Local diagram adapter | Each format is **Ready** or **Needs Setup**, with a path field for each tool that says whether it is found, needs an absolute path or points to no file, and links to where to install the tool.                                                                                                  |
+| Custom renderer       | The host cannot tell which formats it supports, so each reads **Not Checked**; every render reports its own failure.                                                                                                                                                                              |
+
+The report reads the host's environment and the saved paths and checks the paths, and runs nothing. The **Check Again**
+refresh icon in the dialog header re-reads the paths to find tools installed since Glassbox started. If you change an
+environment variable, restart Glassbox so the host reads the new value; a path saved in Plugins needs no restart.
+Saving uses `PUT /api/v1/settings/plugins/{key}` with `{"path": "/absolute/path"}` or `{"path": null}`, where
+`key` is `renderer`, `graphviz`, `mermaid`, `java` or `plantuml_jar`. Glassbox never installs, approves or runs a tool from the dialog: installation and
 trust stay with whoever starts the host. Readiness means the configured file exists, not that it renders, so a real
 render failure still falls back to source and is reported where it happens. The host serves the report at
 `GET /api/v1/settings/renderers`.
 
 ## External renderer contract
 
-Set `GLASSBOX_CONTENT_RENDERER` to the absolute path of a trusted executable
-before starting the Glassbox host. The executable runs with the host user's
+Enter the absolute path of a trusted executable in **Renderer Path**, or set
+`GLASSBOX_CONTENT_RENDERER` to it before starting the Glassbox host. The executable runs with the host user's
 permissions. The host sends one UTF-8 JSON object to stdin and closes stdin.
 The executable writes a single reply to stdout and exits. Format IDs are
 `graphviz`, `mermaid`, and `plantuml`.
@@ -80,9 +101,9 @@ attachment fallback.
 ## Local adapter
 
 Build the optional adapter with
-`cargo build --locked -p glassbox-render-local`. Point
-`GLASSBOX_CONTENT_RENDERER` at the resulting executable in `target/debug`
-(`.exe` on Windows). The adapter checks explicit paths first, then known absolute installation
+`cargo build --locked -p glassbox-render-local`. Enter the resulting executable in
+`target/debug` (`.exe` on Windows) as the **Renderer Path**, or point
+`GLASSBOX_CONTENT_RENDERER` at it. The adapter checks explicit paths first, then known absolute installation
 locations (`GB2-C1S8YM`). An empty or invalid explicit setting prevents
 automatic lookup for that requirement. Discovery does not use the review
 directory or search PATH. For Java it uses an absolute JAVA_HOME when one

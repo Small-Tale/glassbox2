@@ -66,7 +66,9 @@ impl RunningServer {
             .env("GLASSBOX_AI_TOOL_PATH", "")
             .env_remove("GLASSBOX_CONTENT_RENDERER")
             .env_remove("GLASSBOX_MERMAID_EXECUTABLE")
-            .env_remove("GLASSBOX_GRAPHVIZ_EXECUTABLE");
+            .env_remove("GLASSBOX_GRAPHVIZ_EXECUTABLE")
+            .env_remove("GLASSBOX_JAVA_EXECUTABLE")
+            .env_remove("GLASSBOX_PLANTUML_JAR");
         for (key, value) in environment {
             command.env(key, value);
         }
@@ -946,6 +948,174 @@ fn renders_selected_diagrams_and_falls_back_for_attached_sources() {
             "HTTP/1.1 422 Unprocessable Entity"
         );
     }
+}
+
+#[test]
+fn gb2_8yy3tm_plugin_paths_saved_in_settings_render_and_environment_variables_win() {
+    use serde_json::{Value, json};
+
+    let scratch = tempfile::tempdir().unwrap();
+    // Named like the bundled adapter so the report lists each format's tools.
+    let program = scratch.path().join(format!(
+        "glassbox-render-local{}",
+        std::env::consts::EXE_SUFFIX
+    ));
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/diagram_renderer.rs");
+    let compiler = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    let compile = Command::new(compiler)
+        .arg(fixture)
+        .arg("-o")
+        .arg(&program)
+        .output()
+        .unwrap();
+    assert!(
+        compile.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compile.stderr)
+    );
+    let java = scratch.path().join("saved-java");
+    std::fs::write(&java, b"java").unwrap();
+    let assets = scratch.path().join("assets");
+    std::fs::create_dir_all(assets.join("ux-demo")).unwrap();
+    std::fs::write(assets.join("index.html"), "").unwrap();
+    std::fs::write(assets.join("ux-demo/index.html"), "").unwrap();
+    let settings = scratch.path().join("settings");
+    let send = |address: SocketAddr, method: &str, endpoint: &str, input: Value| {
+        let response = exchange(
+            address,
+            method,
+            endpoint,
+            &address.to_string(),
+            "Content-Type: application/json\r\n",
+            &input.to_string(),
+        );
+        let (head, body) = response.split_once("\r\n\r\n").unwrap();
+        (
+            head.lines().next().unwrap().to_owned(),
+            serde_json::from_str::<Value>(body).unwrap_or_else(|_| json!(body)),
+        )
+    };
+    let readiness = |address: SocketAddr| {
+        let response = get(address, "/api/v1/settings/renderers");
+        serde_json::from_str::<Value>(response.split_once("\r\n\r\n").unwrap().1).unwrap()
+    };
+    let format = |report: &Value, id: &str| {
+        report["formats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|format| format["id"] == id)
+            .unwrap()
+            .clone()
+    };
+    let before = scratch.path().join("before.puml");
+    let after = scratch.path().join("after.puml");
+    std::fs::write(&before, "old diagram\n").unwrap();
+    std::fs::write(&after, "new diagram\n").unwrap();
+    let selection = json!({"source":{"kind":"paths","before":before,"after":after},"index":0,"path":"after.puml"});
+    let render = |address: SocketAddr| {
+        let (status, file) = send(address, "POST", "/api/v1/review/file", selection.clone());
+        assert_eq!(status, "HTTP/1.1 200 OK", "{file}");
+        let mut input = selection.clone();
+        input["revision"] = file["revision"].clone();
+        let (status, rendered) = send(address, "POST", "/api/v1/review/diagram", input);
+        assert_eq!(status, "HTTP/1.1 200 OK", "{rendered}");
+        rendered["after"].as_str().unwrap().to_owned()
+    };
+
+    let (_host, address) =
+        RunningServer::start_in_environment(Some(&assets), &[], Some(&settings), &[]);
+    let report = readiness(address);
+    assert_eq!(report["renderer"]["state"], "not_configured");
+    assert_eq!(report["renderer"]["source"], "none");
+    assert_eq!(report["renderer"]["key"], "renderer");
+    assert_eq!(format(&report, "mermaid")["state"], "builtin");
+    let route = "/api/v1/settings/plugins/renderer";
+    assert_eq!(
+        send(address, "PUT", route, json!({"path":"relative/renderer"})),
+        (
+            "HTTP/1.1 400 Bad Request".to_owned(),
+            json!("Enter an absolute path.")
+        )
+    );
+    assert_eq!(
+        send(
+            address,
+            "PUT",
+            "/api/v1/settings/plugins/GLASSBOX_CONTENT_RENDERER",
+            json!({"path":null})
+        )
+        .0,
+        "HTTP/1.1 400 Bad Request"
+    );
+
+    // A saved renderer applies without a restart, and the saved Java path reaches it as its variable.
+    assert_eq!(
+        send(address, "PUT", route, json!({"path":program})).0,
+        "HTTP/1.1 204 No Content"
+    );
+    assert_eq!(
+        send(
+            address,
+            "PUT",
+            "/api/v1/settings/plugins/java",
+            json!({"path":java})
+        )
+        .0,
+        "HTTP/1.1 204 No Content"
+    );
+    let report = readiness(address);
+    assert_eq!(report["renderer"]["state"], "local");
+    assert_eq!(report["renderer"]["source"], "settings");
+    assert_eq!(report["renderer"]["path"], json!(program));
+    assert_ne!(format(&report, "mermaid")["state"], "builtin");
+    let plantuml = format(&report, "plantuml");
+    let saved_java = plantuml["requirements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|requirement| requirement["key"] == "java")
+        .unwrap();
+    assert_eq!(saved_java["source"], "settings");
+    assert_eq!(saved_java["state"], "ok");
+    assert_eq!(saved_java["path"], json!(java));
+    let java_text = java.to_string_lossy().replace('\\', "/");
+    assert!(render(address).contains(&format!("java:{java_text}")));
+
+    // Variables the host started with win over saved paths.
+    let variable_java = scratch.path().join("variable-java");
+    std::fs::write(&variable_java, b"java").unwrap();
+    let (_launched, launched) = RunningServer::start_in_environment(
+        Some(&assets),
+        &[],
+        Some(&settings),
+        &[
+            ("GLASSBOX_CONTENT_RENDERER", program.as_os_str()),
+            ("GLASSBOX_JAVA_EXECUTABLE", variable_java.as_os_str()),
+        ],
+    );
+    let report = readiness(launched);
+    assert_eq!(report["renderer"]["source"], "environment");
+    let variable = format(&report, "plantuml")["requirements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|requirement| requirement["key"] == "java")
+        .unwrap()
+        .clone();
+    assert_eq!(variable["source"], "environment");
+    assert_eq!(variable["variable"], "GLASSBOX_JAVA_EXECUTABLE");
+    let variable_text = variable_java.to_string_lossy().replace('\\', "/");
+    assert!(render(launched).contains(&format!("java:{variable_text}")));
+
+    // Clearing the saved renderer returns to the built-in previews.
+    assert_eq!(
+        send(address, "PUT", route, json!({"path":""})).0,
+        "HTTP/1.1 204 No Content"
+    );
+    let report = readiness(address);
+    assert_eq!(report["renderer"]["state"], "not_configured");
+    assert_eq!(format(&report, "mermaid")["state"], "builtin");
 }
 
 #[test]
