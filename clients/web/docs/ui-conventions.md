@@ -183,7 +183,7 @@ pages).
 - **Unchanged-line controls are Kerf `Button`s in a `Row`** (`HS2-DZ8ZR6`): compact, plain, with a chevron icon and a
   title-case label that names the count. Failures are an alert `StateBanner`. Their only application CSS spans the
   grid and returns the interface font inside the diff's monospace face (`context-expander.css`).
-- **Diagram Renderers** (`HS2-Q9TXER`) shows the existing readiness information in its Settings section.
+- **Plugins** (`HS2-Q9TXER`, renamed from Diagram Renderers in `GB2-GDQG2Y`) shows the existing readiness information in its Settings section.
   Use a `StateBanner` for errors and transparent `ContentItem` rows with readiness text and embedded disclosures
   (`GB2-VNW790`). The header has the Check Again refresh icon (`GB2-XQPTPS`).
 - **Review progress is a Kerf `ProgressBar` and a pressed `ToolbarButton`** (`HS2-FTEQVQ`): "Files Reviewed" with a short "1 of 12"

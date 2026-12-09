@@ -141,7 +141,7 @@ export const flowScenes = [
     evidence('status', matchText('No Renderer Configured'), [
       key('Escape'),
       button('Settings'),
-      button('Diagram Renderers'),
+      button('Plugins'),
       button('Check Again'),
     ]),
   ]),

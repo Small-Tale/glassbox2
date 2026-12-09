@@ -126,7 +126,7 @@ const states = [
 
 export function RendererDialogDemo() {
   return (
-    <CatalogExampleStack label="Diagram Renderers" rootAttributes={{ 'data-demo': 'renderer-dialog' }}>
+    <CatalogExampleStack label="Plugins" rootAttributes={{ 'data-demo': 'renderer-dialog' }}>
       {states.map(({ id, label, state }) => (
         <CatalogExample label={label} viewport={{ width: 'full' }}>
           <RendererDialog id={id} state={state} embedded />

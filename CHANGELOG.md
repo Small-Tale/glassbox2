@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Rename the Diagram Renderers settings section to Plugins (GB2-GDQG2Y).
 - Save each AI Settings change as you make it; the Save and Cancel buttons are gone (GB2-F9EGVV).
 - Select every Code Guidance topic by default until you save a selection (GB2-4Y32Y4).
 - Detect installed AI tools such as Claude Code without launch configuration, including from the desktop app, and use Claude Code by default until you choose a provider. `GLASSBOX_AI_TRUSTED_PROVIDERS` is no longer needed (`GB2-NH3MXH`).

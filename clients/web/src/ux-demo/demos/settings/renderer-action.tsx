@@ -15,11 +15,11 @@ export function RendererActionDemo() {
       {focusedExamples({
         populated: (
           <>
-            <Toolbar label="Diagram Renderers" trailing={<RendererAction id={id} />} />
+            <Toolbar label="Plugins" trailing={<RendererAction id={id} />} />
             <Text role="status">{activated.value ? 'Open action dispatched.' : 'Ready.'}</Text>
           </>
         ),
-        overflow: <Toolbar label="Diagram Renderers" trailing={<RendererAction id={id} />} />,
+        overflow: <Toolbar label="Plugins" trailing={<RendererAction id={id} />} />,
         viewport: { width: 'compact' },
       })}
       {resetDemo(id)}

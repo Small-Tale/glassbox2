@@ -1359,7 +1359,7 @@
     },
     {
       "id": "renderer-dialog",
-      "name": "Diagram Renderers",
+      "name": "Plugins",
       "kind": "component",
       "purpose": "Show whether the diagram renderer and each format's tools are ready, and what to set when one is missing.",
       "source": "src/components/settings/renderer-dialog.tsx",

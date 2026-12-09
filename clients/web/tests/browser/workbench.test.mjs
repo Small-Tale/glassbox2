@@ -2291,7 +2291,7 @@ test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review s
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
     await settings.waitFor();
     await review.getByRole('button', { name: 'Share Feedback', exact: true }).waitFor();
-    for (const name of ['General', 'AI Settings', 'Diagram Renderers', 'Review Storage']) {
+    for (const name of ['General', 'AI Settings', 'Plugins', 'Review Storage']) {
       assert.equal(await review.getByRole('button', { name, exact: true }).count(), 0, name);
     }
     await page.getByRole('button', { name: 'Choose Comparison', exact: true }).click();
@@ -2362,9 +2362,9 @@ test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review s
         await menu.waitFor({ state: 'hidden' });
         await view.getByRole('button', { name: 'Show Settings Categories', exact: true }).click();
         await nav.waitFor();
-        await nav.getByRole('button', { name: 'Diagram Renderers', exact: true }).click();
+        await nav.getByRole('button', { name: 'Plugins', exact: true }).click();
         await nav.waitFor({ state: 'hidden' });
-        await view.getByRole('heading', { name: 'Diagram Renderers', exact: true }).waitFor();
+        await view.getByRole('heading', { name: 'Plugins', exact: true }).waitFor();
       }
       if (width === 390) await openSetting(page, 'AI Settings');
     }
@@ -2428,7 +2428,7 @@ test('GB2-8S6WPV General keeps Appearance reachable through Settings and existin
       await page.setViewportSize({ width, height: 900 });
       if (width === 390) {
         await nav.waitFor({ state: 'hidden' });
-        await openSetting(page, 'Diagram Renderers');
+        await openSetting(page, 'Plugins');
         await openSetting(page, 'General');
         await nav.waitFor({ state: 'hidden' });
       }
@@ -5220,7 +5220,7 @@ test('GB2-C1S8YM the local adapter notices installed Java without searching PATH
       const java = join(home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
       await page.goto(url);
       await cancelInitialSource(page);
-      const view = await openSetting(page, 'Diagram Renderers');
+      const view = await openSetting(page, 'Plugins');
       const plantuml = view.locator('[data-renderer-format="plantuml"]');
       await plantuml.getByText('Needs Setup', { exact: true }).waitFor();
       await writeFile(java, 'synthetic executable metadata', { mode: 0o700 });
@@ -5264,7 +5264,7 @@ test('GB2-C1S8YM the local adapter notices installed Java without searching PATH
   );
 });
 
-// HS2-Q9TXER: the Diagram Renderers settings page reports what the host can render with and what is missing.
+// HS2-Q9TXER: the Plugins settings page reports what the host can render with and what is missing.
 test(
   'HS2-Q9TXER shows renderer readiness, guides setup and notices a tool installed since launch',
   {
@@ -5274,7 +5274,7 @@ test(
     const open = async (page, url) => {
       await page.goto(url);
       await cancelInitialSource(page);
-      return openSetting(page, 'Diagram Renderers');
+      return openSetting(page, 'Plugins');
     };
     const format = (dialog, id) => dialog.locator(`[data-renderer-format="${id}"]`);
 
@@ -5319,7 +5319,7 @@ test(
       await guide.close();
       await capture(page, 'renderers-none-1440');
       await closeSettings(dialog);
-      await openSetting(page, 'Diagram Renderers');
+      await openSetting(page, 'Plugins');
       await page.goBack();
       await dialog.waitFor({ state: 'hidden' });
     });

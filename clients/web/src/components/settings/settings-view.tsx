@@ -17,7 +17,8 @@ export { wireSettingsView } from './settings-view-state.js';
 const categories = [
   { value: 'general', label: 'General', icon: SlidersHorizontal, glyph: 'sliders-horizontal' },
   { value: 'ai', label: 'AI Settings', icon: Bot, glyph: 'bot' },
-  { value: 'renderers', label: 'Diagram Renderers', icon: PlugZap, glyph: 'plug-zap' },
+  // GB2-GDQG2Y: named for every plugin type, though diagram renderers are the only one today.
+  { value: 'renderers', label: 'Plugins', icon: PlugZap, glyph: 'plug-zap' },
   { value: 'storage', label: 'Review Storage', icon: HardDrive, glyph: 'hard-drive' },
 ] as const;
 

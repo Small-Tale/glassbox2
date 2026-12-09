@@ -59,8 +59,8 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
       {readiness === null ? (
         <EmptyState
           busy={loading}
-          title={loading ? 'Checking Renderers' : 'Renderers Unavailable'}
-          detail={loading ? undefined : 'Renderer readiness could not be read.'}
+          title={loading ? 'Checking Plugins' : 'Plugins Unavailable'}
+          detail={loading ? undefined : 'Plugin readiness could not be read.'}
         />
       ) : (
         <>
@@ -148,7 +148,7 @@ export function RendererDialog({
     <DialogSurface
       id={id}
       className="diagram-renderers"
-      label="Diagram Renderers"
+      label="Plugins"
       presentation={embedded ? 'embedded' : device.value.compact ? 'fullscreen' : 'modal'}
       preferredWidth={px(580)}
       bodyInset="none"

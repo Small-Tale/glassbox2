@@ -4,11 +4,11 @@ import { PlugZap } from 'lucide';
 
 export function RendererAction({ id }: { id: string }) {
   return (
-    <ToolbarControlGroup label="Diagram Renderers" appearance="borderless" content="icon" single>
+    <ToolbarControlGroup label="Plugins" appearance="borderless" content="icon" single>
       <ToolbarButton
         action={`${id}:open`}
-        ariaLabel="Diagram Renderers"
-        title="Diagram Renderers"
+        ariaLabel="Plugins"
+        title="Plugins"
         icon={<LucideIcon icon={PlugZap} name="plug-zap" />}
       />
     </ToolbarControlGroup>

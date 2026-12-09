@@ -14,7 +14,7 @@ into the workbench document.
 
 ## Renderer readiness
 
-Choose **Diagram Renderers** (the plug icon beside Review Storage) to see what the host can render with
+Choose **Plugins** (the plug icon beside Review Storage) to see what the host can render with
 (`HS2-Q9TXER`). The dialog reports the renderer, then each format.
 
 Missing formats link to the upstream installation guide. Graphviz offers
@@ -90,7 +90,7 @@ is set. On macOS it
 checks the standard Homebrew prefixes. On Linux it checks system binary
 directories and the system PlantUML JAR locations. On Windows it checks
 installed Graphviz and PlantUML locations under Program Files and the
-per-user npm command location for Mermaid. Diagram Renderers distinguishes
+per-user npm command location for Mermaid. Plugins distinguishes
 automatically found tools from explicit paths, using the same checks as
 rendering.
 
