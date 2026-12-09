@@ -1,3 +1,5 @@
+mod common;
+
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -86,6 +88,8 @@ async fn outlines_each_side_of_a_changed_file_and_refuses_what_it_cannot() -> io
         "class Fresh:\n    def run(self): ...\n",
     )?;
     git(root, &["add", "-N", "fresh.py"]);
+
+    common::isolated_home();
 
     let host = LocalHost::start(None).await?;
     let source = json!({"kind": "git", "directory": root, "mode": {"kind": "working_tree"}});
@@ -198,6 +202,7 @@ async fn a_source_file_over_the_size_limit_is_unavailable() -> io::Result<()> {
     git(root, &["add", "."]);
     git(root, &["commit", "-qm", "base"]);
     fs::write(root.join("big.rs"), "fn big() {}\n".repeat(30_000))?;
+    common::isolated_home();
     let host = LocalHost::start(None).await?;
     let source = json!({"kind": "git", "directory": root, "mode": {"kind": "working_tree"}});
     let selection = json!({"source": source, "path": "big.rs", "index": 0});

@@ -1,3 +1,5 @@
+mod common;
+
 use std::process::Command;
 use std::{fs, io};
 
@@ -38,6 +40,7 @@ async fn a_missing_repository_path_can_be_corrected() -> io::Result<()> {
         "directory": directory,
         "mode": {"kind": "working_tree"},
     });
+    common::isolated_home();
     let host = LocalHost::start(None).await?;
 
     let (status, message) = post(&host, "files", source.clone()).await;
@@ -75,6 +78,7 @@ async fn serves_only_the_selected_media_revision() -> io::Result<()> {
     let new_svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>"#;
     fs::write(&before, old_svg)?;
     fs::write(&after, new_svg)?;
+    common::isolated_home();
     let host = LocalHost::start(None).await?;
     let mut selection = json!({
         "source": {"kind": "paths", "before": before, "after": after},
@@ -155,6 +159,7 @@ async fn reads_git_path_and_difftool_sources_through_the_real_host() -> io::Resu
         .current_dir(&repo)
         .status()?;
     assert!(git.success());
+    common::isolated_home();
     let host = LocalHost::start_with_difftool(
         None,
         Some(DifftoolInput {
@@ -285,6 +290,8 @@ async fn gb2_gpzfm8_selection_reads_current_git_content_and_rejects_a_stale_path
         original.replace("three", "working") + "eight\n",
     )?;
 
+    common::isolated_home();
+
     let host = LocalHost::start(None).await?;
     let source = |kind| json!({"kind":"git", "directory":repo.path(), "mode":{"kind":kind}});
     let selection = |kind, path| json!({"source":source(kind), "index":0, "path":path});
@@ -328,6 +335,7 @@ async fn serves_bounded_unchanged_lines_for_the_displayed_revision() -> io::Resu
     changed[14] = "changed 15".into();
     let tail = changed.join("\n");
     fs::write(&after, &tail)?;
+    common::isolated_home();
     let host = LocalHost::start(None).await?;
     let selection = json!({
         "source": {"kind": "paths", "before": before, "after": after},
