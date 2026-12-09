@@ -197,6 +197,11 @@ test('GB2-JKAS6E the Settings View catalog selects categories and returns to its
     await open.waitFor();
     await open.click();
     await specimen.getByText('Appearance', { exact: true }).waitFor();
+    // GB2-P01R0D: opening moves focus to the Settings toggle a frame later; a key press that straddles that move never
+    // activates Inline, so press only once focus has arrived.
+    await page.waitForFunction(() =>
+      document.activeElement?.matches('[data-demo="settings-view"] [data-action="settings:open"]'),
+    );
     assert(await specimen.getByRole('button', { name: 'Wrap', exact: true }).isDisabled());
     await specimen.getByRole('button', { name: 'Inline', exact: true }).press('Space');
     await open.waitFor();
