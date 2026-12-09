@@ -5714,7 +5714,8 @@ test('GB2-CZRG57 keeps a long drag selection in a windowed diff', { timeout: 180
     }
     const box = await diff.boundingBox();
     assert(from !== null && box !== null, 'line 4 settles in place');
-    await page.mouse.move(from.x + 4, from.y + from.height / 2);
+    // Press at the left edge of the first glyph: with narrower CI fonts a press 4px in lands after the "i".
+    await page.mouse.move(from.x + 1, from.y + from.height / 2);
     await page.mouse.down();
     const pressed = await page.evaluate(() => ({
       text: getSelection().anchorNode?.parentElement?.closest('.diff-cell')?.textContent ?? '',
