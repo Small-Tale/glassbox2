@@ -54,6 +54,18 @@ in the same repository, are separate reviews. The client runs in the foreground
 and the wrapper reports client failures. It defaults to real directory copies;
 Git's other flags, such as `--symlinks`, can override that.
 
+`--no-index` compares two paths outside Git, as `git diff --no-index` does,
+for example `glassbox-cli --no-index /tmp/empty src` (`GB2-KQ2651`). Git
+refuses directory mode with `--no-index`, so the wrapper asks Git for one
+launch per changed file instead and, without prompting, groups those launches
+into one review the way the registered default does (below). Each file is
+named by its path under the compared folder, so an empty folder against a
+populated one lists every file. Two files open as one pair. Like
+`git diff --no-index`, the command exits 1 when the paths differ; a client
+failure stops Git with its own error. Passing `--dir-diff` with `--no-index`
+gets Git's refusal. Git also uses `--no-index` on its own when a path lies
+outside the repository; that case still fails (`GB2-AK3EMN`).
+
 Plain `git difftool` with the registered default also opens one review per run
 (`GB2-FXJSSM`), although Git starts the tool once per file and deletes each
 file's temporary inputs when the tool returns. Git numbers the files of a run

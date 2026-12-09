@@ -81,15 +81,18 @@ fn main() {
     if before.is_dir() {
         assert!(after.is_dir());
         // Every changed file, in the order Git lists it: path, then both sides.
+        // An added or deleted file exists on one side only (GB2-KQ2651), so list both trees.
         let mut files = Vec::new();
-        let mut stack = vec![PathBuf::new()];
-        while let Some(dir) = stack.pop() {
-            for entry in fs::read_dir(after.join(&dir)).unwrap() {
-                let relative = dir.join(entry.unwrap().file_name());
-                if after.join(&relative).is_dir() {
-                    stack.push(relative);
-                } else {
-                    files.push(relative);
+        for side in [&before, &after] {
+            let mut stack = vec![PathBuf::new()];
+            while let Some(dir) = stack.pop() {
+                for entry in fs::read_dir(side.join(&dir)).unwrap() {
+                    let relative = dir.join(entry.unwrap().file_name());
+                    if side.join(&relative).is_dir() {
+                        stack.push(relative);
+                    } else if !files.contains(&relative) {
+                        files.push(relative);
+                    }
                 }
             }
         }
@@ -99,19 +102,20 @@ fn main() {
         for file in &files {
             // Record forward slashes so the same expectation holds on Windows.
             writeln!(record, "{}", file.to_string_lossy().replace('\\', "/")).unwrap();
-            record.write_all(&fs::read(before.join(file)).unwrap()).unwrap();
-            record.write_all(&fs::read(after.join(file)).unwrap()).unwrap();
+            record.write_all(&fs::read(before.join(file)).unwrap_or_default()).unwrap();
+            record.write_all(&fs::read(after.join(file)).unwrap_or_default()).unwrap();
         }
         let target = std::path::Path::new("sub folder/a & b.txt");
         if files.iter().any(|file| file == target) {
             output.set_extension("directory");
             fs::write(output, [
-                fs::read(before.join(target)).unwrap(),
-                fs::read(after.join(target)).unwrap(),
+                fs::read(before.join(target)).unwrap_or_default(),
+                fs::read(after.join(target)).unwrap_or_default(),
             ].concat()).unwrap();
         }
     } else {
-        unreachable!("the wrapper always asks Git for directory mode");
+        // Two files compared with --no-index open as a pair (GB2-KQ2651).
+        fs::write(output, [fs::read(&before).unwrap(), fs::read(&after).unwrap()].concat()).unwrap();
     }
     if env::var_os("DIFFTOOL_TEST_FAIL").is_some() {
         std::process::exit(7);
@@ -329,4 +333,83 @@ fn one_invocation_is_one_launch_with_every_file_in_order_and_runs_stay_separate(
     // A second invocation is its own review.
     run();
     assert_eq!(fs::read_to_string(&launches).unwrap().lines().count(), 2);
+}
+
+#[test]
+fn no_index_compares_two_paths_in_one_launch() {
+    // GB2-KQ2651: Git refuses --dir-diff with --no-index, so the wrapper groups Git's per-file launches instead.
+    let scratch = tempfile::tempdir().unwrap();
+    let work = scratch.path().join("work");
+    let write = |path: &str, text: &str| {
+        let path = work.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    fs::create_dir_all(work.join("empty")).unwrap();
+    write("src/top.txt", "top\n");
+    write("src/sub folder/a & b.txt", "nested\n");
+    write("old/same.txt", "same\n");
+    write("old/sub/mod.txt", "before\n");
+    write("old/gone.txt", "removed\n");
+    write("new/same.txt", "same\n");
+    write("new/sub/mod.txt", "after\n");
+    write("new/sub/added.txt", "added\n");
+    write("left.txt", "left\n");
+    write("right.txt", "right\n");
+    let client = fixture_client(scratch.path());
+    let record = scratch.path().join("record");
+    let launches = scratch.path().join("launches");
+    let cli = |args: &[&str]| {
+        let _ = fs::remove_file(&record);
+        let _ = fs::remove_file(&launches);
+        Command::new(env!("CARGO_BIN_EXE_glassbox-cli"))
+            .current_dir(&work)
+            .env("GLASSBOX_DIFFTOOL_CLIENT", &client)
+            .env("DIFFTOOL_TEST_OUTPUT", &record)
+            .env("DIFFTOOL_TEST_LAUNCHES", &launches)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    // Like `git diff --no-index`, the run exits 1 when the paths differ; a failed client stops Git with 128.
+    let differed = |output: Output| {
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    let launched = || fs::read_to_string(&launches).map_or(0, |text| text.lines().count());
+
+    // An empty folder against a populated one shows every file, nested ones included, in one review.
+    differed(cli(&["--no-index", "empty", "src"]));
+    assert_eq!(launched(), 1);
+    assert_eq!(
+        fs::read_to_string(&record).unwrap(),
+        "sub folder/a & b.txt\nnested\ntop.txt\ntop\n"
+    );
+
+    // Modified, added and deleted files of one run, with the roots spelled as Git users type them.
+    differed(cli(&["./old/", "new", "--no-index"]));
+    assert_eq!(launched(), 1);
+    assert_eq!(
+        fs::read_to_string(&record).unwrap(),
+        "gone.txt\nremoved\nsub/added.txt\nadded\nsub/mod.txt\nbefore\nafter\n"
+    );
+
+    // Two files open as one pair.
+    differed(cli(&["--no-index", "left.txt", "right.txt"]));
+    assert_eq!(launched(), 1);
+    assert_eq!(fs::read_to_string(&record).unwrap(), "left\nright\n");
+
+    // Asking for directory mode as well gets Git's own refusal, and nothing opens.
+    let output = cli(&["--dir-diff", "--no-index", "empty", "src"]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("cannot be used together"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(launched(), 0);
 }

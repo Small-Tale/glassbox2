@@ -9,6 +9,9 @@ mod local_review;
 mod register;
 
 const TOOL_COMMAND: &str = r#"if [ -n "$GLASSBOX_DIFFTOOL_SELF" ]; then "$GLASSBOX_DIFFTOOL_SELF" --git-difftool "$LOCAL" "$REMOTE"; else glassbox-cli --git-difftool "$LOCAL" "$REMOTE"; fi"#;
+/// GB2-KQ2651: Git refuses `--dir-diff` with `--no-index`, so a `--no-index` run launches the tool once per file. The
+/// run's process id keys those launches into one review, as the registered entry does (GB2-FXJSSM).
+const NO_INDEX_TOOL_COMMAND: &str = r#"GLASSBOX_DIFFTOOL_SESSION="$PPID"; export GLASSBOX_DIFFTOOL_SESSION; if [ -n "$GLASSBOX_DIFFTOOL_SELF" ]; then "$GLASSBOX_DIFFTOOL_SELF" --git-difftool "$LOCAL" "$REMOTE"; else glassbox-cli --git-difftool "$LOCAL" "$REMOTE"; fi"#;
 
 fn main() -> std::process::ExitCode {
     let args: Vec<OsString> = env::args_os().skip(1).collect();
@@ -58,7 +61,7 @@ fn launch_client(before: &OsStr, after: &OsStr) -> io::Result<i32> {
 /// One launch of the registered tool. A launch that Git numbered as part of a multi-file run is staged and, for
 /// the last file, opened once for the whole run (GB2-FXJSSM); any other launch opens its own pair.
 fn git_difftool(before: &OsStr, after: &OsStr) -> io::Result<i32> {
-    let Some(group) = group::Group::from_environment() else {
+    let Some(group) = group::Group::from_environment(Path::new(before), Path::new(after)) else {
         return launch_client(before, after);
     };
     match group.stage(&env::temp_dir(), Path::new(before), Path::new(after))? {
@@ -91,21 +94,65 @@ fn run(args: Vec<OsString>) -> io::Result<i32> {
     let executable = env::current_exe()?;
     #[cfg(windows)]
     let executable = executable.to_string_lossy().replace('\\', "/");
-    Command::new("git")
-        .env("GLASSBOX_DIFFTOOL_SELF", executable)
-        .args(["-c", &format!("difftool.glassbox.cmd={TOOL_COMMAND}")])
+    let mut git = Command::new("git");
+    git.env("GLASSBOX_DIFFTOOL_SELF", executable)
+        .env_remove(group::BEFORE_ROOT)
+        .env_remove(group::AFTER_ROOT);
+    if uses_no_index(&args) {
+        git.args([
+            "-c",
+            &format!("difftool.glassbox.cmd={NO_INDEX_TOOL_COMMAND}"),
+        ])
+        // Per-file mode would otherwise ask before every file.
         .args([
             "difftool",
             "--tool=glassbox",
-            "--no-symlinks",
             "--trust-exit-code",
-            // HS2-559FEK: one invocation is one review. Directory mode makes Git launch the client
-            // once for every changed file, with all inputs kept until it exits.
-            "--dir-diff",
-        ])
-        .args(args)
-        .status()
-        .map(exit_code)
+            "--no-prompt",
+        ]);
+        if let Some([before, after]) = path_operands(&args) {
+            git.env(group::BEFORE_ROOT, before)
+                .env(group::AFTER_ROOT, after);
+        }
+    } else {
+        git.args(["-c", &format!("difftool.glassbox.cmd={TOOL_COMMAND}")])
+            .args([
+                "difftool",
+                "--tool=glassbox",
+                "--no-symlinks",
+                "--trust-exit-code",
+                // HS2-559FEK: one invocation is one review. Directory mode makes Git launch the client
+                // once for every changed file, with all inputs kept until it exits.
+                "--dir-diff",
+            ]);
+    }
+    git.args(args).status().map(exit_code)
+}
+
+/// Whether Git compares two paths outside the index (GB2-KQ2651). Git accepts no abbreviation of `--no-index`,
+/// and everything after `--` is a path.
+fn uses_no_index(args: &[OsString]) -> bool {
+    args.iter()
+        .take_while(|arg| *arg != "--")
+        .any(|arg| arg == "--no-index")
+}
+
+/// The two compared paths of a `--no-index` run: every argument that is not an option, and everything after `--`.
+/// `None` unless there are exactly two, in which case each file of the run opens its own review.
+fn path_operands(args: &[OsString]) -> Option<[&OsString; 2]> {
+    let mut operands = Vec::new();
+    let mut options = true;
+    for arg in args {
+        if options && arg == "--" {
+            options = false;
+        } else if !options || !arg.as_encoded_bytes().starts_with(b"-") {
+            operands.push(arg);
+        }
+    }
+    match operands.as_slice() {
+        [before, after] => Some([*before, *after]),
+        _ => None,
+    }
 }
 
 /// Git difftool long options that choose a tool other than the one Glassbox selects, or that
@@ -210,6 +257,48 @@ mod tests {
         ] {
             check(args).unwrap_or_else(|error| panic!("{args:?}: {error}"));
         }
+    }
+
+    fn strings(args: &[&str]) -> Vec<OsString> {
+        args.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn no_index_is_recognized_only_as_an_option_before_the_separator() {
+        // GB2-KQ2651
+        assert!(uses_no_index(&strings(&["--no-index", "a", "b"])));
+        assert!(uses_no_index(&strings(&["a", "b", "--no-index"])));
+        assert!(uses_no_index(&strings(&[
+            "--stat",
+            "--no-index",
+            "--",
+            "a",
+            "b"
+        ])));
+        assert!(!uses_no_index(&strings(&["--", "--no-index", "b"])));
+        assert!(!uses_no_index(&strings(&["--no-ind", "a", "b"])));
+        assert!(!uses_no_index(&strings(&["HEAD", "--", "src"])));
+    }
+
+    #[test]
+    fn the_two_compared_paths_are_the_arguments_that_are_not_options() {
+        let operands = |args: &[&str]| {
+            path_operands(&strings(args))
+                .map(|pair| pair.map(|arg| arg.to_string_lossy().into_owned()))
+        };
+        let pair = |before: &str, after: &str| Some([before.to_owned(), after.to_owned()]);
+        assert_eq!(
+            operands(&["--no-index", "empty", "src"]),
+            pair("empty", "src")
+        );
+        assert_eq!(
+            operands(&["-U5", "a dir", "--no-index", "./b/"]),
+            pair("a dir", "./b/")
+        );
+        assert_eq!(operands(&["--no-index", "--", "-a", "b"]), pair("-a", "b"));
+        assert_eq!(operands(&["--no-index", "a", "--", "b"]), pair("a", "b"));
+        assert_eq!(operands(&["--no-index", "only"]), None);
+        assert_eq!(operands(&["--no-index", "a", "b", "c"]), None);
     }
 
     #[test]

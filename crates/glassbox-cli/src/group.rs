@@ -14,6 +14,10 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 const PREFIX: &str = "glassbox-difftool-";
+/// The two paths a `--no-index` run compares, set by the wrapper (GB2-KQ2651). Git passes each file as the path it
+/// was given followed by the file's name under it, so the name is the file's path relative to its root.
+pub const BEFORE_ROOT: &str = "GLASSBOX_DIFFTOOL_BEFORE_ROOT";
+pub const AFTER_ROOT: &str = "GLASSBOX_DIFFTOOL_AFTER_ROOT";
 /// A staging directory this old belongs to a run that was interrupted or whose process id has been reused.
 const STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -111,7 +115,7 @@ impl Staged {
 }
 
 impl Group {
-    pub fn from_environment() -> Option<Self> {
+    pub fn from_environment(before: &Path, after: &Path) -> Option<Self> {
         let var = |name: &str| std::env::var_os(name);
         // `$PPID` in Git for Windows' shell is not a per-run key: two concurrent runs shared one value in CI, so
         // their files landed in one review. Windows therefore keys a run by the native `git diff` process that
@@ -124,7 +128,14 @@ impl Group {
             session.as_deref(),
             var("GIT_DIFF_PATH_COUNTER").as_deref(),
             var("GIT_DIFF_PATH_TOTAL").as_deref(),
-            var("GLASSBOX_DIFFTOOL_PATH").as_deref(),
+            no_index_path(
+                var(BEFORE_ROOT).as_deref(),
+                var(AFTER_ROOT).as_deref(),
+                before,
+                after,
+            )
+            .as_deref()
+            .or(var("GLASSBOX_DIFFTOOL_PATH").as_deref()),
         )
     }
 
@@ -187,6 +198,21 @@ impl Group {
             directory,
         }))
     }
+}
+
+/// A `--no-index` file's path under its root, from whichever side is a file: the other side of an added or deleted
+/// file is the null device (GB2-KQ2651).
+fn no_index_path(
+    before_root: Option<&OsStr>,
+    after_root: Option<&OsStr>,
+    before: &Path,
+    after: &Path,
+) -> Option<std::ffi::OsString> {
+    [(before_root?, before), (after_root?, after)]
+        .into_iter()
+        .filter(|(_, path)| path.is_file())
+        .find_map(|(root, path)| path.strip_prefix(root).ok())
+        .map(|relative| relative.as_os_str().to_owned())
 }
 
 /// Copies one side when it is a file; an added or deleted file has `/dev/null` (or `nul`) on its other side.
@@ -378,6 +404,55 @@ mod tests {
         // The last launch of a run that lost its first still opens what it has.
         let last = group("12", "2", "2", "only.txt").unwrap();
         assert!(last.stage(root, &input, &input).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_no_index_file_is_named_by_its_path_under_its_root() {
+        // GB2-KQ2651
+        let scratch = tempfile::tempdir().unwrap();
+        let root = scratch.path();
+        write(&root.join("a/sub/mod.txt"), "old");
+        write(&root.join("b/sub/mod.txt"), "new");
+        write(&root.join("b/add.txt"), "added");
+        write(&root.join("a/del.txt"), "removed");
+        let null = root.join("null device");
+        let named = |before_root: &Path, after_root: &Path, before: &Path, after: &Path| {
+            no_index_path(
+                Some(before_root.as_os_str()),
+                Some(after_root.as_os_str()),
+                before,
+                after,
+            )
+            .map(PathBuf::from)
+        };
+        let (a, b) = (root.join("a"), root.join("b"));
+        assert_eq!(
+            named(&a, &b, &a.join("sub/mod.txt"), &b.join("sub/mod.txt")),
+            Some(PathBuf::from("sub/mod.txt"))
+        );
+        assert_eq!(
+            named(&a, &b, &null, &b.join("add.txt")),
+            Some(PathBuf::from("add.txt"))
+        );
+        assert_eq!(
+            named(&a, &b, &a.join("del.txt"), &null),
+            Some(PathBuf::from("del.txt"))
+        );
+        // Git keeps the root as typed: a trailing separator or a doubled one still names the same file.
+        let typed = PathBuf::from(format!("{}/", a.display()));
+        let doubled = PathBuf::from(format!("{}//sub/mod.txt", a.display()));
+        assert_eq!(
+            named(&typed, &b, &doubled, &null),
+            Some(PathBuf::from("sub/mod.txt"))
+        );
+        // A file outside its root, or a root that is only a name prefix, is not named.
+        write(&root.join("ab.txt"), "outside");
+        assert_eq!(named(&a, &b, &root.join("ab.txt"), &null), None);
+        assert_eq!(
+            named(&root.join("a/su"), &b, &a.join("sub/mod.txt"), &null),
+            None
+        );
+        assert_eq!(no_index_path(None, None, &a.join("del.txt"), &null), None);
     }
 
     #[test]
