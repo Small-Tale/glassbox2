@@ -6013,7 +6013,9 @@ test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { 
         while (scroller !== null && !/(auto|scroll)/u.test(getComputedStyle(scroller).overflowY)) {
           scroller = scroller.parentElement;
         }
-        if (step === 'end') scroller.scrollTop = scroller.scrollHeight;
+        // The card's bottom, not the pane's: more cards load as the pane nears its end, which moves it.
+        if (step === 'end')
+          scroller.scrollTop += card.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
         if (step === 'card')
           scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
         return scroller.scrollTop;
@@ -6021,11 +6023,6 @@ test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { 
     const settle = () =>
       page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const lastLine = windowed.locator('.diff-cell[data-after-line="3000"]');
-    for (let attempt = 0; attempt < 10 && (await lastLine.count()) === 0; attempt++) {
-      await pane('end');
-      await settle();
-    }
-    await lastLine.waitFor();
     const visible = async (locator) => {
       const [box, port] = await Promise.all([
         locator.boundingBox(),
@@ -6040,7 +6037,11 @@ test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { 
       ]);
       return box !== null && box.y + box.height > port.top && box.y < port.bottom;
     };
-    assert.ok(await visible(lastLine), 'the last line shows at the end of the pane');
+    for (let attempt = 0; attempt < 10 && !((await lastLine.count()) > 0 && (await visible(lastLine))); attempt++) {
+      await pane('end');
+      await settle();
+    }
+    assert.ok(await visible(lastLine), 'the last line shows at the end of the card');
     assert.ok((await cells()) < 1_000, `the end renders a window too: ${await cells()} cells`);
     await capture(page, 'GB2-2N5PPJ-long-card-end-1440');
     // Back to the top of the card: its first lines render again.
