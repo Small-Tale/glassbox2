@@ -135,11 +135,25 @@ The workbench opens that source automatically and lists the changed files
 (`HS2-KGVXT8`). It displays the comparison immediately when difftool
 supplies exactly one changed file (`HS2-Y8769S`).
 
+## Selecting several files (`GB2-51GSNA`)
+
+The Changed Files tree follows Kerf's multiple-selection grammar. A plain click
+opens one file and selects only it. Cmd-click on macOS, or Ctrl-click elsewhere,
+adds a file and opens it, or removes it. Shift-click selects the visible range
+from the anchor. On a focused row, Shift+Up/Down and Shift+Home/End extend the
+range and Cmd/Ctrl+A selects every visible file.
+
+The comparison shows one file: the one most recently opened. Opening a file any
+other way, through file history, the next-file shortcut or a new comparison,
+selects just that file. Showing every selected file together is `GB2-NXF851`,
+and actions on all of them are `GB2-CT90CY`.
+
 ## Changed-file actions
 
 Open **File Actions** from the Changed Files toolbar for the selected file.
-Right-clicking a file or pressing Shift+F10 on its focused row selects that
-file and opens the same commands (`GB2-AYPW18`). Copy its relative or absolute
+Right-clicking a file or pressing Shift+F10 on its focused row opens the same
+commands (`GB2-AYPW18`). Inside a group of selected files the menu keeps the
+group and acts on the row it opened on; outside it, it selects just that row. Copy its relative or absolute
 path, reveal it in the file manager, or open it in the system’s default application.
 The web and Tauri clients resolve absolute paths and desktop
 actions through the shared local host. Git comparisons resolve the selected

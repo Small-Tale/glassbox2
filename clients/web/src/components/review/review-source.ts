@@ -1,5 +1,6 @@
 import { signal } from 'kerfjs';
 
+import { emptyFileSelection, type FileSelection } from './file-selection.ts';
 import type { RangeTarget } from './review-link.js';
 
 export const gitModes = [
@@ -74,6 +75,8 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
   const filter = signal('');
   const fileActionStatus = signal('');
   const selected = signal<number | undefined>(undefined);
+  /** Several files chosen in the navigator around the active `selected` file (GB2-51GSNA). */
+  const fileSelection = signal<FileSelection>(emptyFileSelection);
   const collapsed = signal<ReadonlySet<string>>(new Set());
   const fields = signal<Record<string, string>>({});
   let requestNumber = 0;
@@ -90,6 +93,7 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
       activeSource.value = source;
       const singleDifftoolFile = source.kind === 'difftool' && result.files.length === 1;
       selected.value = result.files.length > 0 && (selectFirst || singleDifftoolFile) ? 0 : undefined;
+      fileSelection.value = emptyFileSelection;
       fileActionStatus.value = '';
       collapsed.value = new Set();
       filter.value = '';
@@ -162,6 +166,7 @@ export function createReviewSourceState(initial?: ReviewFiles, load = loadFiles,
     fileActionStatus,
     runFileAction,
     selected,
+    fileSelection,
     collapsed,
     fields,
     open,

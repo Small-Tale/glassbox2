@@ -14,6 +14,7 @@ import {
 import { createReviewProgress, watchReviewProgress } from '../../../components/review/review-progress.js';
 import { createReviewSourceState, type ReviewFiles } from '../../../components/review/review-source.js';
 import { SourceDialog, wireSourceDialog } from '../../../components/review/source-dialog.js';
+import { resetDemo, wireDemoAction } from '../focused-examples.js';
 
 const sample: ReviewFiles = {
   identity: 'Fieldnotes',
@@ -28,6 +29,12 @@ const sample: ReviewFiles = {
 };
 const id = 'demo-review-navigator';
 const state = createReviewSourceState(sample, () => Promise.resolve(sample));
+// GB2-51GSNA: two files selected around the open one; modifier clicks and Shift ranges change it live.
+const severalSelected = () => {
+  state.selected.value = 0;
+  state.fileSelection.value = { files: [0, 2], anchor: 2, active: 0 };
+};
+severalSelected();
 const progressId = 'demo-review-progress';
 const progressState = createReviewSourceState(sample, () => Promise.resolve(sample));
 progressState.selected.value = 1;
@@ -101,6 +108,7 @@ export function ReviewNavigatorDemo() {
           <ReviewNavigator id={id} sourceDialogId={`${id}-source`} state={state} />
         </Pane>
         <SourceDialog id={`${id}-source`} state={state} />
+        {resetDemo(id)}
       </CatalogExample>
       <CatalogExample label="Review Progress" viewport={{ width: 'sidebar', height: 'medium' }}>
         <Pane
@@ -155,6 +163,7 @@ export function ReviewNavigatorDemo() {
 
 export function wireReviewNavigatorDemo(root: HTMLElement) {
   const stopFiles = wireReviewNavigator(root, id, state);
+  const stopReset = wireDemoAction(root, `${id}:reset`, severalSelected);
   const stopEmpty = wireReviewNavigator(root, emptyId, emptyState, { wireKeyboard: false });
   const stopProgress = wireReviewNavigator(root, progressId, progressState, {
     wireKeyboard: false,
@@ -199,6 +208,7 @@ export function wireReviewNavigatorDemo(root: HTMLElement) {
   ] as const;
   const stopDialogs = sources.map(([key, source]) => wireSourceDialog(root, `${key}-source`, source));
   return () => {
+    stopReset();
     stopOrderWatch();
     stopWatch();
     stopOrder();

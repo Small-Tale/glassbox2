@@ -31,6 +31,8 @@ import {
 
 import type { AnalysisState } from '../analysis/analysis-state.js';
 import { type FileOrder, orderFiles } from './file-order.js';
+import { selectedFiles, selectionAnchor } from './file-selection.ts';
+import { fileSelectionHandler, selectForContextMenu } from './review-file-selection.ts';
 import { type FileProgress, type ReviewProgress } from './review-progress.js';
 import { type FileAction, type ReviewFile, type ReviewSourceState } from './review-source.js';
 import { SourceContext } from './source-context.js';
@@ -276,7 +278,9 @@ export function ReviewNavigator({
       ? null
       : orderedTree(review?.files ?? [], order, ordering.analysis, filter, marks);
   const tree = ordered ?? fileTree(review?.files ?? [], filter, marks);
-  const selection = state.selected.value;
+  const active = state.selected.value;
+  const chosen = selectedFiles(state.fileSelection.value, active);
+  const anchor = selectionAnchor(state.fileSelection.value, active);
   const fileList =
     tree.nodes.length === 0 ? null : (
       <TreeList
@@ -284,7 +288,9 @@ export function ReviewNavigator({
         label="Changed Files"
         nodes={tree.nodes}
         expanded={tree.expanded.filter((folder) => !state.collapsed.value.has(folder))}
-        selected={selection === undefined ? undefined : `file:${selection}`}
+        selectionMode="multiple"
+        selected={chosen.map((index) => `file:${index}`)}
+        selectionAnchor={anchor === undefined ? undefined : `file:${anchor}`}
         action="review-file-select"
         toggleAction="review-folder-toggle"
         density="compact"
@@ -348,7 +354,7 @@ export function ReviewNavigator({
               Some files could not be analyzed and are listed apart.
             </Text>
           ) : null}
-          {selection === undefined ? null : (
+          {active === undefined ? null : (
             <>
               {state.activeSource.value?.kind === 'difftool' ? (
                 <Text flush>Git difftool inputs do not identify a live file.</Text>
@@ -395,7 +401,9 @@ export function wireReviewNavigator(
     onFileSelect?: (index: number) => void;
   } = {},
 ) {
-  const stopTree = wireKeyboard ? wireTreeList(root) : undefined;
+  const stopTree = wireKeyboard
+    ? wireTreeList(root, { onSelectionChange: fileSelectionHandler(`${id}-files`, state, onFileSelect) })
+    : undefined;
   const controller = new AbortController();
   const { signal } = controller;
   const scope = (target: EventTarget | null): target is HTMLElement =>
@@ -408,10 +416,7 @@ export function wireReviewNavigator(
   const openFileContext = (row: HTMLElement, x: number, y: number) => {
     const index = Number(row.dataset.itemId?.slice('file:'.length));
     if (state.review.value?.files[index] === undefined) return;
-    if (state.selected.value !== index) {
-      state.fileActionStatus.value = '';
-      state.selected.value = index;
-    }
+    selectForContextMenu(state, index);
     const menu = root.querySelector<HTMLElement>(`[data-review-file-context="${CSS.escape(id)}"]`);
     if (menu !== null) openPopupMenuAt(menu, x, y, { opener: row });
   };
@@ -475,6 +480,8 @@ export function wireReviewNavigator(
       }
       const rowId = control.dataset.itemId ?? control.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
       if (rowId === undefined) return;
+      // GB2-51GSNA: with the tree wired, its selection callback chooses rows, files and folders alike.
+      if (action === 'review-file-select' && stopTree !== undefined) return;
       if (action === 'review-file-select' && rowId.startsWith('file:')) {
         state.fileActionStatus.value = '';
         const index = Number(rowId.slice('file:'.length));

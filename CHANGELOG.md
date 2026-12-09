@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Select several changed files with Cmd/Ctrl-click and Shift-click, or Shift with the arrow keys (GB2-51GSNA).
 - Select and copy hundreds of lines of a long diff: a selection keeps its rows rendered while you drag past the screen (GB2-CZRG57).
 - Keep a new comment's text when another line is clicked; only an empty new comment moves (GB2-1AFY7W).
 - Type a new line comment at once: its field takes focus when it opens (GB2-6W6YAX).

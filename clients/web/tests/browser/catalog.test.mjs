@@ -492,6 +492,36 @@ test('HS2-DZ8ZR6 the Text Diff demo reveals hidden lines and the discussion anch
   });
 });
 
+// GB2-51GSNA: the Review Navigator demo shows several selected files and changes them with real modifier clicks.
+test('GB2-51GSNA the Review Navigator demo selects several files and resets', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('review-navigator');
+    const tree = page.locator('#demo-review-navigator').getByRole('tree', { name: 'Changed Files' });
+    const selected = () =>
+      tree.evaluate((element) =>
+        Array.from(element.querySelectorAll('[role="treeitem"][aria-selected="true"]'), (item) =>
+          item.getAttribute('data-item-id'),
+        ),
+      );
+    await tree.waitFor();
+    assert.deepEqual(await selected(), ['file:0', 'file:2']);
+    await tree.locator('[data-item-id="file:3"]').click({ modifiers: ['ControlOrMeta'] });
+    await page.waitForFunction(
+      () => document.querySelectorAll('#demo-review-navigator [role="treeitem"][aria-selected="true"]').length === 3,
+    );
+    await tree.locator('[data-item-id="file:1"]').click();
+    await page.waitForFunction(
+      () => document.querySelectorAll('#demo-review-navigator [role="treeitem"][aria-selected="true"]').length === 1,
+    );
+    assert.deepEqual(await selected(), ['file:1']);
+    await page.locator('[data-demo="review-navigator"]').getByRole('button', { name: 'Reset Example' }).first().click();
+    await page.waitForFunction(
+      () => document.querySelectorAll('#demo-review-navigator [role="treeitem"][aria-selected="true"]').length === 2,
+    );
+    assert.deepEqual(await selected(), ['file:0', 'file:2']);
+  });
+});
+
 // GB2-J4SPZ6: the Text Diff demo shows a long change through the same windowed rendering as the app.
 test('GB2-J4SPZ6 the Text Diff demo windows a long diff and resets', async () => {
   await withCatalog(async (page, visit) => {

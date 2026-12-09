@@ -5731,6 +5731,79 @@ test('GB2-CZRG57 keeps a long drag selection in a windowed diff', { timeout: 180
   });
 });
 
+// GB2-51GSNA: the Changed Files tree selects several files with the platform's modifier keys; the comparison shows
+// the active one.
+test('GB2-51GSNA selects several changed files with modifier keys', { timeout: 120_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    const row = (name) => page.getByRole('treeitem', { name: new RegExp(`${name.replace('.', '\\.')}`, 'u') });
+    const title = page.locator('header[aria-label="Comparison"] [role="heading"][aria-level="1"]');
+    const selected = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll('[role="treeitem"][aria-selected="true"]'), (item) =>
+          item.textContent.trim().replace(/\s*[MAD]$/u, ''),
+        ),
+      );
+    await row('bundle.ts').click();
+    await page.locator('.text-diff').waitFor();
+    assert.deepEqual(await selected(), ['bundle.ts']);
+    assert.equal((await title.innerText()).trim(), 'bundle.ts');
+
+    // Cmd-click on macOS, Ctrl-click elsewhere, adds a file and opens it.
+    await row('flow.dot').click({ modifiers: ['ControlOrMeta'] });
+    await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 2);
+    assert.deepEqual(await selected(), ['bundle.ts', 'flow.dot']);
+    await page.waitForFunction(() =>
+      document.querySelector('header[aria-label="Comparison"] [aria-level="1"]')?.textContent.includes('flow.dot'),
+    );
+    // The same gesture removes it; the remaining file is shown.
+    await row('flow.dot').click({ modifiers: ['ControlOrMeta'] });
+    await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 1);
+    assert.deepEqual(await selected(), ['bundle.ts']);
+    await page.waitForFunction(() =>
+      document.querySelector('header[aria-label="Comparison"] [aria-level="1"]')?.textContent.includes('bundle.ts'),
+    );
+
+    // Shift-click selects the visible range from the anchor (a plain click sets it) and keeps the open file.
+    await row('bundle.ts').click();
+    await row('mark.svg').click({ modifiers: ['Shift'] });
+    await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 4);
+    assert.deepEqual(await selected(), ['bundle.ts', 'flow.dot', 'long.txt', 'mark.svg']);
+    assert.equal((await title.innerText()).trim(), 'bundle.ts');
+    for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await capture(page, `GB2-51GSNA-range-${index}-${width}`);
+    }
+    await row('mark.svg').waitFor();
+
+    // A context menu inside the group keeps it; outside it, it selects just that row.
+    await row('long.txt').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Mark Reviewed', exact: true }).waitFor();
+    assert.deepEqual(await selected(), ['bundle.ts', 'flow.dot', 'long.txt', 'mark.svg']);
+    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', { name: 'Mark Reviewed', exact: true }).waitFor({ state: 'hidden' });
+
+    // A plain click replaces the selection.
+    await row('long.txt').click();
+    await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 1);
+    assert.deepEqual(await selected(), ['long.txt']);
+
+    // The keyboard extends from the anchor.
+    await row('long.txt').focus();
+    await page.keyboard.press('Shift+ArrowUp');
+    await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 2);
+    assert.deepEqual(await selected(), ['flow.dot', 'long.txt']);
+
+    // Going back through file history opens one file and leaves the set.
+    await page.getByRole('button', { name: 'Previous File Visit', exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll('[role="treeitem"][aria-selected="true"]').length === 1);
+    assert.deepEqual(await selected(), ['bundle.ts']);
+  });
+});
+
 // GB2-SS93CC: a long diff renders only the rows near the viewport, yet scrolling, Find, comments, layout changes
 // and returning to the file reach every row.
 test('GB2-SS93CC virtualizes a 20,000-line diff and keeps every row reachable', { timeout: 180_000 }, async () => {
