@@ -57,6 +57,7 @@ fn analysis_preferences_distinguish_launch_defaults_from_explicitly_disabled() {
             "fixture".into(),
             ProviderDefaults {
                 model: Some("model".into()),
+                effort: None,
             },
         )]
         .into(),
@@ -280,6 +281,7 @@ fn gb2_prf4v6_each_provider_keeps_its_model_and_a_legacy_model_moves_to_the_defa
         "second".into(),
         ProviderDefaults {
             model: Some("second-model".into()),
+            effort: Some("high".into()),
         },
     );
     store.save_analysis(changed.clone()).unwrap();
@@ -289,6 +291,9 @@ fn gb2_prf4v6_each_provider_keeps_its_model_and_a_legacy_model_moves_to_the_defa
     assert_eq!(reopened, changed);
     assert_eq!(reopened.model_for("first"), Some("legacy"));
     assert_eq!(reopened.model_for("second"), Some("second-model"));
+    // GB2-04KFSP: an effort level is kept per provider beside its model.
+    assert_eq!(reopened.effort_for("second"), Some("high"));
+    assert_eq!(reopened.effort_for("first"), None);
 
     // A legacy model never replaces a model the default provider already has, and Disabled keeps none.
     let both = AnalysisPreferences {
@@ -298,6 +303,7 @@ fn gb2_prf4v6_each_provider_keeps_its_model_and_a_legacy_model_moves_to_the_defa
             "first".into(),
             ProviderDefaults {
                 model: Some("kept".into()),
+                effort: None,
             },
         )]
         .into(),

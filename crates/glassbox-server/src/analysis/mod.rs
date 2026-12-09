@@ -188,6 +188,7 @@ impl Analysis {
             let provider = match Provider::for_candidate(
                 &provider_id,
                 model.as_deref(),
+                configured.effort_for(&provider_id),
                 &configured.guidance_topics,
                 &mut registry,
             )

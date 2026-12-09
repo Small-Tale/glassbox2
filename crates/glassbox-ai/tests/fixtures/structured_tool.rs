@@ -14,13 +14,21 @@ fn main() {
         arguments[index + 1].as_str()
     };
     let model = value("--model");
+    // GB2-04KFSP: an effort level, when Glassbox passes one, follows the model in the marker.
+    let effort = arguments
+        .iter()
+        .position(|arg| arg == "--effort")
+        .map(|index| arguments[index + 1].as_str());
     if let Some(path) = std::env::var_os("GLASSBOX_TOOL_FIXTURE_INVOCATIONS") {
         let mut marker = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
             .open(path)
             .unwrap();
-        writeln!(marker, "{model}").unwrap();
+        match effort {
+            Some(effort) => writeln!(marker, "{model} {effort}").unwrap(),
+            None => writeln!(marker, "{model}").unwrap(),
+        }
     }
     for flag in [
         "--print",
@@ -61,9 +69,10 @@ fn main() {
         "valid\nreview" => {
             assert_eq!(system, "Synthetic instructions.");
             assert_eq!(model, "fixture-secondary");
-            println!(
-                r#"{{"is_error":false,"structured_output":{{"text":"Synthetic review reply."}}}}"#
-            );
+            let text = effort.map_or("Synthetic review reply.".to_owned(), |effort| {
+                format!("Synthetic review reply at {effort} effort.")
+            });
+            println!(r#"{{"is_error":false,"structured_output":{{"text":"{text}"}}}}"#);
         }
         "error reply" => println!(r#"{{"is_error":true,"result":"private fixture detail"}}"#),
         "rate limit" => api_error(429, 1),

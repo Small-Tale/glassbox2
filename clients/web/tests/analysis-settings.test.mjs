@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { Gauge } from 'lucide';
+
 import { createAnalysisSettingsState } from '../src/components/settings/analysis-settings-state.ts';
+import { effortGaugeIcon } from '../src/components/settings/effort-gauge-icon.ts';
 
 test('GB2-PRF4V6 each provider keeps its own model and a late list from an earlier visit is ignored', async () => {
   const providers = ['local', 'secondary'].map((id) => ({ id, name: id, executable: `/${id}` }));
@@ -208,4 +211,57 @@ test('GB2-8KRRNE GB2-PRF4V6 every provider lists its models by itself when the p
   await state.refresh(false);
   assert.deepEqual(asked, ['local', 'secondary']);
   assert.deepEqual(state.models.value, {});
+});
+
+test('GB2-04KFSP each provider keeps an effort level its model declares', async () => {
+  const providers = [
+    { id: 'local', name: 'local', executable: '/local', model_efforts: { deep: ['low', 'high'], wide: ['low'] } },
+    { id: 'plain', name: 'plain', executable: '/plain' },
+  ];
+  let saved = { provider: 'local', guidance_topics: [] };
+  const state = createAnalysisSettingsState(
+    async () => ({ providers, provider_setup: 'available', preferences: saved }),
+    async (provider) => (provider === 'local' ? ['deep', 'quick', 'wide'] : ['plain-a']),
+    async (prefs) => {
+      saved = prefs;
+    },
+  );
+  await state.refresh();
+  await state.loadModels();
+  // With no saved model, the levels are the provider default's: the first listed model.
+  assert.deepEqual(state.effortLevels('local'), ['low', 'high']);
+  assert.deepEqual(state.effortLevels('plain'), []);
+  state.chooseEffort('local', 'max');
+  state.chooseEffort('plain', 'low');
+  state.chooseEffort('unapproved', 'low');
+  assert.equal(state.draft.value.provider_defaults, undefined, 'only a declared level is saved');
+  state.chooseEffort('local', 'high');
+  await state.settled();
+  assert.deepEqual(saved.provider_defaults, { local: { effort: 'high' } });
+  // A model that declares the level keeps it; one that does not clears it.
+  state.chooseModel('local', 'deep');
+  assert.deepEqual(state.draft.value.provider_defaults, { local: { model: 'deep', effort: 'high' } });
+  state.chooseModel('local', 'wide');
+  assert.deepEqual(state.draft.value.provider_defaults, { local: { model: 'wide' } });
+  state.chooseEffort('local', 'low');
+  state.chooseModel('local', 'quick');
+  assert.deepEqual(state.draft.value.provider_defaults, { local: { model: 'quick' } });
+  assert.deepEqual(state.effortLevels('local'), []);
+  state.chooseModel('local', 'deep');
+  state.chooseEffort('local', 'low');
+  state.chooseEffort('local', null);
+  await state.settled();
+  assert.deepEqual(saved.provider_defaults, { local: { model: 'deep' } });
+  state.chooseModel('local', null);
+  await state.settled();
+  assert.equal(saved.provider_defaults, undefined);
+});
+
+test('GB2-04KFSP the effort gauge moves its needle only for known levels', () => {
+  const needles = ['low', 'medium', 'high', 'xhigh', 'max'].map((level) => JSON.stringify(effortGaugeIcon(level)[0]));
+  assert.equal(new Set(needles).size, 5);
+  for (const icon of ['low', 'max'].map(effortGaugeIcon)) assert.equal(icon.length, 2);
+  assert.equal(effortGaugeIcon('custom'), Gauge, 'an unknown level keeps the stock gauge');
+  assert.notDeepEqual(effortGaugeIcon('high'), Gauge);
+  assert.deepEqual(effortGaugeIcon('high')[1], Gauge[1], 'the arc stays');
 });

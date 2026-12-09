@@ -27,7 +27,11 @@ pub struct Provider {
 #[derive(Debug)]
 enum Transport {
     Manifest,
-    StructuredTool { models: Vec<String> },
+    StructuredTool {
+        models: Vec<String>,
+        /// Each model's declared effort levels; a model without any takes no effort (GB2-04KFSP).
+        efforts: BTreeMap<String, Vec<String>>,
+    },
 }
 
 impl From<Manifest> for Provider {
@@ -49,7 +53,30 @@ impl Provider {
         settings: BTreeMap<String, Value>,
         timeout: Duration,
     ) -> Result<Outcome, ProviderError> {
-        let Transport::StructuredTool { models } = &self.transport else {
+        self.invoke_with_effort(request, settings, timeout, None)
+            .await
+    }
+
+    /// Each model's declared effort levels, empty for a provider that declares none (GB2-04KFSP).
+    pub fn effort_levels(&self) -> BTreeMap<String, Vec<String>> {
+        match &self.transport {
+            Transport::Manifest => BTreeMap::new(),
+            Transport::StructuredTool { efforts, .. } => efforts.clone(),
+        }
+    }
+
+    /// [`Self::invoke`] with an effort level, which must be one the generating model declares.
+    pub async fn invoke_with_effort(
+        &self,
+        request: Request,
+        settings: BTreeMap<String, Value>,
+        timeout: Duration,
+        effort: Option<&str>,
+    ) -> Result<Outcome, ProviderError> {
+        let Transport::StructuredTool { models, efforts } = &self.transport else {
+            if effort.is_some() {
+                return Err(ProviderError::Backend(Failure::RequestRejected));
+            }
             return invoke(&self.executable, request, settings, timeout).await;
         };
         match request {
@@ -64,7 +91,14 @@ impl Provider {
                 if !models.contains(&model) {
                     return Err(ProviderError::Backend(Failure::UnknownModel));
                 }
-                generate(&self.executable, &model, &system, &prompt, timeout).await
+                if effort.is_some_and(|effort| {
+                    !efforts
+                        .get(&model)
+                        .is_some_and(|levels| levels.iter().any(|level| level == effort))
+                }) {
+                    return Err(ProviderError::Backend(Failure::RequestRejected));
+                }
+                generate(&self.executable, &model, effort, &system, &prompt, timeout).await
             }
         }
     }
@@ -112,11 +146,16 @@ struct Drive {
     #[serde(default)]
     models: Vec<Model>,
     default_model: Option<String>,
+    /// How the tool takes an effort level. Glassbox passes `--effort` itself, so this only says the tool has one.
+    #[serde(default)]
+    effort_args: Vec<String>,
 }
 
 #[derive(Deserialize)]
 struct Model {
     id: String,
+    #[serde(default)]
+    effort_levels: Vec<String>,
 }
 
 struct ToolSpec {
@@ -124,6 +163,7 @@ struct ToolSpec {
     name: String,
     program: String,
     models: Vec<String>,
+    efforts: BTreeMap<String, Vec<String>>,
 }
 
 fn valid_id(id: &str) -> bool {
@@ -181,11 +221,28 @@ fn parse_profile(contents: &str) -> Result<Option<ToolSpec>, ()> {
     {
         return Err(());
     }
+    // GB2-04KFSP: Glassbox passes an effort as `--effort <level>`, the only form it accepts.
+    let takes_effort = match drive.effort_args.as_slice() {
+        [] => false,
+        [flag, value] if flag == "--effort" && value == "{effort}" => true,
+        _ => return Err(()),
+    };
     let mut seen = BTreeSet::new();
     let mut models = Vec::new();
-    for Model { id } in drive.models {
+    let mut efforts = BTreeMap::new();
+    for Model { id, effort_levels } in drive.models {
         if !valid_model(&id) || !seen.insert(id.clone()) {
             return Err(());
+        }
+        let mut levels = BTreeSet::new();
+        if effort_levels
+            .iter()
+            .any(|level| !valid_id(level) || !levels.insert(level))
+        {
+            return Err(());
+        }
+        if takes_effort && !effort_levels.is_empty() {
+            efforts.insert(id.clone(), effort_levels);
         }
         models.push(id);
     }
@@ -205,6 +262,7 @@ fn parse_profile(contents: &str) -> Result<Option<ToolSpec>, ()> {
         name,
         program: drive.program,
         models,
+        efforts,
     }))
 }
 
@@ -241,6 +299,7 @@ fn insert_tool(providers: &mut BTreeMap<String, Provider>, tool: ToolSpec, searc
             executable,
             transport: Transport::StructuredTool {
                 models: tool.models,
+                efforts: tool.efforts,
             },
         },
     );
@@ -360,6 +419,7 @@ struct StructuredText {
 async fn generate(
     executable: &Path,
     model: &str,
+    effort: Option<&str>,
     system: &str,
     prompt: &str,
     timeout: Duration,
@@ -407,8 +467,11 @@ async fn generate(
             r#"{"disableAllHooks":true}"#,
             "--disable-slash-commands",
             "--no-session-persistence",
-        ])
-        .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
+        ]);
+    if let Some(effort) = effort {
+        command.args(["--effort", effort]);
+    }
+    command.env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
     let (status, output) = tokio::time::timeout(timeout, exchange(command, prompt.as_bytes()))
         .await
         .map_err(|_| ProviderError::Timeout)??;

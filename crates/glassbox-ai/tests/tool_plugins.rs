@@ -145,6 +145,18 @@ async fn hotsheet_structured_tool_honors_request_boundaries_and_cancellation() {
         system: "Synthetic instructions.".into(),
         prompt: prompt.into(),
     };
+    assert!(provider.effort_levels().is_empty());
+    assert!(matches!(
+        provider
+            .invoke_with_effort(
+                request("fixture-secondary", "valid\nreview"),
+                Default::default(),
+                TIMEOUT,
+                Some("high"),
+            )
+            .await,
+        Err(ProviderError::Backend(Failure::RequestRejected))
+    ));
     assert_eq!(
         provider
             .invoke(
@@ -230,4 +242,111 @@ async fn hotsheet_structured_tool_honors_request_boundaries_and_cancellation() {
             .kind(),
         std::io::ErrorKind::UnexpectedEof | std::io::ErrorKind::ConnectionReset
     ));
+}
+
+#[tokio::test]
+async fn gb2_04kfsp_a_declared_effort_level_reaches_the_tool_and_others_are_refused() {
+    let binaries = tempfile::tempdir().unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let program = fixture_executable(binaries.path(), "fixture-tool");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/structured_tool.rs");
+    let compiler = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    assert!(
+        Command::new(compiler)
+            .arg("--edition=2024")
+            .arg(fixture)
+            .arg("-o")
+            .arg(&program)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let with_efforts = PROFILE.replace(
+        r#"models = [{ id = "fixture-secondary" }, { id = "fixture-primary" }]"#,
+        r#"models = [{ id = "fixture-secondary", effort_levels = ["low", "high"] }, { id = "fixture-primary" }]
+effort_args = ["--effort", "{effort}"]"#,
+    );
+    write_profile(directory.path(), "fixture", &with_efforts);
+    // A profile that declares levels but no way to pass them offers none, and an unknown form is invalid.
+    write_profile(
+        directory.path(),
+        "silent",
+        &with_efforts
+            .replace(r#"id = "fixture""#, r#"id = "silent""#)
+            .replace(r#"effort_args = ["--effort", "{effort}"]"#, ""),
+    );
+    write_profile(
+        directory.path(),
+        "strange",
+        &with_efforts
+            .replace(r#"id = "fixture""#, r#"id = "strange""#)
+            .replace(r#"["--effort", "{effort}"]"#, r#"["--reasoning={effort}"]"#),
+    );
+    write_profile(
+        directory.path(),
+        "repeated",
+        &with_efforts
+            .replace(r#"id = "fixture""#, r#"id = "repeated""#)
+            .replace(r#"["low", "high"]"#, r#"["low", "low"]"#),
+    );
+    let mut registry = discover_providers(
+        None,
+        Some(directory.path()),
+        Some(binaries.path().as_os_str()),
+    )
+    .unwrap();
+    assert_eq!(
+        registry.tool_issues,
+        ["repeated", "strange"]
+            .map(|name| ToolPluginIssue::InvalidManifest(
+                directory.path().join(format!("{name}/manifest.toml"))
+            ))
+            .into_iter()
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        registry.providers["hotsheet-silent"]
+            .effort_levels()
+            .is_empty()
+    );
+    let provider = registry.providers.remove("hotsheet-fixture").unwrap();
+    assert_eq!(
+        provider.effort_levels(),
+        [(
+            "fixture-secondary".to_owned(),
+            vec!["low".to_owned(), "high".to_owned()]
+        )]
+        .into()
+    );
+    let request = |model: &str| Request::Generate {
+        model: model.into(),
+        system: "Synthetic instructions.".into(),
+        prompt: "valid\nreview".into(),
+    };
+    let generate = |model: &'static str, effort: Option<&'static str>| {
+        let provider = &provider;
+        async move {
+            provider
+                .invoke_with_effort(request(model), Default::default(), TIMEOUT, effort)
+                .await
+        }
+    };
+    assert_eq!(
+        generate("fixture-secondary", Some("high")).await.unwrap(),
+        Outcome::Generated {
+            text: "Synthetic review reply at high effort.".into()
+        }
+    );
+    assert_eq!(
+        generate("fixture-secondary", None).await.unwrap(),
+        Outcome::Generated {
+            text: "Synthetic review reply.".into()
+        }
+    );
+    for (model, effort) in [("fixture-secondary", "max"), ("fixture-primary", "low")] {
+        assert!(matches!(
+            generate(model, Some(effort)).await,
+            Err(ProviderError::Backend(Failure::RequestRejected))
+        ));
+    }
 }

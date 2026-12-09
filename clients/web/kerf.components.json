@@ -1254,7 +1254,7 @@
       "id": "analysis-settings-dialog",
       "name": "AI Tools",
       "kind": "component",
-      "purpose": "Choose the default host-approved AI provider, order backup providers, and keep each provider's own model.",
+      "purpose": "Choose the default host-approved AI provider, order backup providers, and keep each provider's own model and effort.",
       "source": "src/components/settings/analysis-settings-dialog.tsx",
       "publicExports": [
         {

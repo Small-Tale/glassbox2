@@ -1,5 +1,6 @@
 # Review-relevant declarations from the bundled Hot Sheet 2 Claude Code plugin.
-# Source: plugins/claude/manifest.toml at eef900a0c2713a37c10c03ce2d81ed9ce08c0744.
+# Source: plugins/claude/manifest.toml at eef900a0c2713a37c10c03ce2d81ed9ce08c0744; effort levels
+# and effort_args from the current Hot Sheet 2 Claude manifest (GB2-04KFSP).
 id = "claude"
 display_name = "Claude"
 product_name = "Claude Code"
@@ -10,8 +11,14 @@ binaries = ["claude"]
 [drive]
 transport = "claude-channel"
 program = "claude"
-models = [{ id = "fable" }, { id = "opus" }, { id = "sonnet" }, { id = "haiku" }]
+models = [
+  { id = "fable", effort_levels = ["low", "medium", "high", "xhigh", "max"] },
+  { id = "opus", effort_levels = ["low", "medium", "high", "xhigh", "max"] },
+  { id = "sonnet", effort_levels = ["low", "medium", "high", "xhigh", "max"] },
+  { id = "haiku" },
+]
 default_model = "sonnet"
+effort_args = ["--effort", "{effort}"]
 structured_call_args = [
   "-p", "{prompt}", "--model", "claude-haiku-5-5", "--output-format", "json",
   "--json-schema", "{schema}", "--system-prompt", "{system_prompt}",

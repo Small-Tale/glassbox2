@@ -10,9 +10,10 @@ export const guidanceTopics = [
 ] as const;
 
 type Topic = (typeof guidanceTopics)[number]['value'];
-type Provider = { id: string; name: string; executable: string };
-/** One provider's own choices, kept whichever provider is the default (GB2-PRF4V6). */
-export type ProviderDefaults = { model?: string };
+/** `model_efforts` lists each model's declared effort levels, absent when the provider declares none (GB2-04KFSP). */
+type Provider = { id: string; name: string; executable: string; model_efforts?: Record<string, string[]> };
+/** One provider's own choices, kept whichever provider is the default (GB2-PRF4V6, GB2-04KFSP). */
+export type ProviderDefaults = { model?: string; effort?: string };
 export type AnalysisPreferences = {
   provider: string | null;
   provider_defaults?: Record<string, ProviderDefaults>;
@@ -68,14 +69,23 @@ export function modelFor(preferences: AnalysisPreferences, provider: string) {
   return preferences.provider_defaults?.[provider]?.model ?? null;
 }
 
-function withModel(preferences: AnalysisPreferences, provider: string, model: string | null): AnalysisPreferences {
+/** The effort level saved for one provider, or `null` for the tool's own default. */
+export function effortFor(preferences: AnalysisPreferences, provider: string) {
+  return preferences.provider_defaults?.[provider]?.effort ?? null;
+}
+
+/** Replaces one provider's defaults, leaving out unset fields and an entry with none. */
+function withDefaults(preferences: AnalysisPreferences, provider: string, next: ProviderDefaults): AnalysisPreferences {
   const defaults = Object.fromEntries(
     Object.entries(preferences.provider_defaults ?? {}).filter(([id]) => id !== provider),
   );
-  if (model !== null) defaults[provider] = { ...preferences.provider_defaults?.[provider], model };
-  const next: AnalysisPreferences = { ...preferences, provider_defaults: defaults };
-  if (Object.keys(defaults).length === 0) delete next.provider_defaults;
-  return next;
+  const kept: ProviderDefaults = {};
+  if (next.model !== undefined) kept.model = next.model;
+  if (next.effort !== undefined) kept.effort = next.effort;
+  if (Object.keys(kept).length > 0) defaults[provider] = kept;
+  const result: AnalysisPreferences = { ...preferences, provider_defaults: defaults };
+  if (Object.keys(defaults).length === 0) delete result.provider_defaults;
+  return result;
 }
 
 /**
@@ -192,11 +202,31 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     update(withBackups({ ...draft.value, provider: id }, backups));
   }
 
-  /** Saves one provider's model; `null` returns it to the provider's default. */
+  /**
+   * The effort levels of the model a provider runs: its saved model, else the provider's default, which the
+   * model list puts first (GB2-04KFSP).
+   */
+  function effortLevels(provider: string, model = modelFor(draft.value, provider)): readonly string[] {
+    const effective = model ?? models.value[provider]?.[0];
+    if (effective === undefined) return [];
+    return view.value?.providers.find(({ id }) => id === provider)?.model_efforts?.[effective] ?? [];
+  }
+
+  /** Saves one provider's model; `null` returns it to the provider's default. A level the new model lacks is cleared. */
   function chooseModel(provider: string, model: string | null) {
     if (!detected(provider) || model === modelFor(draft.value, provider)) return;
     if (model !== null && models.value[provider]?.includes(model) !== true) return;
-    update(withModel(draft.value, provider, model));
+    const effort = effortFor(draft.value, provider);
+    const kept = effort !== null && effortLevels(provider, model).includes(effort) ? effort : undefined;
+    update(withDefaults(draft.value, provider, { model: model ?? undefined, effort: kept }));
+  }
+
+  /** Saves one provider's effort level; `null` returns it to the tool's own default. */
+  function chooseEffort(provider: string, effort: string | null) {
+    if (!detected(provider) || effort === effortFor(draft.value, provider)) return;
+    if (effort !== null && !effortLevels(provider).includes(effort)) return;
+    const model = modelFor(draft.value, provider) ?? undefined;
+    update(withDefaults(draft.value, provider, { model, effort: effort ?? undefined }));
   }
 
   /** Providers that could be added as a backup: detected, not the default and not already a backup. */
@@ -270,6 +300,8 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     loadModels,
     chooseProvider,
     chooseModel,
+    effortLevels,
+    chooseEffort,
     backupCandidates,
     openBackupDialog,
     chooseBackupCandidate,

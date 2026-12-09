@@ -35,7 +35,7 @@ The host accepts `GLASSBOX_SETTINGS_DIRECTORY` to use a separate store,
 including during isolated desktop and browser verification.
 
 The **AI Tools** section saves the default provider, ordered backups, each
-provider's own model (`GB2-PRF4V6`), and Code Guidance topics in the same file (`HS2-ZVZGNM`). Each change saves
+provider's own model (`GB2-PRF4V6`) and effort level (`GB2-04KFSP`), and Code Guidance topics in the same file (`HS2-ZVZGNM`). Each change saves
 itself as you make it, so the section has no Save or Cancel (`GB2-F9EGVV`). Changes made while
 a save is in flight are saved next, newest last, and a failed save shows an error, keeps your
 choices on screen, and retries with your next change. These fields and

@@ -1767,8 +1767,9 @@ binaries = ["fixture-tool"]
 program = "fixture-tool"
 transport = "claude-channel"
 structured_call_args = ["{prompt}", "{schema}", "{system_prompt}"]
-models = [{ id = "fixture-default" }, { id = "fixture-chosen" }, { id = "fixture-rate-limited" }, { id = "fixture-authentication-required" }]
+models = [{ id = "fixture-default" }, { id = "fixture-chosen", effort_levels = ["low", "high"] }, { id = "fixture-rate-limited" }, { id = "fixture-authentication-required" }]
 default_model = "fixture-default"
+effort_args = ["--effort", "{effort}"]
 "#;
     for (directory, manifest) in [
         ("fixture", manifest.to_owned()),
@@ -1941,6 +1942,47 @@ default_model = "fixture-default"
     ] {
         assert!(call("PUT", settings, invalid).starts_with("HTTP/1.1 400"));
     }
+
+    // GB2-04KFSP: the view lists each model's declared effort levels, and a saved level reaches the tool
+    // only when its model declares it.
+    let view = body(get(address, settings));
+    let fixture = view["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["id"] == "hotsheet-fixture")
+        .unwrap();
+    assert_eq!(
+        fixture["model_efforts"],
+        json!({"fixture-chosen":["low","high"]})
+    );
+    for (level, expected) in [
+        ("high", "fixture-chosen high\n"),
+        // An undeclared level is left out, so the analysis cached earlier without one is reused.
+        ("max", ""),
+    ] {
+        std::fs::write(&marker, "").unwrap();
+        let effort = json!({
+            "provider":"hotsheet-fixture",
+            "provider_defaults":{"hotsheet-fixture":{"model":"fixture-chosen","effort":level}}
+        });
+        assert!(call("PUT", settings, effort.clone()).starts_with("HTTP/1.1 204"));
+        assert_eq!(
+            body(get(address, settings))["preferences"]["provider_defaults"],
+            effort["provider_defaults"]
+        );
+        let result = analyze();
+        assert_eq!(result["status"], "complete", "{result}");
+        assert_eq!(std::fs::read_to_string(&marker).unwrap(), expected);
+    }
+    assert!(
+        call(
+            "PUT",
+            settings,
+            json!({"provider":"hotsheet-fixture","provider_defaults":{"hotsheet-fixture":{"effort":"\u{0007}"}}})
+        )
+        .starts_with("HTTP/1.1 400")
+    );
 }
 
 #[test]

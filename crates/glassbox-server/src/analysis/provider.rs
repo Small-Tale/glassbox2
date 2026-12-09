@@ -15,6 +15,8 @@ pub(super) struct Provider {
     adapter: AiProvider,
     model_revision: Option<String>,
     model: String,
+    /// A level the generating model declares; a saved level it does not declare is left out (GB2-04KFSP).
+    effort: Option<String>,
     settings: BTreeMap<String, serde_json::Value>,
     guidance_topics: BTreeSet<GuidanceTopic>,
 }
@@ -65,6 +67,7 @@ impl Provider {
     pub(super) async fn for_candidate(
         id: &str,
         requested_model: Option<&str>,
+        requested_effort: Option<&str>,
         guidance_topics: &BTreeSet<GuidanceTopic>,
         registry: &mut BTreeMap<String, AiProvider>,
     ) -> Result<Self, AttemptFailure> {
@@ -92,10 +95,19 @@ impl Provider {
                 AttemptFailure::unavailable("The AI provider has no available model.")
             })?,
         };
+        let effort = requested_effort
+            .filter(|effort| {
+                adapter
+                    .effort_levels()
+                    .get(&model)
+                    .is_some_and(|levels| levels.iter().any(|level| level == effort))
+            })
+            .map(str::to_owned);
         Ok(Self {
             adapter,
             model_revision,
             model,
+            effort,
             settings,
             guidance_topics: guidance_topics.clone(),
         })
@@ -121,6 +133,11 @@ impl Provider {
             settings.update(transport);
         }
         settings.update(serde_json::to_vec(&self.settings).ok()?);
+        // Only a chosen effort changes the key, so analyses cached without one stay reusable (GB2-04KFSP).
+        if let Some(effort) = &self.effort {
+            settings.update(b"\0effort\0");
+            settings.update(effort);
+        }
         let settings = settings.finalize();
         Some((
             &self.adapter.id,
@@ -180,7 +197,12 @@ impl Provider {
             };
             let output = self
                 .adapter
-                .invoke(request, settings.clone(), preferences::PROVIDER_TIMEOUT)
+                .invoke_with_effort(
+                    request,
+                    settings.clone(),
+                    preferences::PROVIDER_TIMEOUT,
+                    self.effort.as_deref(),
+                )
                 .await?;
             let Outcome::Generated { text } = output else {
                 return Err("The provider returned an unexpected result.".into());

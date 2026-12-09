@@ -35,7 +35,17 @@ saved, Claude Code is the default provider. **AI Tools** lists every detected
 provider's declared models as soon as it opens (`GB2-8KRRNE`). Each provider
 keeps its own model, so changing the default or adding a backup never loses
 another provider's choice (`GB2-PRF4V6`). Glassbox uses a provider's default
-declared model when it has no explicit selection. The installed CLI uses its
+declared model when it has no explicit selection.
+
+A model can declare **effort** levels, and each provider keeps its own Effort
+beside its Model (`GB2-04KFSP`). Claude Code's Fable, Opus and Sonnet declare
+low, medium, high, xhigh and max; Haiku declares none, so Effort is disabled
+for it. Provider Default passes no level, so the tool uses its own. Choosing a
+model that lacks the saved level clears it. Glassbox passes a chosen level as
+`--effort <level>`, and only when the tool's profile declares
+`effort_args = ["--effort", "{effort}"]` and the model lists that level. A
+profile with any other effort form is invalid. An analysis cached without an
+effort is reused while no level is chosen. The installed CLI uses its
 own authentication and backend configuration. Starting an analysis submits
 the text diff to that CLI.
 

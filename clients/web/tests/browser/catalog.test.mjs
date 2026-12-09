@@ -171,6 +171,46 @@ test('GB2-2YX9T9 GB2-PRF4V6 the analysis specimen names the data destination wit
   });
 });
 
+test('GB2-04KFSP the AI Tools specimen chooses an effort the model declares', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('analysis-settings-dialog');
+    const example = page.getByRole('region', { name: 'Ordered Backups With Their Own Models', exact: true });
+    const section = example.getByRole('region', { name: 'Desktop Adapter Defaults', exact: true });
+    const model = section.getByRole('combobox', { name: 'Model', exact: true });
+    const effort = section.getByRole('combobox', { name: 'Effort', exact: true });
+    const choose = async (combo, name) => {
+      await combo.click();
+      await page.getByRole('option', { name, exact: true }).click();
+    };
+    await effort.waitFor();
+    assert.match(await effort.textContent(), /high/u);
+    await effort.click();
+    assert.deepEqual(await page.getByRole('option').allTextContents(), [
+      'Provider Default',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ]);
+    await page.getByRole('option', { name: 'max', exact: true }).click();
+    assert.match(await effort.textContent(), /max/u);
+    // A model without effort levels disables Effort and drops the saved level.
+    await choose(model, 'desktop-quick');
+    assert(await effort.isDisabled());
+    assert.match(await effort.textContent(), /Provider Default/u);
+    await choose(model, 'desktop-careful');
+    assert.match(await effort.textContent(), /Provider Default/u);
+    // Backups without declared levels never offer an Effort.
+    assert(
+      await example
+        .getByRole('region', { name: 'Remote Backup Defaults', exact: true })
+        .getByRole('combobox', { name: 'Effort', exact: true })
+        .isDisabled(),
+    );
+  });
+});
+
 test('GB2-F9EGVV the AI Tools autosave error specimen keeps the draft and reports the failure', async () => {
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-dialog');

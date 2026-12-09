@@ -38,6 +38,9 @@ struct Choice {
     id: String,
     name: String,
     executable: PathBuf,
+    /// Each model's declared effort levels; absent when the provider declares none (GB2-04KFSP).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    model_efforts: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -99,6 +102,7 @@ fn view() -> Result<PreferencesView, String> {
     let providers = registry
         .into_values()
         .map(|provider| Choice {
+            model_efforts: provider.effort_levels(),
             id: provider.id,
             name: provider.name,
             executable: provider.executable,
@@ -144,6 +148,11 @@ fn save_preferences(preferences: AnalysisPreferences) -> Result<(), (StatusCode,
                 || id.contains(char::is_control)
                 || defaults.model.as_ref().is_some_and(|model| {
                     model.trim().is_empty() || model.len() > 256 || model.contains(char::is_control)
+                })
+                || defaults.effort.as_ref().is_some_and(|effort| {
+                    effort.trim().is_empty()
+                        || effort.len() > 64
+                        || effort.contains(char::is_control)
                 })
         })
     {

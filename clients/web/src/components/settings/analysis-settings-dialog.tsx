@@ -18,14 +18,16 @@ import { closeDialog, DialogSurface, openDialog } from '@kerfjs/ui/surface-scaff
 import { Text } from '@kerfjs/ui/text';
 import { wireListReorder } from '@kerfjs/ui/wire-list-reorder';
 import { effect } from 'kerfjs';
-import { Bot, Brain, Ellipsis, Plus, Trash2 } from 'lucide';
+import { Bot, Brain, Ellipsis, Gauge, Plus, Trash2 } from 'lucide';
 
-import { type AnalysisSettingsState, modelFor } from './analysis-settings-state.js';
+import { type AnalysisSettingsState, effortFor, modelFor } from './analysis-settings-state.js';
+import { effortGaugeIcon } from './effort-gauge-icon.js';
 
 const device = deviceClass();
 /** Every field shares one responsive column track, as in Hot Sheet 2's AI tools page. */
 const fieldColumn = remify(224);
 const modelName = 'analysis-model:';
+const effortName = 'analysis-effort:';
 
 /**
  * The AI Tools page, copied from Hot Sheet 2's AI tools page (GB2-PRF4V6): the default provider, ordered backups,
@@ -146,6 +148,8 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
               const listed = state.models.value[provider.id] ?? [];
               const saved = modelFor(draft, provider.id);
               const choices = saved === null || listed.includes(saved) ? listed : [saved, ...listed];
+              const efforts = state.effortLevels(provider.id);
+              const effort = effortFor(draft, provider.id);
               return (
                 <section aria-label={`${provider.name} Defaults`} data-analysis-provider={provider.id}>
                   <List gap="xs">
@@ -161,6 +165,22 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
                         choices={[
                           { value: '', label: 'Provider Default', icon: Brain, iconName: 'brain' },
                           ...choices.map((model) => ({ value: model, label: model, icon: Brain, iconName: 'brain' })),
+                        ]}
+                      />
+                      {/* GB2-04KFSP: the levels the chosen model declares, as in Hot Sheet 2. */}
+                      <Select
+                        name={`${effortName}${provider.id}`}
+                        label="Effort"
+                        value={effort !== null && efforts.includes(effort) ? effort : ''}
+                        disabled={efforts.length === 0}
+                        choices={[
+                          { value: '', label: 'Provider Default', icon: Gauge, iconName: 'gauge' },
+                          ...efforts.map((level) => ({
+                            value: level,
+                            label: level,
+                            icon: effortGaugeIcon(level),
+                            iconName: 'gauge',
+                          })),
                         ]}
                       />
                     </Grid>
@@ -304,6 +324,7 @@ export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state:
       const name = target.getAttribute('name') ?? '';
       if (name === 'analysis-provider') state.chooseProvider(value);
       if (name.startsWith(modelName)) state.chooseModel(name.slice(modelName.length), value);
+      if (name.startsWith(effortName)) state.chooseEffort(name.slice(effortName.length), value);
     },
     { signal },
   );

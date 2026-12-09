@@ -28,6 +28,9 @@ pub type ReviewedFiles = BTreeMap<String, String>;
 pub struct ProviderDefaults {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// An effort level the provider declares for its model (GB2-04KFSP); unset uses the tool's own default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,6 +68,13 @@ impl AnalysisPreferences {
         self.provider_defaults
             .get(provider)
             .and_then(|defaults| defaults.model.as_deref())
+    }
+
+    /// The effort level saved for one provider, if any.
+    pub fn effort_for(&self, provider: &str) -> Option<&str> {
+        self.provider_defaults
+            .get(provider)
+            .and_then(|defaults| defaults.effort.as_deref())
     }
 }
 

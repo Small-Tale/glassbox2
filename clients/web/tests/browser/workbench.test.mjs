@@ -2851,6 +2851,77 @@ test(
   },
 );
 
+test('GB2-04KFSP AI Tools offers the bundled Claude Code effort levels per model', { timeout: 45_000 }, async () => {
+  await withWorkbench(
+    async (page, url, _paths, settings) => {
+      await page.goto(url);
+      await cancelInitialSource(page);
+      const view = await openSetting(page, 'AI Tools');
+      const section = view.getByRole('region', { name: 'Claude Code Defaults', exact: true });
+      const model = section.getByRole('combobox', { name: 'Model', exact: true });
+      const effort = section.getByRole('combobox', { name: 'Effort', exact: true });
+      const choose = async (combo, name) => {
+        await combo.click();
+        await page.getByRole('option', { name, exact: true }).click();
+      };
+      // The default model, sonnet, declares effort levels; nothing is chosen until the person picks one.
+      await effort.waitFor();
+      await page.waitForFunction(() => !document.querySelector('[name="analysis-model:hotsheet-claude"]')?.disabled);
+      assert(!(await effort.isDisabled()));
+      assert.match(await effort.textContent(), /Provider Default/u);
+      await choose(effort, 'high');
+      await persistedAnalysis(page, settings, {
+        provider: 'hotsheet-claude',
+        provider_defaults: { 'hotsheet-claude': { effort: 'high' } },
+        guidance_topics: ['architecture', 'dependencies', 'error_handling', 'performance', 'testing'],
+      });
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        await view.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
+          state: width === 390 ? 'hidden' : 'visible',
+        });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await capture(page, `GB2-04KFSP-effort-${index}-${width}`);
+      }
+      if (captures) {
+        await effort.click();
+        await page.getByRole('option', { name: 'max', exact: true }).waitFor();
+        await capture(page, 'GB2-04KFSP-effort-menu-1440');
+        await page.keyboard.press('Escape');
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await capture(page, 'GB2-04KFSP-effort-dark-1440');
+        await page.emulateMedia({ colorScheme: 'light' });
+      }
+      // Haiku declares no effort, so Effort is disabled and the saved level is dropped.
+      await choose(model, 'haiku');
+      assert(await effort.isDisabled());
+      await persistedAnalysis(page, settings, {
+        provider: 'hotsheet-claude',
+        provider_defaults: { 'hotsheet-claude': { model: 'haiku' } },
+        guidance_topics: ['architecture', 'dependencies', 'error_handling', 'performance', 'testing'],
+      });
+      await choose(model, 'opus');
+      await choose(effort, 'max');
+      await page.goto(url);
+      await cancelInitialSource(page);
+      await openSetting(page, 'AI Tools');
+      await effort.waitFor();
+      assert.match(await effort.textContent(), /max/u);
+      assert.match(await model.textContent(), /opus/u);
+    },
+    {
+      // The bundled Claude Code profile is detected from a stub; listing its models never starts it.
+      environment: ({ scratch }) => {
+        const tools = join(scratch, 'tools');
+        mkdirSync(tools, { recursive: true });
+        const claude = join(tools, process.platform === 'win32' ? 'claude.exe' : 'claude');
+        writeFileSync(claude, 'stub: Glassbox must not start this tool\n', { mode: 0o755 });
+        return { GLASSBOX_AI_TOOL_PATH: tools };
+      },
+    },
+  );
+});
+
 test('AI Tools select an approved model and keep analysis opt-in', { timeout: 60_000 }, async () => {
   await withWorkbench(
     async (page, url, { repo }, settings) => {

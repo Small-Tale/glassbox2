@@ -10,10 +10,17 @@ import {
 } from '../../../components/settings/analysis-settings-state.js';
 
 const id = 'demo-analysis-settings';
-const provider = { id: 'desktop', name: 'Desktop Adapter', executable: '/opt/glassbox/desktop-adapter' };
+type DemoProvider = { id: string; name: string; executable: string; model_efforts?: Record<string, string[]> };
+const provider: DemoProvider = {
+  id: 'desktop',
+  name: 'Desktop Adapter',
+  executable: '/opt/glassbox/desktop-adapter',
+  // GB2-04KFSP: only the careful model declares effort levels, so the quick one shows Effort disabled.
+  model_efforts: { 'desktop-careful': ['low', 'medium', 'high', 'xhigh', 'max'] },
+};
 type ReadSettings = NonNullable<Parameters<typeof createAnalysisSettingsState>[0]>;
 function fixtureRead(
-  providers: (typeof provider)[],
+  providers: DemoProvider[],
   providerSetup: Awaited<ReturnType<ReadSettings>>['provider_setup'] = 'available',
   saved: Partial<AnalysisPreferences> = {},
 ): ReadSettings {
@@ -47,7 +54,10 @@ const fixtures = [
       'available',
       {
         backup_providers: ['backup-remote', 'backup-local'],
-        provider_defaults: { desktop: { model: 'desktop-careful' }, 'backup-remote': { model: 'backup-remote-quick' } },
+        provider_defaults: {
+          desktop: { model: 'desktop-careful', effort: 'high' },
+          'backup-remote': { model: 'backup-remote-quick' },
+        },
       },
     ),
   },

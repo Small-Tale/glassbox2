@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Choose each AI provider's effort level beside its model in AI Tools (GB2-04KFSP).
 - Rename AI Settings to AI Tools, keep a model for each provider, and add, reorder and remove backups from a list (GB2-PRF4V6).
 - Select several changed files with Cmd/Ctrl-click and Shift-click, or Shift with the arrow keys (GB2-51GSNA).
 - Mark several selected files reviewed or unreviewed at once, and copy all their paths (GB2-CT90CY).
