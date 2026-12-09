@@ -5869,14 +5869,15 @@ test('GB2-CT90CY file actions apply to every selected file', { timeout: 120_000 
     assert.equal(await page.locator('[role="treeitem"][aria-selected="true"]').count(), 3);
     await page.getByRole('menuitem', { name: 'Copy 3 Relative Paths', exact: true }).click();
     await page.getByRole('status').filter({ hasText: '3 relative paths copied.' }).waitFor();
-    assert.deepEqual((await page.evaluate(() => navigator.clipboard.readText())).split('\n'), [
+    // The Windows clipboard stores line breaks as CRLF.
+    assert.deepEqual((await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/u), [
       'bundle.ts',
       'flow.dot',
       'mark.svg',
     ]);
     await fileCommand(await openFileActions(page), 'Copy 3 Absolute Paths').click();
     await page.getByRole('status').filter({ hasText: '3 absolute paths copied.' }).waitFor();
-    const absolute = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
+    const absolute = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/u);
     const checkout = await realpath(repo);
     assert.deepEqual(
       absolute.map((path) => path.replaceAll('\\', '/')),
