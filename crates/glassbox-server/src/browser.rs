@@ -50,11 +50,12 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let log = directory.path().join("log");
         let script = directory.path().join("opener");
+        // GB2-5FB9RH: write beside the log and rename, so the test never reads a created but still empty log.
         std::fs::write(
             &script,
             format!(
-                "#!/bin/sh\nprintf '%s|%s' \"$#\" \"$1\" > '{}'\n",
-                log.display()
+                "#!/bin/sh\nprintf '%s|%s' \"$#\" \"$1\" > '{log}.part' && mv '{log}.part' '{log}'\n",
+                log = log.display()
             ),
         )
         .unwrap();
