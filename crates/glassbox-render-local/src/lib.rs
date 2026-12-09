@@ -134,7 +134,12 @@ impl Tool {
 
 fn environment_path(variable: &str, relative: &str) -> Option<PathBuf> {
     let root = PathBuf::from(std::env::var_os(variable)?);
-    root.is_absolute().then(|| root.join(relative))
+    root.is_absolute().then(|| join_relative(root, relative))
+}
+
+/// Joins `/`-separated components one at a time, so the path uses the platform's own separator (GB2-8YY3TM).
+fn join_relative(root: PathBuf, relative: &str) -> PathBuf {
+    relative.split('/').fold(root, |path, part| path.join(part))
 }
 
 fn is_executable(path: &Path) -> bool {
@@ -184,6 +189,18 @@ impl Location {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gb2_8yy3tm_install_paths_use_the_platform_separator() {
+        let root = std::env::temp_dir();
+        let expected = root.join("bin").join("java.exe");
+        assert_eq!(join_relative(root, "bin/java.exe"), expected);
+        assert!(
+            !expected
+                .to_string_lossy()
+                .contains(if cfg!(windows) { '/' } else { '\\' })
+        );
+    }
 
     #[test]
     fn gb2_8yy3tm_tool_ids_round_trip_and_are_distinct() {
