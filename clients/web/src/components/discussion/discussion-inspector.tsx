@@ -357,6 +357,8 @@ export function wireDiscussion(
   const { signal } = controller;
   // GB2-6W6YAX: a new comment's field takes focus as soon as it renders, ready for typing.
   const startComment = async (anchor: Anchor) => {
+    // GB2-1AFY7W: a new comment with text stays open; a click on another line must not discard it.
+    if (state.adding.peek() !== null && state.text.peek().trim() !== '') return;
     const opened = state.showAdd(anchor);
     showInspector();
     await opened;

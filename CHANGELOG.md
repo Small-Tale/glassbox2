@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Keep a new comment's text when another line is clicked; only an empty new comment moves (GB2-1AFY7W).
 - Type a new line comment at once: its field takes focus when it opens (GB2-6W6YAX).
 - Open a long diff quickly: a diff over 1,000 rows renders only the rows near the viewport, so a 20,000-line change shows in about a second instead of seven (GB2-SS93CC).
 - Choose a plugin tool path with the platform file dialog in the desktop app (GB2-HY9XHM).

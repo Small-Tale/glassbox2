@@ -45,7 +45,8 @@ edits, scoped attachments, and JSON recovery.
 ## Inline discussion
 
 In text comparisons, use the comment action on a before or after line. The
-new comment's field takes focus as it opens, so you can type at once (`GB2-6W6YAX`).
+new comment's field takes focus as it opens, so you can type at once (`GB2-6W6YAX`). While a new comment has text, choosing another line leaves it open
+with its text, so a stray click never discards partial work (`GB2-1AFY7W`).
 Inline previews show each thread’s author, category or AI tags, opening
 message, and first reply. The Inspector opens the selected thread and
 shows the complete reply chain. Reviewer comments autosave after editing.

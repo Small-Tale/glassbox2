@@ -5640,6 +5640,43 @@ test('GB2-6W6YAX focuses the line comment field when it opens', async () => {
   });
 });
 
+// GB2-1AFY7W: starting another comment does not discard a new comment that has text.
+test('GB2-1AFY7W keeps a non-empty comment draft when another line is chosen', async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    await writeFile(join(repo, 'notes.txt'), 'one\ntwo\nthree\n');
+    execFileSync('git', ['add', 'notes.txt'], { cwd: repo, windowsHide: true });
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await page.getByRole('treeitem', { name: /notes\.txt/u }).click();
+    const inspector = page.getByRole('region', { name: 'Discussion' });
+    const field = inspector.getByRole('textbox', { name: 'Comment', exact: true });
+    const start = async (line) => {
+      const add = page.getByRole('button', { name: `Add Comment to After Line ${line}`, exact: true });
+      await add.hover();
+      await add.click();
+    };
+    await start(1);
+    await inspector.getByText('After line 1').waitFor();
+    // An empty new comment moves to the next line chosen.
+    await start(2);
+    await inspector.getByText('After line 2').waitFor();
+    await field.fill('Half-written thought');
+    // With text, another line leaves the draft where it is.
+    await start(3);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await inspector.getByText('After line 3').count(), 0);
+    await inspector.getByText('After line 2').waitFor();
+    assert.equal(await field.inputValue(), 'Half-written thought');
+    await capture(page, 'GB2-1AFY7W-kept-draft-1440');
+    // Whitespace alone is not work to keep.
+    await field.fill('   ');
+    await start(3);
+    await inspector.getByText('After line 3').waitFor();
+    assert.equal(await field.inputValue(), '');
+  });
+});
+
 // GB2-SS93CC: a long diff renders only the rows near the viewport, yet scrolling, Find, comments, layout changes
 // and returning to the file reach every row.
 test('GB2-SS93CC virtualizes a 20,000-line diff and keeps every row reachable', { timeout: 180_000 }, async () => {
