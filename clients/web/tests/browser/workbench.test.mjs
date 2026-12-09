@@ -5703,12 +5703,24 @@ test('GB2-CZRG57 keeps a long drag selection in a windowed diff', { timeout: 180
     await start.waitFor();
     const frames = () =>
       page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    // A real pointer drag from line 4 while the diff scrolls far past the first rendered rows.
-    const from = await start.boundingBox();
+    // A real pointer drag from line 4 while the diff scrolls far past the first rendered rows. Line 4 is measured
+    // once its place holds for a frame, so a late layout change cannot move another line under the pointer.
+    let from = null;
+    for (let attempt = 0; attempt < 20 && from === null; attempt++) {
+      const before = await start.boundingBox();
+      await frames();
+      const after = await start.boundingBox();
+      if (before !== null && after !== null && before.x === after.x && before.y === after.y) from = after;
+    }
     const box = await diff.boundingBox();
-    assert(from !== null && box !== null);
+    assert(from !== null && box !== null, 'line 4 settles in place');
     await page.mouse.move(from.x + 4, from.y + from.height / 2);
     await page.mouse.down();
+    const pressed = await page.evaluate(() => ({
+      text: getSelection().anchorNode?.parentElement?.closest('.diff-cell')?.textContent ?? '',
+      scrollTop: document.querySelector('.text-diff[data-virtual]')?.scrollTop,
+    }));
+    assert.match(pressed.text, /item3 = old3;/u, `the press lands on line 4: ${JSON.stringify(pressed)}`);
     await page.mouse.move(box.x + box.width / 4, box.y + box.height - 10, { steps: 4 });
     for (let step = 0; step < 16; step++) {
       await page.mouse.wheel(0, 600);
