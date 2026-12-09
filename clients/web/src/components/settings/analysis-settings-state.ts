@@ -115,7 +115,8 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     save();
   }
 
-  async function refresh() {
+  /** Reads the settings; `listModels` is false where no model is shown, so no provider runs (GB2-0YE5RK). */
+  async function refresh(listModels = true) {
     const request = ++sequence;
     view.value = null;
     models.value = null;
@@ -133,7 +134,7 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
       if (request === sequence) pending.value = null;
     }
     // The settings show at once; the model list follows when the provider answers.
-    if (request === sequence && view.value !== null) void loadModels();
+    if (listModels && request === sequence && view.value !== null) void loadModels();
   }
 
   function chooseProvider(id: string | null) {

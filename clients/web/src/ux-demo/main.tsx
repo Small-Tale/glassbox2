@@ -53,6 +53,7 @@ import { wireAnalysisSettingsActionDemo } from './demos/settings/analysis-settin
 import { wireAnalysisSettingsDialogDemo } from './demos/settings/analysis-settings-dialog.js';
 import { wireAppearanceChoicesDemo } from './demos/settings/appearance-choices.js';
 import { wireAppearanceMenuDemo } from './demos/settings/appearance-menu.js';
+import { wireCodeGuidanceSettingsDemo } from './demos/settings/code-guidance-settings.js';
 import { wireRendererActionDemo } from './demos/settings/renderer-action.js';
 import { wireRendererDialogDemo } from './demos/settings/renderer-dialog.js';
 import { wireRendererStatusDemo } from './demos/settings/renderer-status.js';
@@ -185,6 +186,7 @@ void wireExportDialogDemo(root);
 
 void wireAppearanceMenuDemo(root);
 void wireAnalysisSettingsDialogDemo(root);
+void wireCodeGuidanceSettingsDemo(root);
 
 void wireRendererDialogDemo(root);
 void wireSymbolOutlineDemo(root);

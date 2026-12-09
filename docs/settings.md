@@ -42,12 +42,13 @@ choices on screen, and retries with your next change. These fields and
 appearance are updated independently using the shared lock. Before a choice
 is saved, the default is the launch provider, then installed Claude Code,
 then the first detected provider (`GB2-NH3MXH`). Selecting Disabled
-explicitly overrides that default. The section loads the model list only when
-requested and displays the selected executable that receives analysis input.
+explicitly overrides that default. The section lists the default provider's
+models when it opens and whenever the default provider changes (`GB2-8KRRNE`).
 See [AI providers](ai-providers.md#optional-review-analysis) for detection
 and cache behavior.
 
-In **Code Guidance Topics**, each row has a leading checkbox and toggles
+**Code Guidance** is its own Settings category (`GB2-0YE5RK`). It saves its
+**Topics** with the AI settings and runs no provider. Each topic row has a leading checkbox and toggles
 when you click anywhere in the row or press Space on the focused checkbox.
 Each toggle saves immediately (`GB2-JNTCQF`, `GB2-F9EGVV`). Until a selection
 is saved, every topic is selected (`GB2-4Y32Y4`); a saved empty selection stays empty.

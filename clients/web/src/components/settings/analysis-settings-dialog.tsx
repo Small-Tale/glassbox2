@@ -12,7 +12,7 @@ import { StateBanner } from '@kerfjs/ui/state-banner';
 import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
 
-import { type AnalysisSettingsState, guidanceTopics } from './analysis-settings-state.js';
+import type { AnalysisSettingsState } from './analysis-settings-state.js';
 
 const device = deviceClass();
 
@@ -110,15 +110,6 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
               />
             </ListInsetControl>
           )}
-          <ListInsetControl>
-            <CheckboxGroup
-              name="analysis-topic"
-              label="Code Guidance Topics"
-              appearance="list-row"
-              choices={guidanceTopics.map(({ label, value }) => ({ label, value }))}
-              value={draft.guidance_topics}
-            />
-          </ListInsetControl>
         </>
       )}
     </List>

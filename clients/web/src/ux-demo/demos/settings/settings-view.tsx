@@ -20,7 +20,8 @@ const layout = createTextDiffState();
 state.active.value = true;
 const fields = {
   general: 'Appearance',
-  ai: 'Code Guidance Topics',
+  ai: 'Default Provider',
+  guidance: 'Topics',
   renderers: 'Diagram Formats',
   storage: 'Saved Reviews',
 };

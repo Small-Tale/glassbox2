@@ -472,6 +472,75 @@
       }
     },
     {
+      "key": "glassbox2:code-guidance-settings",
+      "package": "glassbox2",
+      "id": "code-guidance-settings",
+      "name": "Code Guidance",
+      "kind": "component",
+      "purpose": "Choose the topics Code Guidance covers.",
+      "publicExports": [
+        {
+          "name": "CodeGuidanceSettings"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/settings/code-guidance-settings.tsx"
+      ],
+      "source": "src/components/settings/code-guidance-settings.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": false,
+        "helpers": [],
+        "obligations": [
+          "Wire it with wireAnalysisSettingsDialog and the AI settings id so each topic change saves."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "fit-compact-viewport"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Group the topics with a label and announce loading or errors."
+        ]
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/code-guidance-settings.tsx",
+        "composition": "src/components/settings/code-guidance-settings.tsx"
+      }
+    },
+    {
       "key": "glassbox2:comparison-tools-menu",
       "package": "glassbox2",
       "id": "comparison-tools-menu",

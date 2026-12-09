@@ -173,11 +173,25 @@ test('GB2-F9EGVV the AI Settings autosave error specimen keeps the draft and rep
   await withCatalog(async (page, visit) => {
     await visit('analysis-settings-dialog');
     const example = page.getByRole('region', { name: 'Autosave Error', exact: true });
+    const provider = example.getByRole('combobox', { name: 'Default Provider', exact: true });
+    assert.equal(await example.getByRole('button', { name: 'Save', exact: true }).count(), 0);
+    assert.match(await provider.textContent(), /Desktop Adapter/u);
+    await provider.click();
+    await page.getByRole('option', { name: 'Disabled', exact: true }).click();
+    await example.getByText('Could not save AI settings. Change a setting to try again.').waitFor();
+    assert.match(await provider.textContent(), /Disabled/u);
+  });
+});
+
+test('GB2-F9EGVV GB2-0YE5RK the Code Guidance autosave error specimen keeps the draft and reports the failure', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('code-guidance-settings');
+    const example = page.getByRole('region', { name: 'Autosave Error', exact: true });
     const testing = example.getByRole('checkbox', { name: 'Testing', exact: true });
     assert.equal(await example.getByRole('button', { name: 'Save', exact: true }).count(), 0);
     assert(await testing.isChecked());
     await testing.uncheck();
-    await example.getByText('Could not save AI settings. Change a setting to try again.').waitFor();
+    await example.getByText('Could not save Code Guidance. Change a topic to try again.').waitFor();
     assert(!(await testing.isChecked()));
   });
 });
@@ -287,11 +301,11 @@ test('GB2-8YY3TM the renderer catalog shows every path source and saves an edite
   });
 });
 
-test('GB2-JNTCQF AI Settings catalog renders full-width Code Guidance Topic rows', async () => {
+test('GB2-JNTCQF GB2-0YE5RK Code Guidance catalog renders full-width topic rows', async () => {
   await withCatalog(async (page, visit) => {
-    await visit('analysis-settings-dialog');
-    const example = page.getByRole('region', { name: 'Provider and Guidance Preferences', exact: true });
-    const topics = example.getByRole('group', { name: 'Code Guidance Topics', exact: true });
+    await visit('code-guidance-settings');
+    const example = page.getByRole('region', { name: 'Every Topic', exact: true });
+    const topics = example.getByRole('group', { name: 'Topics', exact: true });
     const testing = topics.getByRole('checkbox', { name: 'Testing', exact: true });
     const row = testing.locator('xpath=ancestor::label');
     const output = process.env.GLASSBOX_BROWSER_CAPTURES;

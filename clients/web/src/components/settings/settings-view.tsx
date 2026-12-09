@@ -8,7 +8,7 @@ import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-g
 import { ToolbarText } from '@kerfjs/ui/toolbar-text';
 import { Workbench, type WorkbenchMainToolbar } from '@kerfjs/ui/workbench';
 import type { SafeHtml } from 'kerfjs';
-import { Bot, HardDrive, PlugZap, Settings, SlidersHorizontal } from 'lucide';
+import { BookOpen, Bot, HardDrive, PlugZap, Settings, SlidersHorizontal } from 'lucide';
 
 import { settingsActions, type SettingsViewState } from './settings-view-state.js';
 
@@ -17,6 +17,8 @@ export { wireSettingsView } from './settings-view-state.js';
 const categories = [
   { value: 'general', label: 'General', icon: SlidersHorizontal, glyph: 'sliders-horizontal' },
   { value: 'ai', label: 'AI Settings', icon: Bot, glyph: 'bot' },
+  // GB2-0YE5RK: the guidance topics have their own page.
+  { value: 'guidance', label: 'Code Guidance', icon: BookOpen, glyph: 'book-open' },
   // GB2-GDQG2Y: named for every plugin type, though diagram renderers are the only one today.
   { value: 'renderers', label: 'Plugins', icon: PlugZap, glyph: 'plug-zap' },
   { value: 'storage', label: 'Review Storage', icon: HardDrive, glyph: 'hard-drive' },

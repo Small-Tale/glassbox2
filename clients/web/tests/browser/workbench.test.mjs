@@ -2388,8 +2388,10 @@ test('GB2-JKAS6E GB2-CGPX0D GB2-V2FW0A keeps the comparison toolbar and review s
     assert.equal(await mode(settingsLayout, 'Side by Side').getAttribute('aria-pressed'), 'false');
     assert.equal(await mode(settingsLayout, 'Inline').getAttribute('aria-pressed'), 'false');
     assert.equal(await mode(view, 'Back to Review').count(), 0);
+    // GB2-0YE5RK: the Code Guidance settings category shares its name with the toolbar action, so skip the nav.
+    const toolbarMode = (label) => mode(view, label).and(page.locator(':not([data-action="settings:choose"])'));
     for (const label of ['Wrap', 'Risk Analysis', 'Code Guidance', 'Previous File Visit', 'Next File Visit']) {
-      assert(await mode(view, label).isDisabled(), label);
+      assert(await toolbarMode(label).isDisabled(), label);
     }
     assert.equal(await mode(view, 'Wrap').getAttribute('aria-pressed'), 'false');
     assert(await mode(view, 'Find in Diff').isDisabled());
@@ -2621,7 +2623,7 @@ test('GB2-JKAS6E GB2-F9EGVV a slow AI autosave survives leaving Settings and nev
     try {
       await page.goto(url);
       await cancelInitialSource(page);
-      const view = await openSetting(page, 'AI Settings');
+      const view = await openSetting(page, 'Code Guidance');
       const architecture = view.getByRole('checkbox', { name: 'Architecture', exact: true });
       assert.equal(await view.getByRole('button', { name: 'Save', exact: true }).count(), 0);
       assert.equal(await view.getByRole('button', { name: 'Cancel', exact: true }).count(), 0);
@@ -2632,7 +2634,7 @@ test('GB2-JKAS6E GB2-F9EGVV a slow AI autosave survives leaving Settings and nev
       await saving;
       await page.goBack();
       await view.waitFor({ state: 'hidden' });
-      await openSetting(page, 'AI Settings');
+      await openSetting(page, 'Code Guidance');
       release();
       assert((await done).ok());
       // The new visit re-reads only after the held write, so it shows the saved choice.
@@ -2807,7 +2809,8 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       const combo = (name) => page.getByRole('combobox', { name, exact: true });
       const option = (name) => page.getByRole('option', { name, exact: true });
       const settingsDialog = page.locator('.settings-view');
-      const topics = settingsDialog.getByRole('group', { name: 'Code Guidance Topics', exact: true });
+      // GB2-0YE5RK: the topics have their own Code Guidance page.
+      const topics = settingsDialog.getByRole('group', { name: 'Topics', exact: true });
       const topic = (name) => topics.getByRole('checkbox', { name, exact: true });
       const testing = topic('Testing');
       const testingRow = testing.locator('xpath=ancestor::label');
@@ -2840,6 +2843,11 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await combo('Model').click();
       await option('fixture').click();
       assert(requests.includes('/api/v1/settings/analysis/models'));
+      assert.equal(await topics.count(), 0, 'AI Settings no longer lists the topics');
+      const listed = requests.length;
+      await openSetting(page, 'Code Guidance');
+      await topics.waitFor();
+      assert(!requests.slice(listed).includes('/api/v1/settings/analysis/models'), 'Code Guidance runs no provider');
       const names = ['Architecture', 'Dependencies', 'Error Handling', 'Performance', 'Testing'];
       // GB2-4Y32Y4: every topic is selected until a selection is saved.
       for (const name of names) assert(await topic(name).isChecked(), `${name} starts selected`);
@@ -2851,8 +2859,8 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       assert(!(await testing.isChecked()));
 
       const keyboardTab = browserType === webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
-      await combo('Model').focus();
-      for (const name of names) {
+      await topic(names[0]).focus();
+      for (const name of names.slice(1)) {
         await page.keyboard.press(keyboardTab);
         assert(await topic(name).evaluate((input) => input === document.activeElement), `Tab focuses ${name}`);
       }
@@ -2901,6 +2909,8 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await cancelInitialSource(page);
       await openSetting(page, 'AI Settings');
       await combo('Model').waitFor();
+      assert.match(await combo('Model').textContent(), /fixture/u);
+      await openSetting(page, 'Code Guidance');
       assert(await testing.isChecked());
       await testing.uncheck();
       await persistedAnalysis(page, settings, { ...saved, guidance_topics: [] });

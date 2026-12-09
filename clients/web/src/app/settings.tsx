@@ -14,6 +14,7 @@ import {
 import { createAnalysisSettingsState } from '../components/settings/analysis-settings-state.js';
 import { AppearanceChoices, wireAppearanceChoices } from '../components/settings/appearance-choices.js';
 import { createAppearanceState } from '../components/settings/appearance-state.js';
+import { CodeGuidanceSettings } from '../components/settings/code-guidance-settings.js';
 import { renderRendererSettingsSection, wireRendererDialog } from '../components/settings/renderer-dialog.js';
 import { createRendererState } from '../components/settings/renderer-state.js';
 import {
@@ -67,6 +68,8 @@ export function createSettingsRuntime(
         };
       case 'ai':
         return renderAnalysisSettingsSection(analysisSettingsId, analysisSettings);
+      case 'guidance':
+        return { content: <CodeGuidanceSettings id={analysisSettingsId} state={analysisSettings} /> };
       case 'renderers':
         return renderRendererSettingsSection(rendererId, renderers);
       case 'storage':
@@ -92,6 +95,7 @@ export function createSettingsRuntime(
     settingsView,
     (category) => {
       if (category === 'ai') void analysisSettings.refresh();
+      if (category === 'guidance') void analysisSettings.refresh(false);
       if (category === 'renderers') void renderers.refresh();
       if (category === 'storage') {
         storage.confirm(null);

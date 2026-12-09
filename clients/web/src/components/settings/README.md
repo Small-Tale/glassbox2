@@ -4,7 +4,9 @@
 [`appearance-menu.tsx`](appearance-menu.tsx) manage theme selection.
 [`analysis-settings-state.ts`](analysis-settings-state.ts) and
 [`analysis-settings-dialog.tsx`](analysis-settings-dialog.tsx) manage
-approved providers, models, and guidance topics. Renderer and storage
+approved providers and models, and
+[`code-guidance-settings.tsx`](code-guidance-settings.tsx) shows the Code
+Guidance topics saved with them. Renderer and storage
 controls use [`renderer-state.ts`](renderer-state.ts) and
 [`storage-state.ts`](storage-state.ts) for host state and actions.
 

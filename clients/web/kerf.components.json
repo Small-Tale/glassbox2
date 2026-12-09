@@ -72,13 +72,27 @@
       "kind": "component",
       "purpose": "Show every selected changed file's diff as a card, loading later cards as they near the viewport.",
       "source": "src/components/review/selected-files-view.tsx",
-      "publicExports": [{ "name": "SelectedFilesView" }, { "name": "wireSelectedFilesView" }],
+      "publicExports": [
+        {
+          "name": "SelectedFilesView"
+        },
+        {
+          "name": "wireSelectedFilesView"
+        }
+      ],
       "sourceLinks": ["src/components/review/selected-files-view.tsx", "src/components/review/selected-files.ts"],
       "composition": {
-        "parents": { "mode": "any", "entries": [] },
+        "parents": {
+          "mode": "any",
+          "entries": []
+        },
         "contexts": ["application-ui"],
         "zones": [],
-        "children": { "mode": "any", "concepts": [], "requiredConcepts": [] },
+        "children": {
+          "mode": "any",
+          "concepts": [],
+          "requiredConcepts": []
+        },
         "state": [],
         "wiring": {
           "required": true,
@@ -94,10 +108,17 @@
             "Load the next cards as the list end nears the viewport, and open one file alone from a card."
           ]
         },
-        "responsive": { "owner": "component", "behaviors": ["stack-cards"] },
+        "responsive": {
+          "owner": "component",
+          "behaviors": ["stack-cards"]
+        },
         "layout": {
           "roles": ["structure"],
-          "geometry": { "margin": "none", "border": "none", "padding": "none" }
+          "geometry": {
+            "margin": "none",
+            "border": "none",
+            "padding": "none"
+          }
         }
       },
       "boundaries": {
@@ -1316,6 +1337,70 @@
       }
     },
     {
+      "id": "code-guidance-settings",
+      "name": "Code Guidance",
+      "kind": "component",
+      "purpose": "Choose the topics Code Guidance covers.",
+      "source": "src/components/settings/code-guidance-settings.tsx",
+      "publicExports": [
+        {
+          "name": "CodeGuidanceSettings"
+        }
+      ],
+      "sourceLinks": ["src/components/settings/code-guidance-settings.tsx"],
+      "composition": {
+        "parents": {
+          "mode": "any",
+          "entries": []
+        },
+        "contexts": ["application-ui"],
+        "zones": [],
+        "children": {
+          "mode": "any",
+          "concepts": [],
+          "requiredConcepts": []
+        },
+        "state": [],
+        "wiring": {
+          "required": false,
+          "helpers": [],
+          "obligations": ["Wire it with wireAnalysisSettingsDialog and the AI settings id so each topic change saves."]
+        },
+        "responsive": {
+          "owner": "component",
+          "behaviors": ["fit-compact-viewport"]
+        },
+        "layout": {
+          "roles": ["content"],
+          "geometry": {
+            "margin": "none",
+            "border": "none",
+            "padding": "none"
+          }
+        }
+      },
+      "boundaries": {
+        "rootClass": null,
+        "publicClasses": [],
+        "publicTokens": []
+      },
+      "accessibility": {
+        "obligations": ["Group the topics with a label and announce loading or errors."]
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/code-guidance-settings.tsx",
+        "composition": "src/components/settings/code-guidance-settings.tsx"
+      },
+      "selection": {
+        "useWhen": ["Change which topics Code Guidance covers."],
+        "avoidWhen": ["Choose an AI provider or model."],
+        "demoSource": "src/ux-demo/demos/settings/code-guidance-settings.tsx",
+        "documentation": "docs/ui-conventions.md",
+        "uses": ["checkbox-group", "empty-state", "list", "list-inset-control", "state-banner"]
+      }
+    },
+    {
       "id": "storage-dialog",
       "name": "Review Storage",
       "kind": "component",
@@ -2448,13 +2533,27 @@
       "kind": "component",
       "purpose": "Open comparison source settings in a modal over the current review.",
       "source": "src/components/review/source-dialog.tsx",
-      "publicExports": [{ "name": "SourceDialog" }, { "name": "wireSourceDialog" }],
+      "publicExports": [
+        {
+          "name": "SourceDialog"
+        },
+        {
+          "name": "wireSourceDialog"
+        }
+      ],
       "sourceLinks": ["src/components/review/source-dialog.tsx"],
       "composition": {
-        "parents": { "mode": "any", "entries": [] },
+        "parents": {
+          "mode": "any",
+          "entries": []
+        },
         "contexts": ["application-ui"],
         "zones": [],
-        "children": { "mode": "any", "concepts": [], "requiredConcepts": [] },
+        "children": {
+          "mode": "any",
+          "concepts": [],
+          "requiredConcepts": []
+        },
         "state": [],
         "wiring": {
           "required": true,
@@ -2468,14 +2567,27 @@
           ],
           "obligations": ["Wire the Change or Choose Comparison trigger, submission, and native dismissal."]
         },
-        "responsive": { "owner": "component", "behaviors": ["fit-compact-viewport"] },
+        "responsive": {
+          "owner": "component",
+          "behaviors": ["fit-compact-viewport"]
+        },
         "layout": {
           "roles": ["content"],
-          "geometry": { "margin": "none", "border": "none", "padding": "none" }
+          "geometry": {
+            "margin": "none",
+            "border": "none",
+            "padding": "none"
+          }
         }
       },
-      "boundaries": { "rootClass": "source-dialog", "publicClasses": ["source-dialog"], "publicTokens": [] },
-      "accessibility": { "obligations": ["Name the modal and return focus to its trigger on dismissal."] },
+      "boundaries": {
+        "rootClass": "source-dialog",
+        "publicClasses": ["source-dialog"],
+        "publicTokens": []
+      },
+      "accessibility": {
+        "obligations": ["Name the modal and return focus to its trigger on dismissal."]
+      },
       "diagnostics": [],
       "provenance": {
         "selection": "src/components/review/source-dialog.tsx",

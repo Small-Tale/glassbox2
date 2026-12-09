@@ -1,6 +1,7 @@
 # Settings catalog examples
 
-The [analysis](analysis-settings-dialog.tsx), [appearance choices](appearance-choices.tsx),
+The [analysis](analysis-settings-dialog.tsx), [Code Guidance](code-guidance-settings.tsx),
+[appearance choices](appearance-choices.tsx),
 [appearance menu](appearance-menu.tsx),
 [renderer](renderer-dialog.tsx), and [storage](storage-dialog.tsx) examples
 mount the [production settings components](../../../components/settings/README.md)

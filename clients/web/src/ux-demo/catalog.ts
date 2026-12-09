@@ -42,6 +42,7 @@ import { AnalysisSettingsActionDemo } from './demos/settings/analysis-settings-a
 import { AnalysisSettingsDialogDemo } from './demos/settings/analysis-settings-dialog.js';
 import { AppearanceChoicesDemo } from './demos/settings/appearance-choices.js';
 import { AppearanceMenuDemo } from './demos/settings/appearance-menu.js';
+import { CodeGuidanceSettingsDemo } from './demos/settings/code-guidance-settings.js';
 import { RendererActionDemo } from './demos/settings/renderer-action.js';
 import { RendererDialogDemo } from './demos/settings/renderer-dialog.js';
 import { RendererStatusDemo } from './demos/settings/renderer-status.js';
@@ -55,6 +56,7 @@ export const componentDemos = {
   'appearance-menu': AppearanceMenuDemo,
   'settings-view': SettingsViewDemo,
   'analysis-settings-dialog': AnalysisSettingsDialogDemo,
+  'code-guidance-settings': CodeGuidanceSettingsDemo,
   'context-expander': ContextExpanderDemo,
   'diff-find-controls': DiffFindControlsDemo,
   'text-diff': TextDiffDemo,

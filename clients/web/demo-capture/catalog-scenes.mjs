@@ -38,6 +38,14 @@ const examples = {
     error: 'AI Settings Read Error',
     overflow: 'Long Provider Name',
   },
+  // GB2-0YE5RK: the topic labels are fixed, so the full list is also the longest content.
+  'code-guidance-settings': {
+    populated: 'Some Topics',
+    empty: 'No Topics',
+    loading: 'Reading Code Guidance',
+    error: 'Code Guidance Read Error',
+    overflow: 'Every Topic',
+  },
   'comparison-tools-menu': { populated: 'Narrow Toolbar', ...comparisonContext, overflow: 'Long Tool Labels' },
   'context-expander': {
     populated: 'Between Hunks',

@@ -1,7 +1,7 @@
 import { wireWorkbench } from '@kerfjs/ui/wire-workbench';
 import { type Signal, signal } from 'kerfjs';
 
-export type SettingsCategory = 'general' | 'ai' | 'renderers' | 'storage';
+export type SettingsCategory = 'general' | 'ai' | 'guidance' | 'renderers' | 'storage';
 
 export const settingsActions = {
   open: 'settings:open',
@@ -10,7 +10,7 @@ export const settingsActions = {
 } as const;
 
 export function isSettingsCategory(value: string | undefined): value is SettingsCategory {
-  return value === 'general' || value === 'ai' || value === 'renderers' || value === 'storage';
+  return value === 'general' || value === 'ai' || value === 'guidance' || value === 'renderers' || value === 'storage';
 }
 
 type PanelState = { collapsed: Signal<boolean>; overlay: Signal<boolean>; size: Signal<number> };

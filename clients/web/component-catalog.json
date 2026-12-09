@@ -185,6 +185,35 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
+      "id": "code-guidance-settings",
+      "name": "Code Guidance",
+      "kind": "component",
+      "purpose": "Choose the topics Code Guidance covers.",
+      "useWhen": [
+        "Change which topics Code Guidance covers."
+      ],
+      "avoidWhen": [
+        "Choose an AI provider or model."
+      ],
+      "publicClasses": [],
+      "publicTokens": [],
+      "uses": [
+        "checkbox-group",
+        "empty-state",
+        "list",
+        "list-inset-control",
+        "state-banner"
+      ],
+      "source": "src/components/settings/code-guidance-settings.tsx",
+      "demoSource": "src/ux-demo/demos/settings/code-guidance-settings.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "docs/ui-conventions.md"
+    },
+    {
       "id": "comparison-tools-menu",
       "name": "Comparison Tools Menu",
       "kind": "component",
