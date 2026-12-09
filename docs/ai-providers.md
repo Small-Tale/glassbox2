@@ -31,8 +31,9 @@ targets, terminal sessions and ticket orchestration belong to Hot Sheet.
 
 Install Claude Code on the host. Glassbox detects it with no launch
 configuration, the same way Hot Sheet 2 does (`GB2-NH3MXH`). When nothing is
-saved, Claude Code is the default provider. In **AI Settings** you can load its
-declared models and save the one you want. Glassbox uses the default declared
+saved, Claude Code is the default provider. **AI Settings** lists its declared
+models as soon as it opens or the default provider changes (`GB2-8KRRNE`), and
+saves the one you choose. Glassbox uses the default declared
 model when the provider has no explicit selection. The installed CLI uses its
 own authentication and backend configuration. Starting an analysis submits
 the text diff to that CLI.
@@ -124,10 +125,9 @@ use `{"address":"127.0.0.1:1234"}`.
 Providers other than the launch provider use their default options. The
 browser and Tauri settings can select a model,
 disable analysis providers, and choose topics for Code Guidance. Settings
-reads and saves never invoke adapters. The explicit Load Models request
-calls only the selected adapter's model listing and sends no review data.
-The dialog identifies the executable that receives text diffs when the user
-starts analysis. Each adapter controls any onward transmission.
+reads and saves never invoke adapters. Opening AI Settings or changing the
+default provider calls only that adapter's model listing, which sends no
+review data (`GB2-8KRRNE`). Each adapter controls any onward transmission.
 
 If AI Settings offers only Disabled, Glassbox found no provider and asks you
 to install Claude Code. If `GLASSBOX_AI_PROVIDER` names a provider that is not

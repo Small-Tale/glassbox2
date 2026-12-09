@@ -2835,10 +2835,11 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       await page.emulateMedia({ colorScheme: 'dark' });
       await capture(page, 'GB2-2YX9T9-ai-settings-dark');
       await page.emulateMedia({ colorScheme: 'light' });
-      assert(!requests.includes('/api/v1/settings/analysis/models'));
-      await button('Load Models').click();
+      // GB2-8KRRNE: the provider's models are listed without a Load Models step.
+      assert.equal(await button('Load Models').count(), 0);
       await combo('Model').click();
       await option('fixture').click();
+      assert(requests.includes('/api/v1/settings/analysis/models'));
       const names = ['Architecture', 'Dependencies', 'Error Handling', 'Performance', 'Testing'];
       // GB2-4Y32Y4: every topic is selected until a selection is saved.
       for (const name of names) assert(await topic(name).isChecked(), `${name} starts selected`);
@@ -2850,7 +2851,7 @@ test('AI settings select an approved model and keep analysis opt-in', { timeout:
       assert(!(await testing.isChecked()));
 
       const keyboardTab = browserType === webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
-      await button('Load Models').focus();
+      await combo('Model').focus();
       for (const name of names) {
         await page.keyboard.press(keyboardTab);
         assert(await topic(name).evaluate((input) => input === document.activeElement), `Tab focuses ${name}`);

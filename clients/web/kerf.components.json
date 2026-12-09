@@ -1267,7 +1267,9 @@
               "returnsDisposer": true
             }
           ],
-          "obligations": ["Wire explicit model discovery, route validated draft changes, and persist only on Save."]
+          "obligations": [
+            "Load the default provider's models when the settings open or the provider changes, and save each validated change."
+          ]
         },
         "responsive": {
           "owner": "component",
@@ -1306,8 +1308,6 @@
           "list",
           "list-header",
           "list-inset-control",
-          "list-item",
-          "lucide-icon",
           "select",
           "state-banner",
           "surface-scaffold",

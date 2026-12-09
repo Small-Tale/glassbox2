@@ -68,10 +68,13 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
   const view = signal<View | null>(null);
   const draft = signal<AnalysisPreferences>({ provider: null, model: null, guidance_topics: [] });
   const models = signal<string[] | null>(null);
-  const pending = signal<'settings' | 'models' | null>(null);
+  const pending = signal<'settings' | null>(null);
+  /** Models load by themselves for the default provider (GB2-8KRRNE). */
+  const loadingModels = signal(false);
   const saving = signal(false);
   const error = signal('');
   let sequence = 0;
+  let modelSequence = 0;
   /** Changes requested and changes written; a write covers every change made before it started. */
   let requested = 0;
   let written = 0;
@@ -129,6 +132,8 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     } finally {
       if (request === sequence) pending.value = null;
     }
+    // The settings show at once; the model list follows when the provider answers.
+    if (request === sequence && view.value !== null) void loadModels();
   }
 
   function chooseProvider(id: string | null) {
@@ -137,9 +142,9 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     sequence++;
     error.value = '';
     pending.value = null;
-    models.value = null;
     const backups = id === null ? [] : (draft.value.backup_providers ?? []).filter((backup) => backup !== id);
     update(withBackups({ ...draft.value, provider: id, model: null }, backups));
+    void loadModels();
   }
 
   function chooseBackup(id: string, enabled: boolean) {
@@ -152,20 +157,23 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     update(withBackups(draft.value, [...backups]));
   }
 
+  /** Lists the default provider's models. A newer request, or a change of provider, makes an older answer stale. */
   async function loadModels() {
     const provider = draft.value.provider;
-    if (provider === null || pending.value !== null) return;
-    const request = ++sequence;
-    pending.value = 'models';
-    error.value = '';
+    const request = ++modelSequence;
+    models.value = null;
+    if (provider === null || view.value?.providers.some(({ id }) => id === provider) !== true) {
+      loadingModels.value = false;
+      return;
+    }
+    loadingModels.value = true;
     try {
       const result = await list(provider);
-      if (request !== sequence) return;
-      models.value = result;
+      if (request === modelSequence) models.value = result;
     } catch (failure) {
-      if (request === sequence) error.value = String(failure);
+      if (request === modelSequence) error.value = String(failure);
     } finally {
-      if (request === sequence) pending.value = null;
+      if (request === modelSequence) loadingModels.value = false;
     }
   }
 
@@ -192,6 +200,7 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     draft,
     models,
     pending,
+    loadingModels,
     saving,
     error,
     refresh,

@@ -185,7 +185,7 @@
           }
         ],
         "obligations": [
-          "Wire explicit model discovery, route validated draft changes, and persist only on Save."
+          "Load the default provider's models when the settings open or the provider changes, and save each validated change."
         ]
       },
       "responsive": {

@@ -7,13 +7,10 @@ import { EmptyState } from '@kerfjs/ui/empty-state';
 import { List } from '@kerfjs/ui/list';
 import { ListHeader } from '@kerfjs/ui/list-header';
 import { ListInsetControl } from '@kerfjs/ui/list-inset-control';
-import { ListItem } from '@kerfjs/ui/list-item';
-import { LucideIcon } from '@kerfjs/ui/lucide-icon';
 import { Select } from '@kerfjs/ui/select';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { DialogSurface, openDialog } from '@kerfjs/ui/surface-scaffold';
 import { Text } from '@kerfjs/ui/text';
-import { RefreshCw } from 'lucide';
 
 import { type AnalysisSettingsState, guidanceTopics } from './analysis-settings-state.js';
 
@@ -87,20 +84,13 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
                   name="analysis-model"
                   label="Model"
                   value={draft.model ?? ''}
-                  disabled={pending === 'models'}
+                  disabled={state.loadingModels.value}
                   choices={[
                     { value: '', label: 'Provider Default' },
                     ...modelChoices.map((model) => ({ value: model, label: model })),
                   ]}
                 />
               </ListInsetControl>
-              <ListItem
-                action={`${id}:models`}
-                icon={<LucideIcon icon={RefreshCw} name="refresh-cw" />}
-                label="Load Models"
-                busy={pending === 'models'}
-                disabled={pending !== null}
-              />
               {state.models.value?.length === 0 ? (
                 <Text tone="quiet" controlMargins="rl">
                   The provider reported no available models.
@@ -176,7 +166,6 @@ export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state:
         void state.refresh();
         openDialog(modal);
       }
-      if (action === `${id}:models`) void state.loadModels();
     },
     { signal },
   );

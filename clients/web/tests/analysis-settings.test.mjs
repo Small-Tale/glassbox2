@@ -134,3 +134,52 @@ test('GB2-F9EGVV a re-read waits for pending saves so it cannot restore an older
   assert.deepEqual(state.draft.value.guidance_topics, ['dependencies']);
   assert.equal(state.pending.value, null);
 });
+
+test('GB2-8KRRNE models load by themselves when the settings open and when the provider changes', async () => {
+  const providers = ['local', 'secondary'].map((id) => ({ id, name: id, executable: `/${id}` }));
+  const asked = [];
+  const answers = new Map();
+  let saved = { provider: 'local', model: null, guidance_topics: [] };
+  const state = createAnalysisSettingsState(
+    async () => ({ providers, provider_setup: 'available', preferences: saved }),
+    (provider) => {
+      asked.push(provider);
+      const answer = Promise.withResolvers();
+      answers.set(provider, answer);
+      return answer.promise;
+    },
+    async (prefs) => {
+      saved = prefs;
+    },
+  );
+  await state.refresh();
+  assert.deepEqual(asked, ['local'], 'opening lists the default provider without a press');
+  assert.equal(state.loadingModels.value, true);
+  answers.get('local').resolve(['local-a', 'local-b']);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(state.models.value, ['local-a', 'local-b']);
+  assert.equal(state.loadingModels.value, false);
+
+  state.chooseProvider('secondary');
+  assert.deepEqual(asked, ['local', 'secondary']);
+  assert.equal(state.models.value, null, "the old provider's models are not offered for the new one");
+  answers.get('secondary').reject(new Error('provider unavailable'));
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.match(state.error.value, /provider unavailable/u);
+  assert.equal(state.loadingModels.value, false);
+
+  // Disabling analysis asks nothing; choosing a provider again lists it again.
+  state.chooseProvider(null);
+  assert.deepEqual(asked, ['local', 'secondary']);
+  assert.equal(state.models.value, null);
+  state.chooseProvider('local');
+  assert.deepEqual(asked, ['local', 'secondary', 'local']);
+  answers.get('local').resolve(['local-a']);
+  await Promise.resolve();
+  await Promise.resolve();
+  state.chooseModel('local-a');
+  await state.settled();
+  assert.equal(saved.model, 'local-a');
+});
