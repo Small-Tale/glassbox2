@@ -4,9 +4,10 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use glassbox_server::{DifftoolInput, LocalHost};
+use glassbox_server::{DifftoolInput, FileChooser, LocalHost};
 use tauri::webview::NewWindowResponse;
 use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::DialogExt;
 
 /// What the review window does with a navigation or a new-window request (HS2-E6C9C9).
 #[derive(Debug, PartialEq, Eq)]
@@ -60,13 +61,14 @@ fn main() -> tauri::Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let difftool = launch_input(&args)?;
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             let assets = if cfg!(debug_assertions) {
                 development_assets()
             } else {
                 app.path().resource_dir()?.join("web")
             };
-            let host = start_host(&assets, difftool)?;
+            let host = start_host(&assets, difftool, Some(file_chooser(app.handle().clone())))?;
             let url: tauri::Url = format!("http://{}/", host.address()).parse()?;
             let local = url.clone();
             app.manage(host);
@@ -95,8 +97,28 @@ fn launch_input(args: &[OsString]) -> io::Result<Option<DifftoolInput>> {
         .transpose()
 }
 
-fn start_host(assets: &Path, difftool: Option<DifftoolInput>) -> io::Result<LocalHost> {
-    tauri::async_runtime::block_on(LocalHost::start_with_difftool(Some(assets), difftool))
+/// Settings > Plugins paths are chosen with the platform file dialog (GB2-HY9XHM). The host calls this on a
+/// blocking thread, never the main one, which the blocking dialog requires.
+fn file_chooser(app: tauri::AppHandle) -> FileChooser {
+    std::sync::Arc::new(move |title: &str| {
+        app.dialog()
+            .file()
+            .set_title(title)
+            .blocking_pick_file()
+            .and_then(|path| path.into_path().ok())
+    })
+}
+
+fn start_host(
+    assets: &Path,
+    difftool: Option<DifftoolInput>,
+    chooser: Option<FileChooser>,
+) -> io::Result<LocalHost> {
+    tauri::async_runtime::block_on(LocalHost::start_with_chooser(
+        Some(assets),
+        difftool,
+        chooser,
+    ))
 }
 
 #[cfg(test)]
@@ -202,7 +224,7 @@ mod tests {
             root.join("tauri.conf.json").into_os_string(),
         ];
         let input = launch_input(&args).unwrap();
-        let host = start_host(&development_assets(), input.clone()).unwrap();
+        let host = start_host(&development_assets(), input.clone(), None).unwrap();
         assert!(host.address().ip().is_loopback());
         let page = get(&host, "/");
         assert!(page.contains("<title>Glassbox</title>"));

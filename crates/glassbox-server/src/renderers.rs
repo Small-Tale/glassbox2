@@ -24,6 +24,14 @@ const LOCAL_ADAPTER: &str = "glassbox-render-local";
 /// Where a path came from: `environment`, `settings`, `detected` (tools only) or `none`.
 type Source = &'static str;
 
+/// The readiness report plus whether this host can open a native file dialog (GB2-HY9XHM).
+#[derive(Serialize)]
+struct Report {
+    #[serde(flatten)]
+    readiness: Readiness,
+    choose: bool,
+}
+
 #[derive(Serialize)]
 struct Readiness {
     renderer: Renderer,
@@ -210,7 +218,7 @@ fn is_local_adapter(path: &Path) -> bool {
 
 /// Re-reads the saved paths and the file system each call, so a tool installed after launch is noticed; the
 /// variables themselves are those the host started with.
-pub(crate) async fn report(renderers: Renderers) -> Response {
+pub(crate) async fn report(renderers: Renderers, choose: bool) -> Response {
     match tokio::task::spawn_blocking(move || {
         let saved = saved_paths();
         let variables = renderers.environment();
@@ -238,7 +246,10 @@ pub(crate) async fn report(renderers: Renderers) -> Response {
                 })
                 .collect(),
         };
-        readiness(&environment)
+        Report {
+            readiness: readiness(&environment),
+            choose,
+        }
     })
     .await
     {
@@ -280,6 +291,61 @@ pub(crate) async fn save_path(
     .await
     {
         Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Err(error)) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The native dialog's title for one Settings > Plugins path.
+fn chooser_title(key: &str) -> Option<&'static str> {
+    Some(match key {
+        RENDERER_KEY => "Choose the Diagram Renderer",
+        _ => match Tool::from_id(key)? {
+            Tool::Graphviz => "Choose the Graphviz dot Executable",
+            Tool::Mermaid => "Choose the Mermaid CLI Executable",
+            Tool::Java => "Choose the Java Executable",
+            Tool::PlantumlJar => "Choose the PlantUML Jar",
+        },
+    })
+}
+
+#[derive(Serialize)]
+struct Chosen {
+    path: String,
+}
+
+/// Opens the embedder's file dialog for one path and saves the choice (GB2-HY9XHM). `204` means the person
+/// cancelled; a host without a dialog, such as a plain browser host, answers `404`.
+pub(crate) async fn choose_path(key: String, chooser: Option<crate::FileChooser>) -> Response {
+    let Some(chooser) = chooser else {
+        return (
+            StatusCode::NOT_FOUND,
+            "Choosing a file needs the Glassbox desktop app.",
+        )
+            .into_response();
+    };
+    let Some(title) = chooser_title(&key) else {
+        return (StatusCode::BAD_REQUEST, "Unknown plugin path.").into_response();
+    };
+    let chosen = match tokio::task::spawn_blocking(move || chooser(title)).await {
+        Ok(chosen) => chosen,
+        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    };
+    let Some(path) = chosen.map(|path| path.to_string_lossy().into_owned()) else {
+        return StatusCode::NO_CONTENT.into_response();
+    };
+    let path = match validated(&key, Some(path)) {
+        Ok(Some(path)) => path,
+        Ok(None) => return StatusCode::NO_CONTENT.into_response(),
+        Err(message) => return (StatusCode::BAD_REQUEST, message).into_response(),
+    };
+    let saved = path.clone();
+    match tokio::task::spawn_blocking(move || {
+        SettingsStore::for_current_user()?.set_plugin_path(&key, Some(&saved))
+    })
+    .await
+    {
+        Ok(Ok(())) => Json(Chosen { path }).into_response(),
         Ok(Err(error)) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }

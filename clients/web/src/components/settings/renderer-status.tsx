@@ -1,3 +1,4 @@
+import { Button } from '@kerfjs/ui/button';
 import { ContentItem } from '@kerfjs/ui/content-item';
 import { Text } from '@kerfjs/ui/text';
 import { TextField } from '@kerfjs/ui/text-field';
@@ -24,6 +25,7 @@ export function renderPathField({
   state,
   saving,
   error,
+  choosable = false,
 }: {
   id: string;
   label: string;
@@ -34,6 +36,8 @@ export function renderPathField({
   state: RequirementState;
   saving: boolean;
   error?: string | undefined;
+  /** The host can open a native file dialog (GB2-HY9XHM). */
+  choosable?: boolean;
 }) {
   const hint =
     source === 'environment'
@@ -41,23 +45,38 @@ export function renderPathField({
       : source === 'detected'
         ? 'Found automatically.'
         : undefined;
+  // KF-Y10H6X: the button follows the field, since Kerf's lint rejects it as a TextField labelAccessory.
   return (
-    <TextField
-      label={label}
-      size="compact"
-      name={`${id}:path`}
-      value={chosenPath({ source, path })}
-      placeholder={source === 'detected' ? path : undefined}
-      readOnly={source === 'environment'}
-      disabled={saving}
-      hint={hint}
-      error={error ?? (state === 'ok' ? undefined : problems[state])}
-      spellcheck={false}
-      autocapitalize="off"
-      autocorrect="off"
-      autocomplete="off"
-      rootAttributes={{ 'data-plugin-path': pathKey }}
-    />
+    <>
+      <TextField
+        label={label}
+        size="compact"
+        name={`${id}:path`}
+        value={chosenPath({ source, path })}
+        placeholder={source === 'detected' ? path : undefined}
+        readOnly={source === 'environment'}
+        disabled={saving}
+        hint={hint}
+        error={error ?? (state === 'ok' ? undefined : problems[state])}
+        spellcheck={false}
+        autocapitalize="off"
+        autocorrect="off"
+        autocomplete="off"
+        rootAttributes={{ 'data-plugin-path': pathKey }}
+      />
+      {choosable && source !== 'environment' ? (
+        <Button
+          size="compact"
+          emphasis="link"
+          action={`${id}:choose`}
+          ariaLabel={`Choose ${label}…`}
+          disabled={saving}
+          rootAttributes={{ 'data-plugin-path': pathKey }}
+        >
+          Choose…
+        </Button>
+      ) : null}
+    </>
   );
 }
 
@@ -66,11 +85,13 @@ export function RendererStatus({
   renderer,
   saving = false,
   error,
+  choosable = false,
 }: {
   id: string;
   renderer: Readiness['renderer'];
   saving?: boolean;
   error?: string | undefined;
+  choosable?: boolean;
 }) {
   const field = renderPathField({
     id,
@@ -82,6 +103,7 @@ export function RendererStatus({
     state: renderer.state === 'missing' ? 'missing' : 'ok',
     saving,
     error,
+    choosable,
   });
   switch (renderer.state) {
     case 'not_configured':

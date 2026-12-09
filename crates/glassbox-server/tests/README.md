@@ -5,6 +5,7 @@ and [`lifecycle.rs`](lifecycle.rs) cover process and host readiness.
 The review suites cover [files](review_files.rs), [attachments](review_attachments.rs),
 [commit links](review_commit_links.rs), [comment moves](review_move.rs),
 [symbol outlines](review_outline.rs), and [review progress](review_progress.rs).
+[`plugins.rs`](plugins.rs) covers the desktop file chooser for Settings > Plugins paths.
 
 The `fixtures/` folder holds synthetic provider, opener, renderer, and
 language inputs. Keep each test isolated from the developer's running host

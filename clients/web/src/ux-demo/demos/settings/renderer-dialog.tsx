@@ -27,6 +27,7 @@ const adapter = '/opt/glassbox/glassbox-render-local';
 const renderer = { variable: 'GLASSBOX_CONTENT_RENDERER', key: 'renderer' };
 /** Every path source in one row set: detected, unset, from a variable, saved, and a saved path not found. */
 const setup = (): Readiness => ({
+  choose: true,
   renderer: { ...renderer, state: 'local', source: 'settings', path: adapter },
   formats: [
     {
@@ -92,6 +93,7 @@ function editable(initial: () => Readiness) {
           ? { ...item, source: 'none', state: item.key === 'renderer' ? 'not_configured' : 'unset', path: undefined }
           : { ...item, source: 'settings', state: item.key === 'renderer' ? 'local' : 'ok', path };
     readiness = {
+      ...readiness,
       renderer: update(readiness.renderer),
       formats: readiness.formats.map((item) => {
         const requirements = item.requirements.map(update);
@@ -105,7 +107,13 @@ function editable(initial: () => Readiness) {
     };
     return Promise.resolve();
   };
-  return createRendererState(read, write);
+  // GB2-HY9XHM: the desktop app's file dialog, answered with a fixed synthetic path.
+  const choose = async (key: string) => {
+    const path = `/opt/tools/${key}`;
+    await write(key, path);
+    return path;
+  };
+  return createRendererState(read, write, choose);
 }
 
 const fixtures: { id: string; label: string; readiness: Readiness }[] = [
@@ -113,6 +121,7 @@ const fixtures: { id: string; label: string; readiness: Readiness }[] = [
     id: 'demo-renderers-none',
     label: 'No Renderer Configured',
     readiness: {
+      choose: false,
       renderer: { ...renderer, state: 'not_configured', source: 'none' },
       formats: [
         format('graphviz', 'Graphviz', ['.dot', '.gv'], 'builtin'),
@@ -125,6 +134,7 @@ const fixtures: { id: string; label: string; readiness: Readiness }[] = [
     id: 'demo-renderers-custom',
     label: 'Custom Renderer',
     readiness: {
+      choose: false,
       renderer: { ...renderer, state: 'custom', source: 'environment', path: '/opt/team/diagram-renderer' },
       formats: [
         format('graphviz', 'Graphviz', ['.dot', '.gv'], 'unchecked'),
@@ -163,6 +173,7 @@ const states = [
     label: 'Long Renderer Path',
     state: createRendererState(() =>
       Promise.resolve({
+        choose: false,
         renderer: {
           ...renderer,
           state: 'custom',

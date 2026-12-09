@@ -617,6 +617,7 @@
       "publicClasses": [],
       "publicTokens": [],
       "uses": [
+        "button",
         "content-item",
         "text",
         "text-field"

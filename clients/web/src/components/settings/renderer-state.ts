@@ -30,6 +30,8 @@ export type Readiness = {
     path?: string;
   };
   formats: Format[];
+  /** Whether this host can open a native file dialog for a path (GB2-HY9XHM): the desktop app only. */
+  choose: boolean;
 };
 
 async function load() {
@@ -47,6 +49,13 @@ async function persist(key: string, path: string | null) {
   if (!response.ok) throw new Error(await response.text());
 }
 
+/** Opens the host's file dialog for one path and saves the choice; `null` when the person cancels. */
+async function pick(key: string) {
+  const response = await fetch(`/api/v1/settings/plugins/${encodeURIComponent(key)}/choose`, { method: 'POST' });
+  if (!response.ok) throw new Error(await response.text());
+  return response.status === 204 ? null : ((await response.json()) as { path: string }).path;
+}
+
 /** The path a field shows as its value: only one the person or the environment chose. */
 export function chosenPath({ source, path }: { source: PathSource; path?: string }) {
   return source === 'settings' || source === 'environment' ? (path ?? '') : '';
@@ -56,7 +65,7 @@ export function chosenPath({ source, path }: { source: PathSource; path?: string
  * HS2-Q9TXER: what the host knows about its diagram renderer, re-read on demand.
  * GB2-8YY3TM: each path field saves itself when committed, then the readiness is read again.
  */
-export function createRendererState(read = load, write = persist) {
+export function createRendererState(read = load, write = persist, choose = pick) {
   const readiness = signal<Readiness | null>(null);
   const loading = signal(false);
   const error = signal('');
@@ -117,7 +126,27 @@ export function createRendererState(read = load, write = persist) {
     }
   }
 
-  return { readiness, loading, error, copied, saving, pathErrors, refresh, savePath };
+  /** Chooses a path with the host's file dialog (GB2-HY9XHM); a cancelled dialog changes nothing. */
+  async function choosePath(key: string) {
+    const target = current(key);
+    if (target === undefined || target.source === 'environment' || saving.value !== null) return;
+    if (readiness.value?.choose !== true) return;
+    pathErrors.value = Object.fromEntries(Object.entries(pathErrors.value).filter(([name]) => name !== key));
+    saving.value = key;
+    const request = ++sequence;
+    try {
+      if ((await choose(key)) !== null) await reread(request);
+    } catch (failure) {
+      pathErrors.value = {
+        ...pathErrors.value,
+        [key]: failure instanceof Error ? failure.message : 'Could not choose the path.',
+      };
+    } finally {
+      saving.value = null;
+    }
+  }
+
+  return { readiness, loading, error, copied, saving, pathErrors, refresh, savePath, choosePath };
 }
 
 export type RendererState = ReturnType<typeof createRendererState>;

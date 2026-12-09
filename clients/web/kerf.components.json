@@ -2577,7 +2577,7 @@
       "selection": {
         "useWhen": ["Show the configured diagram adapter and its path field."],
         "avoidWhen": ["Open settings or show per-format readiness as a whole."],
-        "uses": ["content-item", "text", "text-field"],
+        "uses": ["button", "content-item", "text", "text-field"],
         "demoSource": "src/ux-demo/demos/settings/renderer-status.tsx",
         "documentation": "src/components/settings/README.md"
       }

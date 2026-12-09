@@ -5,6 +5,7 @@ import { chosenPath, createRendererState } from '../src/components/settings/rend
 
 // HS2-Q9TXER: renderer readiness is read on demand and its failures are reported.
 const readiness = (state) => ({
+  choose: false,
   renderer: {
     state: 'local',
     variable: 'GLASSBOX_CONTENT_RENDERER',
@@ -132,4 +133,41 @@ test('GB2-8YY3TM a variable owns its path, and a failed save is reported on that
   await state.savePath('renderer', '/opt/renderer');
   assert.deepEqual(state.pathErrors.value, {});
   assert.equal(state.saving.value, null);
+});
+
+// GB2-HY9XHM: the desktop app's file dialog chooses a path.
+test('GB2-HY9XHM a chosen path is read back; a cancelled or unavailable dialog changes nothing', async () => {
+  const chosen = [];
+  let report = { ...withJava('none'), choose: true };
+  const answers = [null, '/opt/java', new Error('Choosing a file needs the Glassbox desktop app.')];
+  const state = createRendererState(
+    () => Promise.resolve(report),
+    () => Promise.resolve(),
+    (key) => {
+      chosen.push(key);
+      const answer = answers.shift();
+      if (answer instanceof Error) return Promise.reject(answer);
+      if (answer !== null) report = { ...withJava('settings', answer), choose: true };
+      return Promise.resolve(answer);
+    },
+  );
+  await state.choosePath('java');
+  assert.deepEqual(chosen, [], 'nothing opens before readiness is read');
+  await state.refresh();
+  await state.choosePath('java');
+  assert.equal(state.readiness.value.formats[0].requirements[0].source, 'none', 'a cancel keeps the report');
+  await state.choosePath('java');
+  assert.equal(state.readiness.value.formats[0].requirements[0].path, '/opt/java');
+  await state.choosePath('java');
+  assert.deepEqual(state.pathErrors.value, { java: 'Choosing a file needs the Glassbox desktop app.' });
+  assert.equal(state.saving.value, null);
+  assert.deepEqual(chosen, ['java', 'java', 'java']);
+
+  report = { ...withJava('environment', '/env/java'), choose: true };
+  await state.refresh();
+  await state.choosePath('java');
+  report = { ...withJava('none'), choose: false };
+  await state.refresh();
+  await state.choosePath('java');
+  assert.equal(chosen.length, 3, 'a variable-owned path or a host without a dialog opens nothing');
 });

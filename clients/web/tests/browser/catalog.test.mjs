@@ -269,6 +269,11 @@ test('GB2-8YY3TM the renderer catalog shows every path source and saves an edite
     await mermaid.press('Enter');
     await example.locator('[data-renderer-format="mermaid"]').getByText('Ready', { exact: true }).waitFor();
     assert.equal(await field('Mermaid CLI executable').inputValue(), '/opt/tools/mmdc');
+    // GB2-HY9XHM: the desktop dialog fixture; a variable-owned path offers no Choose button.
+    assert.equal(await example.getByRole('button', { name: 'Choose Java executable…', exact: true }).count(), 0);
+    await example.getByRole('button', { name: 'Choose PlantUML jar…', exact: true }).click();
+    await example.locator('[data-renderer-format="plantuml"]').getByText('Ready', { exact: true }).waitFor();
+    assert.equal(await field('PlantUML jar').inputValue(), '/opt/tools/plantuml_jar');
 
     const failing = page.getByRole('region', { name: 'Path Save Error', exact: true });
     const jar = failing.getByRole('textbox', { name: 'PlantUML jar', exact: true });

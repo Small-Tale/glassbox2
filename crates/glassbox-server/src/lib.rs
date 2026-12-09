@@ -32,6 +32,11 @@ mod review_files;
 mod storage;
 mod symbols;
 
+/// Opens a native file dialog with the given title and returns the chosen file, or `None` when the person
+/// cancels (GB2-HY9XHM). Only an embedder with a window, such as the desktop shell, supplies one; it is called
+/// on a blocking thread.
+pub type FileChooser = std::sync::Arc<dyn Fn(&str) -> Option<std::path::PathBuf> + Send + Sync>;
+
 pub struct LocalHost {
     address: SocketAddr,
     shutdown: Option<oneshot::Sender<()>>,
@@ -47,12 +52,21 @@ impl LocalHost {
         assets: Option<&Path>,
         difftool: Option<DifftoolInput>,
     ) -> io::Result<Self> {
+        Self::start_with_chooser(assets, difftool, None).await
+    }
+
+    /// Starts the host with a native file chooser for Settings > Plugins paths (GB2-HY9XHM).
+    pub async fn start_with_chooser(
+        assets: Option<&Path>,
+        difftool: Option<DifftoolInput>,
+        chooser: Option<FileChooser>,
+    ) -> io::Result<Self> {
         if let Some(path) = assets {
             verify_assets(path)?;
         }
         let listener = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)).await?;
         let address = listener.local_addr()?;
-        let (router, analysis) = router(address, assets, difftool);
+        let (router, analysis) = router(address, assets, difftool, chooser);
         storage::apply_retention().await;
         let (shutdown, closing) = oneshot::channel();
         let task = tokio::spawn(async move {
@@ -117,7 +131,9 @@ fn router(
     address: SocketAddr,
     assets: Option<&Path>,
     difftool: Option<DifftoolInput>,
+    chooser: Option<FileChooser>,
 ) -> (Router, analysis::Analysis) {
+    let choosable = chooser.is_some();
     let source_launch = difftool.clone();
     let selected_launch = difftool.clone();
     let media_launch = difftool.clone();
@@ -165,9 +181,15 @@ fn router(
         )
         .route(
             "/api/v1/settings/renderers",
-            get(move || renderers::report(report_renderer)),
+            get(move || renderers::report(report_renderer, choosable)),
         )
         .route("/api/v1/settings/plugins/{key}", put(renderers::save_path))
+        .route(
+            "/api/v1/settings/plugins/{key}/choose",
+            post(move |RoutePath(key): RoutePath<String>| {
+                renderers::choose_path(key, chooser.clone())
+            }),
+        )
         .route("/api/v1/feedback/storage", get(storage::usage))
         .route("/api/v1/feedback/storage/cleanup", post(storage::cleanup))
         .route(

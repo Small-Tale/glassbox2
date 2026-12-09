@@ -25,7 +25,7 @@ exit status at the operating-system process boundary.
 | D10 Move a line discussion                            | `discussion.test.mjs`, `glassbox-server/tests/review_move.rs`                                   | Workbench moves a discussion across lines and sides and refuses a hidden destination.                                                                                       |
 | D11 Re-anchor a stale discussion                      | `discussion.test.mjs`, `glassbox-server/tests/review_move.rs`                                   | Workbench suggests a unique destination and keeps ambiguous and missing matches stale.                                                                                      |
 | D12 Public feedback JSON                              | `glassbox-feedback/tests/export.rs` checks the golden file and a consumer                       | `glassbox-server/tests/review_move.rs` verifies `feedback.json` beside `review.md` after real-host publication.                                                             |
-| D13 Order files by risk or narrative                  | `file-order.test.mjs`                                                                           | `workbench.test.mjs` checks ranked and unranked files, selection in each order, and returning to the path tree with a real host and deterministic provider (GB2-N9HQJT).      |
+| D13 Order files by risk or narrative                  | `file-order.test.mjs`                                                                           | `workbench.test.mjs` checks ranked and unranked files, selection in each order, and returning to the path tree with a real host and deterministic provider (GB2-N9HQJT).    |
 | D14 Per-comparison review progress                    | `review-progress.test.mjs`, `glassbox-server/tests/review_progress.rs`                          | Workbench preserves marks on reopening and drops a mark when the file changes.                                                                                              |
 | D17 Synchronized image gestures and Focus             | `media-gesture.test.mjs`, `media-mode.test.mjs`                                                 | Workbench pans and zooms unequal image sides together and focuses either side.                                                                                              |
 | D18 Edit a region or comment on the whole image       | `media-region.test.mjs`                                                                         | Workbench redraws a region via keyboard and pointer and creates a whole-image comment.                                                                                      |
@@ -73,3 +73,7 @@ disposable.
    rendered diagram appears. If the package supports Hot Sheet delivery,
    publish to an isolated ticket store and compare the resulting attachments
    and `feedback.json` with the review.
+6. In the installed desktop app, open Settings > Plugins and use **Choose…** on
+   a tool path (`GB2-HY9XHM`). Verify the platform file dialog opens with a
+   title naming the tool, that cancelling changes nothing, and that choosing a
+   file saves it in the field and updates the format's readiness.

@@ -5407,6 +5407,37 @@ test(
       await commit(field(dialog, 'Renderer Path'), '');
       await format(dialog, 'mermaid').getByText('Built In', { exact: true }).waitFor();
       assert.equal(await savedPlugins(settings), undefined);
+
+      // GB2-HY9XHM: a browser host has no file dialog, so there is no Choose button. A host that has one (the
+      // desktop app) offers it; the fixture stands in for the native dialog and saves through the real route.
+      const choose = dialog.getByRole('button', { name: 'Choose Renderer Path…', exact: true });
+      assert.equal(await choose.count(), 0);
+      await page.route('**/api/v1/settings/renderers', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), choose: true } });
+      });
+      await page.route('**/api/v1/settings/plugins/renderer/choose', async (route) => {
+        const saved = await route.fetch({
+          url: route
+            .request()
+            .url()
+            .replace(/\/choose$/u, ''),
+          method: 'PUT',
+          headers: { ...route.request().headers(), 'content-type': 'application/json' },
+          postData: JSON.stringify({ path: adapter }),
+        });
+        assert.equal(saved.status(), 204);
+        await route.fulfill({ json: { path: adapter } });
+      });
+      await dialog.locator('header').getByRole('button', { name: 'Check Again', exact: true }).click();
+      await choose.click();
+      await dialog.getByText('Local Diagram Adapter', { exact: true }).waitFor();
+      assert.equal(await field(dialog, 'Renderer Path').inputValue(), adapter);
+      assert.deepEqual(await savedPlugins(settings), { renderer: adapter });
+      await capture(page, 'GB2-HY9XHM-choose-1440');
+      await page.unrouteAll({ behavior: 'wait' });
+      await commit(field(dialog, 'Renderer Path'), '');
+      await format(dialog, 'mermaid').getByText('Built In', { exact: true }).waitFor();
       await closeSettings(dialog);
       await openSetting(page, 'Plugins');
       await page.goBack();

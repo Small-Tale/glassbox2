@@ -33,7 +33,9 @@ use, one field per tool (the Graphviz dot executable, the Mermaid CLI executable
 the PlantUML jar). Type an absolute path and press Enter or leave the field to save it in the Glassbox
 settings file; clear the field to remove it. A saved path takes effect immediately, with no restart, and a
 relative path is refused. A path found automatically appears as the field's placeholder with **Found
-automatically**; typing a path overrides it.
+automatically**; typing a path overrides it. In the desktop app, **Choose…** under a field opens the platform
+file dialog and saves the chosen file the same way (`GB2-HY9XHM`). A browser cannot report a chosen file's full
+path, so a browser host shows no Choose button.
 
 Glassbox uses the first of these that exists for each path:
 
@@ -56,7 +58,9 @@ The report reads the host's environment and the saved paths and checks the paths
 refresh icon in the dialog header re-reads the paths to find tools installed since Glassbox started. If you change an
 environment variable, restart Glassbox so the host reads the new value; a path saved in Plugins needs no restart.
 Saving uses `PUT /api/v1/settings/plugins/{key}` with `{"path": "/absolute/path"}` or `{"path": null}`, where
-`key` is `renderer`, `graphviz`, `mermaid`, `java` or `plantuml_jar`. Glassbox never installs, approves or runs a tool from the dialog: installation and
+`key` is `renderer`, `graphviz`, `mermaid`, `java` or `plantuml_jar`. `POST /api/v1/settings/plugins/{key}/choose`
+opens the desktop app's file dialog and saves the choice: it answers `{"path": …}`, `204` when the dialog is
+cancelled, and `404` on a host without a dialog. The readiness report's `choose` says which applies. Glassbox never installs, approves or runs a tool from the dialog: installation and
 trust stay with whoever starts the host. Readiness means the configured file exists, not that it renders, so a real
 render failure still falls back to source and is reported where it happens. The host serves the report at
 `GET /api/v1/settings/renderers`.

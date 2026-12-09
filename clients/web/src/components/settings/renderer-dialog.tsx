@@ -60,6 +60,7 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
             renderer={readiness.renderer}
             saving={saving === readiness.renderer.key}
             error={pathErrors[readiness.renderer.key]}
+            choosable={readiness.choose}
           />
           <ListHeader label="Diagram Formats" />
           {readiness.formats.map((format) => (
@@ -102,6 +103,7 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
                   state: requirement.state,
                   saving: saving === requirement.key,
                   error: pathErrors[requirement.key],
+                  choosable: readiness.choose,
                 }),
               )}
             </ContentItem>
@@ -163,6 +165,10 @@ export function wireRendererDialog(root: HTMLElement, id: string, state: Rendere
         openDialog(modal);
       }
       if (action === `${id}:refresh`) void state.refresh();
+      if (action === `${id}:choose`) {
+        const key = event.target.closest<HTMLElement>('[data-plugin-path]')?.dataset.pluginPath;
+        if (key !== undefined) void state.choosePath(key);
+      }
       if (action === `${id}:copy-command`) {
         const value = event.target.closest<HTMLElement>('[data-copy-value]')?.dataset.copyValue;
         if (value !== undefined) void copyText(value, 'Command').then((message) => (state.copied.value = message));
