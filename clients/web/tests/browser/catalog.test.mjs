@@ -492,6 +492,40 @@ test('HS2-DZ8ZR6 the Text Diff demo reveals hidden lines and the discussion anch
   });
 });
 
+// GB2-J4SPZ6: the Text Diff demo shows a long change through the same windowed rendering as the app.
+test('GB2-J4SPZ6 the Text Diff demo windows a long diff and resets', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('text-diff');
+    const demo = page.locator('[data-demo="text-diff"]');
+    const diff = demo.locator('.text-diff').first();
+    const show = demo.getByRole('button', { name: 'Show Long Diff', exact: true });
+    await show.click();
+    const windowed = demo.locator('.text-diff[data-virtual]');
+    await windowed.waitFor();
+    assert(await show.isDisabled());
+    const cells = () => windowed.locator('.diff-cell').count();
+    assert((await cells()) < 1_000, `only the window renders: ${await cells()} cells`);
+    // Scrolling to the end renders the last rows.
+    const last = windowed.locator('.diff-cell[data-after-line="5000"]');
+    for (let attempt = 0; attempt < 10 && (await last.count()) === 0; attempt++) {
+      await windowed.evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: 'instant' }));
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    }
+    await last.waitFor();
+    // Find reaches a row far from the rendered ones.
+    await demo.getByRole('button', { name: 'Find in Diff', exact: true }).click();
+    await demo.getByRole('searchbox', { name: 'Find in Diff' }).fill('entry1200 = previous');
+    await windowed.locator('mark[data-find="current"]').first().waitFor();
+    const output = process.env.GLASSBOX_BROWSER_CAPTURES;
+    if (output) await page.screenshot({ path: join(output, 'GB2-J4SPZ6-long-diff-find.png') });
+    await demo.getByRole('button', { name: 'Reset Example', exact: true }).click();
+    await windowed.waitFor({ state: 'detached' });
+    await demo.locator('.context-expander[data-gap="1"]').waitFor();
+    assert(await show.isEnabled());
+    assert.equal(await diff.getAttribute('data-virtual'), null);
+  });
+});
+
 // HS2-30ZEFE: the demos run Find for real, beside the catalog's own search.
 test('HS2-30ZEFE GB2-J6MY0M the spaced Diff Find Controls demo searches its diff', async () => {
   await withCatalog(async (page, visit) => {

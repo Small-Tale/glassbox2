@@ -1,3 +1,4 @@
+import { Button } from '@kerfjs/ui/button';
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { signal } from 'kerfjs';
@@ -9,7 +10,12 @@ import {
 } from '../../../components/diff/context-expansion.js';
 import { createFindState, findMatches, findReadout, findResult } from '../../../components/diff/diff-find.js';
 import { DiffFindControls, wireDiffFind } from '../../../components/diff/diff-find-controls.js';
-import { createTextDiffState, TextDiff, wireContextExpander } from '../../../components/diff/text-diff.js';
+import {
+  createTextDiffState,
+  TextDiff,
+  wireContextExpander,
+  wireDiffWindow,
+} from '../../../components/diff/text-diff.js';
 import type { TextHunk } from '../../../components/diff/text-diff-model.js';
 import { TextDiffToolbar, wireTextDiffToolbar } from '../../../components/diff/text-diff-toolbar.js';
 import { wireDiscussion } from '../../../components/discussion/discussion-inspector.js';
@@ -22,6 +28,7 @@ import {
   wireReviewWorkbench,
 } from '../../../components/review/review-workbench.js';
 import { SourceContext } from '../../../components/review/source-context.js';
+import { resetDemo, wireDemoAction } from '../focused-examples.js';
 import { comparisonContentExamples } from './comparison-content-examples.js';
 import { fixtureHunks as hunks } from './text-fixtures.js';
 
@@ -68,6 +75,32 @@ const discussion = createDiscussionState(
 );
 discussion.threads.value = [hiddenLineThread];
 const demoHunks = [...hunks, farHunk];
+// GB2-J4SPZ6: a generated 5,000-line change, long enough that the diff renders a window of rows (GB2-SS93CC).
+const longLines = 5000;
+const longHunks: TextHunk[] = [
+  {
+    before_start: 1,
+    before_count: longLines,
+    after_start: 1,
+    after_count: longLines,
+    lines: Array.from({ length: longLines * 2 }, (_, index) => {
+      const line = (index % longLines) + 1;
+      const removed = index < longLines;
+      return {
+        before_line: removed ? line : null,
+        after_line: removed ? null : line,
+        kind: removed ? 'removed' : 'added',
+        text: `export const entry${line} = ${removed ? 'previous' : 'next'}(${line});`,
+        ends_with_newline: true,
+      };
+    }),
+  },
+];
+const long = signal(false);
+const shown = () =>
+  long.value
+    ? { hunks: longHunks, lines: longLines, path: 'src/entries.ts' }
+    : { hunks: demoHunks, lines: fileLines, path: 'src/bundle.ts' };
 const demoResult = signal<{ kind: 'text'; revision: string; hunks: TextHunk[]; after_lines: number }>({
   kind: 'text',
   revision: 'fixture',
@@ -89,8 +122,9 @@ const context = createContextExpansion(
 );
 
 export function TextDiffDemo() {
+  const fixture = shown();
   const found = findResult(
-    diffBlocks(demoHunks, fileLines, context.expansion.value),
+    diffBlocks(fixture.hunks, fixture.lines, context.expansion.value),
     find.query.value,
     find.current.value,
   );
@@ -101,15 +135,15 @@ export function TextDiffDemo() {
           id={id}
           state={workbench}
           projectTitle="Fieldnotes"
-          comparisonTitle="bundle.ts"
+          comparisonTitle={fixture.path.slice(fixture.path.lastIndexOf('/') + 1)}
           inspectorTitle="Inspector"
           navigator={<SourceContext identity="feature/review-bundles" comparison="Working tree" />}
           comparison={
             <TextDiff
-              hunks={demoHunks}
-              path="src/bundle.ts"
+              hunks={fixture.hunks}
+              path={fixture.path}
               state={state}
-              context={{ id: contextId, total: fileLines, expansion: context.expansion.value }}
+              context={{ id: contextId, total: fixture.lines, expansion: context.expansion.value }}
               find={found}
               rowContent={(_before, after) => (
                 <LineDiscussion
@@ -129,6 +163,10 @@ export function TextDiffDemo() {
           }
           inspector={<EmptyState title="No Discussion Selected" />}
         />
+        <Button action={`${id}:long`} emphasis="secondary" disabled={long.value}>
+          Show Long Diff
+        </Button>
+        {resetDemo(id)}
       </CatalogExample>
       <CatalogExample label="Read-Only Definition" viewport={{ width: 'full' }}>
         <TextDiff
@@ -173,13 +211,30 @@ export function wireTextDiffDemo(root: HTMLElement) {
   const stopView = wireReviewWorkbench(root, id, workbench);
   const stopToolbar = wireTextDiffToolbar(root, id, state);
   const stopContext = wireContextExpander(root, contextId, (gap, direction) => void context.expand(gap, direction));
-  const stopReset = resetContextOnChange(context, demoResult);
-  const stopFind = wireDiffFind(
-    root,
-    findId,
-    find,
-    () => findMatches(diffBlocks(demoHunks, fileLines, context.expansion.peek()), find.query.peek()).length,
-  );
+  const stopContextReset = resetContextOnChange(context, demoResult);
+  const stopFind = wireDiffFind(root, findId, find, () => {
+    const fixture = long.peek() ? { hunks: longHunks, lines: longLines } : { hunks: demoHunks, lines: fileLines };
+    return findMatches(diffBlocks(fixture.hunks, fixture.lines, context.expansion.peek()), find.query.peek()).length;
+  });
+  const stopWindow = wireDiffWindow(root, state);
+  const show = (value: boolean) => {
+    long.value = value;
+    find.current.value = 0;
+    demoResult.value = {
+      kind: 'text',
+      revision: 'fixture',
+      hunks: value ? longHunks : demoHunks,
+      after_lines: value ? longLines : fileLines,
+    };
+  };
+  const stopLong = wireDemoAction(root, `${id}:long`, () => {
+    show(true);
+  });
+  const stopReset = wireDemoAction(root, `${id}:reset`, () => {
+    show(false);
+    find.query.value = '';
+    state.window.value = null;
+  });
   const stopDiscussion = wireDiscussion(
     root,
     discussion,
@@ -187,9 +242,12 @@ export function wireTextDiffDemo(root: HTMLElement) {
     () => undefined,
   );
   return () => {
+    stopReset();
+    stopLong();
+    stopWindow();
     stopFind();
     stopDiscussion();
-    stopReset();
+    stopContextReset();
     stopContext();
     stopToolbar();
     stopView();
