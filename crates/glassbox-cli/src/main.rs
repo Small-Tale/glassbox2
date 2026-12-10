@@ -1,7 +1,7 @@
 use std::env;
 use std::ffi::{OsStr, OsString};
 use std::io;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, ExitStatus};
 
 mod group;
@@ -98,7 +98,7 @@ fn run(args: Vec<OsString>) -> io::Result<i32> {
     git.env("GLASSBOX_DIFFTOOL_SELF", executable)
         .env_remove(group::BEFORE_ROOT)
         .env_remove(group::AFTER_ROOT);
-    if uses_no_index(&args) {
+    if uses_no_index(&args) || implicitly_no_index(&args) {
         git.args([
             "-c",
             &format!("difftool.glassbox.cmd={NO_INDEX_TOOL_COMMAND}"),
@@ -135,6 +135,78 @@ fn uses_no_index(args: &[OsString]) -> bool {
     args.iter()
         .take_while(|arg| *arg != "--")
         .any(|arg| arg == "--no-index")
+}
+
+/// GB2-AK3EMN: inside a repository Git compares two paths without the index on its own when at least one of them is
+/// outside the worktree, and `--dir-diff` then crashes Git. Mirror Git's rule: option parsing stops at `--` or the
+/// first argument that is not an option, exactly two arguments remain, and one of them names a path outside.
+fn implicitly_no_index(args: &[OsString]) -> bool {
+    let Some([first, second]) = implicit_operands(args) else {
+        return false;
+    };
+    let Ok(current) = env::current_dir() else {
+        return false;
+    };
+    let Some(worktree) = worktree_root(&current) else {
+        return false;
+    };
+    !inside(&current, &worktree, first) || !inside(&current, &worktree, second)
+}
+
+/// The two arguments left after Git's option parsing, when exactly two are left and neither is `--`.
+fn implicit_operands(args: &[OsString]) -> Option<[&OsString; 2]> {
+    let start = args
+        .iter()
+        .position(|arg| arg == "--" || !arg.as_encoded_bytes().starts_with(b"-"))?;
+    match &args[start..] {
+        [first, second] if first != "--" && second != "--" => Some([first, second]),
+        _ => None,
+    }
+}
+
+/// The worktree root of the repository holding `current`, or `None` outside any worktree.
+fn worktree_root(current: &Path) -> Option<PathBuf> {
+    let output = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(current)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let root = String::from_utf8(output.stdout).ok()?;
+    let root = root.trim_end_matches(['\n', '\r']);
+    (!root.is_empty()).then(|| PathBuf::from(root))
+}
+
+/// Whether `path`, relative to `current`, lies in `worktree`: spelled inside it, or resolving inside it, as Git
+/// also accepts a path through a symbolic link to the worktree.
+fn inside(current: &Path, worktree: &Path, path: &OsStr) -> bool {
+    let joined = current.join(path);
+    if normalized(&joined).starts_with(worktree) {
+        return true;
+    }
+    let real_worktree = worktree
+        .canonicalize()
+        .unwrap_or_else(|_| worktree.to_path_buf());
+    joined
+        .canonicalize()
+        .is_ok_and(|real| real.starts_with(&real_worktree))
+}
+
+/// `path` with `.` removed and each `..` taking away the component before it, without touching the file system.
+fn normalized(path: &Path) -> PathBuf {
+    let mut result = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                result.pop();
+            }
+            other => result.push(other),
+        }
+    }
+    result
 }
 
 /// The two compared paths of a `--no-index` run: every argument that is not an option, and everything after `--`.
@@ -261,6 +333,40 @@ mod tests {
 
     fn strings(args: &[&str]) -> Vec<OsString> {
         args.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn gb2_ak3emn_git_s_implicit_no_index_needs_exactly_two_arguments_after_its_options() {
+        let operands = |args: &[&str]| {
+            implicit_operands(&strings(args))
+                .map(|pair| pair.map(|arg| arg.to_string_lossy().into_owned()))
+        };
+        let pair = |a: &str, b: &str| Some([a.to_owned(), b.to_owned()]);
+        assert_eq!(operands(&["../a", "../b"]), pair("../a", "../b"));
+        assert_eq!(operands(&["-U5", "../a", "b"]), pair("../a", "b"));
+        assert_eq!(operands(&["HEAD"]), None);
+        assert_eq!(operands(&["HEAD", "main", "src"]), None);
+        assert_eq!(
+            operands(&["--", "../a", "../b"]),
+            None,
+            "Git counts the separator"
+        );
+        assert_eq!(operands(&["-U5"]), None);
+        assert_eq!(operands(&["a", "--"]), None);
+    }
+
+    #[test]
+    fn gb2_ak3emn_a_path_is_inside_the_worktree_when_spelled_or_resolved_inside_it() {
+        let scratch = tempfile::tempdir().unwrap();
+        let worktree = scratch.path().join("repo");
+        std::fs::create_dir_all(worktree.join("src")).unwrap();
+        let current = worktree.join("src");
+        assert!(inside(&current, &worktree, OsStr::new(".")));
+        assert!(inside(&current, &worktree, OsStr::new("../README.md")));
+        assert!(inside(&current, &worktree, OsStr::new("./missing/../file")));
+        assert!(!inside(&current, &worktree, OsStr::new("../../other")));
+        assert!(!inside(&current, &worktree, scratch.path().as_os_str()));
+        assert_eq!(normalized(Path::new("/a/./b/../c")), PathBuf::from("/a/c"));
     }
 
     #[test]

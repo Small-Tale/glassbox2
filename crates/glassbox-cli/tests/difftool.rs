@@ -413,3 +413,61 @@ fn no_index_compares_two_paths_in_one_launch() {
     );
     assert_eq!(launched(), 0);
 }
+
+#[test]
+fn gb2_ak3emn_paths_outside_the_repository_compare_without_the_index_on_their_own() {
+    // Inside a repository, Git compares two paths without the index when one is outside the worktree, and
+    // `--dir-diff` then crashed Git. The wrapper recognizes the case and opens one review, as with `--no-index`.
+    let scratch = tempfile::tempdir().unwrap();
+    let repo = scratch.path().join("repo");
+    let write = |path: PathBuf, text: &str| {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write(repo.join("tracked.txt"), "tracked\n");
+    write(scratch.path().join("a/same.txt"), "same\n");
+    write(scratch.path().join("a/del.txt"), "removed\n");
+    write(scratch.path().join("b/same.txt"), "same\n");
+    write(scratch.path().join("b/new.txt"), "added\n");
+    git(&repo, &["init", "-q"]);
+    let client = fixture_client(scratch.path());
+    let record = scratch.path().join("record");
+    let launches = scratch.path().join("launches");
+    let cli = |args: &[&str]| {
+        let _ = fs::remove_file(&record);
+        let _ = fs::remove_file(&launches);
+        Command::new(env!("CARGO_BIN_EXE_glassbox-cli"))
+            .current_dir(&repo)
+            .env("GLASSBOX_DIFFTOOL_CLIENT", &client)
+            .env("DIFFTOOL_TEST_OUTPUT", &record)
+            .env("DIFFTOOL_TEST_LAUNCHES", &launches)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let launched = || fs::read_to_string(&launches).map_or(0, |text| text.lines().count());
+
+    for args in [&["../a", "../b"][..], &["-U5", "../a", "../b"]] {
+        let output = cli(args);
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(launched(), 1, "{args:?}");
+        assert_eq!(
+            fs::read_to_string(&record).unwrap(),
+            "del.txt\nremoved\nnew.txt\nadded\n"
+        );
+    }
+    // One path inside and one outside is still Git's implicit comparison.
+    let output = cli(&["tracked.txt", "../b/new.txt"]);
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(fs::read_to_string(&record).unwrap(), "tracked\nadded\n");
+}

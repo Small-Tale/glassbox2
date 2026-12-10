@@ -63,8 +63,12 @@ named by its path under the compared folder, so an empty folder against a
 populated one lists every file. Two files open as one pair. Like
 `git diff --no-index`, the command exits 1 when the paths differ; a client
 failure stops Git with its own error. Passing `--dir-diff` with `--no-index`
-gets Git's refusal. Git also uses `--no-index` on its own when a path lies
-outside the repository; that case still fails (`GB2-AK3EMN`).
+gets Git's refusal. Inside a repository, Git also compares two paths without the index on its own
+when at least one of them lies outside the worktree, for example
+`glassbox-cli ../old ../new`. The wrapper recognizes the same case, using
+Git's rule (exactly two arguments after the options, one outside the
+worktree), and opens one review as with `--no-index` (`GB2-AK3EMN`). Outside
+any repository, `--no-index` must be given, as Git requires.
 
 Plain `git difftool` with the registered default also opens one review per run
 (`GB2-FXJSSM`), although Git starts the tool once per file and deletes each
