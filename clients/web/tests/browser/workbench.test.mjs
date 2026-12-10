@@ -3075,6 +3075,22 @@ test('GB2-M95XMG AI Tools offers installed Codex and Antigravity beside Claude C
         provider_defaults: { 'hotsheet-codex': { effort: 'ultra' } },
         guidance_topics: ['architecture', 'dependencies', 'error_handling', 'performance', 'testing'],
       });
+      // GB2-ZG6J2E: Backup AI Providers' heading sits as close to its description as each provider's heading
+      // sits to its fields. Kerf beta.159 seats a ListHeader's label on its bottom edge (KF-6GT9QT); before, the
+      // 44px Add action centered it 15px above the description.
+      const gaps = await view.evaluate((root) => {
+        const gap = (heading, title = heading) =>
+          Math.round(heading.nextElementSibling.getBoundingClientRect().top - title.getBoundingClientRect().bottom);
+        const backup = root.querySelector('.kui-list-header');
+        return {
+          backup: gap(backup, backup.querySelector('.kui-list-header__title')),
+          providers: [...root.querySelectorAll('[data-analysis-provider] > * > :first-child')].map((heading) =>
+            gap(heading),
+          ),
+        };
+      });
+      assert.equal(gaps.providers.length, 3);
+      for (const provider of gaps.providers) assert.equal(gaps.backup, provider);
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
         await view.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
