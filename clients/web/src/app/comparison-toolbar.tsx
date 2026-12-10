@@ -23,8 +23,8 @@ import { settingsActions } from '../components/settings/settings-view-state.js';
 export type ComparisonToolbarContent =
   | { kind: 'text'; diagramAvailable: boolean; symbolsAvailable: boolean; readout: string; matches: number }
   | { kind: 'media'; images: MediaDiffImages; diagram: boolean }
-  /** GB2-NXF851: several files as cards; only the layout and settings tools apply to all of them. */
-  | { kind: 'files' };
+  /** GB2-NXF851: several files as cards; the layout, settings and Find tools apply to all of them (GB2-K06SPH). */
+  | { kind: 'files'; readout: string; matches: number };
 
 type ToolbarOptions = {
   text: { id: string; state: TextDiffState };
@@ -127,7 +127,13 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
       },
     ];
     if (content.kind === 'files') {
-      const shared = [`${text.id}:split`, `${text.id}:inline`, settingsActions.open, `${text.id}:wrap`];
+      const shared = [
+        `${text.id}:split`,
+        `${text.id}:inline`,
+        settingsActions.open,
+        `${text.id}:wrap`,
+        `${find.id}:open`,
+      ];
       return {
         controls: (
           <>
@@ -140,6 +146,16 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
             />
             <ComparisonToolsMenu id={toolsId} tools={tools.filter(({ action }) => shared.includes(action))} />
           </>
+        ),
+        end: (
+          <DiffFindControls
+            id={find.id}
+            state={find.state}
+            readout={content.readout}
+            matches={content.matches}
+            disabledReason={disabledReason}
+            fieldPlacement="end"
+          />
         ),
       };
     }

@@ -6238,6 +6238,104 @@ test('GB2-N7C83S cards show threads under their lines and comment on the card fi
   });
 });
 
+// GB2-K06SPH: one Find runs through every shown card in list order, rendering a long card's row as it is reached.
+test('GB2-K06SPH Find steps through matches across cards and long cards', { timeout: 120_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    // A long card that renders only the rows near the viewport, with one match at its very end.
+    const huge = Array.from({ length: 3000 }, (_, index) => `line ${index + 1}\n`);
+    huge[2999] = 'needle at the end\n';
+    await writeFile(join(repo, 'huge.txt'), huge.join(''));
+    const long = Array.from({ length: 100 }, (_, index) => `new ${index}\n`);
+    long[49] = 'a needle in the middle\n';
+    await writeFile(join(repo, 'long.txt'), long.join(''));
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    const row = (name) => page.getByRole('treeitem', { name: new RegExp(name.replace('.', '\\.'), 'u') });
+    const toolbar = page.getByRole('region', { name: 'Comparison', exact: true });
+    const field = toolbar.getByRole('searchbox', { name: 'Find in Diff' });
+    const readout = (text) =>
+      page.waitForFunction(
+        (expected) =>
+          [...document.querySelectorAll('*')].some(
+            (element) =>
+              element.children.length === 0 && element.textContent?.trim() === expected && element.checkVisibility(),
+          ),
+        text,
+      );
+    // The card that holds the current match, and whether that match is within the viewport.
+    const current = () =>
+      page.evaluate(() => {
+        const marks = document.querySelectorAll('[data-selected-file] mark[data-find="current"]');
+        const mark = marks[0];
+        if (marks.length !== 1 || mark === undefined) return { count: marks.length };
+        const box = mark.getBoundingClientRect();
+        return {
+          count: 1,
+          card: mark.closest('[data-selected-file]')?.getAttribute('aria-label'),
+          shown: box.top >= 0 && box.bottom <= window.innerHeight,
+        };
+      });
+    await row('huge.txt').click();
+    await page.locator('.text-diff').waitFor();
+    await row('long.txt').click({ modifiers: ['ControlOrMeta'] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-selected-file] .text-diff').length === 2);
+
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f');
+    await field.waitFor();
+    await field.fill('needle');
+    await readout('1 of 2');
+    // The list puts long.txt first, so its match is the first; the new huge.txt follows.
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-selected-file] mark[data-find="current"]').length === 1,
+    );
+    await page.waitForFunction(() => {
+      const mark = document.querySelector('[data-selected-file] mark[data-find="current"]');
+      const box = mark?.getBoundingClientRect();
+      return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight;
+    });
+    assert.deepEqual(await current(), { count: 1, card: 'long.txt', shown: true });
+    assert.equal(
+      await page.locator('[data-selected-file][aria-label="huge.txt"] mark[data-find]').count(),
+      0,
+      'the long card has not rendered its last row yet',
+    );
+
+    await page.keyboard.press('Enter');
+    await readout('2 of 2');
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[data-selected-file] mark[data-find="current"]')
+          ?.closest('[data-selected-file]')
+          ?.getAttribute('aria-label') === 'huge.txt',
+    );
+    await page.waitForFunction(() => {
+      const box = document.querySelector('[data-selected-file] mark[data-find="current"]')?.getBoundingClientRect();
+      return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight;
+    });
+    assert.deepEqual(await current(), { count: 1, card: 'huge.txt', shown: true });
+    await capture(page, 'GB2-K06SPH-find-long-card-1440');
+    // Next wraps back to the first card; Previous Match does the same in reverse.
+    await page.keyboard.press('Enter');
+    await readout('1 of 2');
+    await toolbar.getByRole('button', { name: 'Previous Match', exact: true }).click();
+    await readout('2 of 2');
+    for (const width of [1440, 940, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await page.evaluate(() =>
+        document.querySelector('[data-selected-file] mark[data-find="current"]')?.scrollIntoView({ block: 'center' }),
+      );
+      await capture(page, `GB2-K06SPH-find-cards-${width}`);
+    }
+    // A query with no match says so.
+    await field.fill('absent text');
+    await readout('No matches');
+    assert(await toolbar.getByRole('button', { name: 'Next Match', exact: true }).isDisabled());
+  });
+});
+
 // GB2-NXF851: several selected files show as cards in a sunken comparison, in the order of the list.
 test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { timeout: 120_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {

@@ -169,8 +169,15 @@ With two or more files selected, the comparison turns into a sunken surface that
 holds one rounded card per file, in the order of the Changed Files list, and its
 title reads "N Files". Each card names the file and its status and shows the
 file's diff in the comparison's layout and wrap settings, which the toolbar
-keeps (Side by Side, Inline, Wrap, Settings). Find, Symbol Outline, the analysis
-tools and Diagram act on one file and are not offered here.
+keeps (Side by Side, Inline, Wrap, Settings). Symbol Outline, the analysis tools
+and Diagram act on one file and are not offered here.
+
+Find runs through every rendered text card in list order (`GB2-K06SPH`). Its
+readout counts the matches across all of them ("3 of 12"), and Enter, Shift+Enter
+and the step buttons move from card to card, wrapping at either end. Reaching a
+match scrolls to it; in a long card that renders only the rows near the viewport,
+reaching a match first renders its row. Cards that have not rendered yet join the
+count as scrolling renders them.
 
 Each text card shows its file's threads under their lines, as the one-file view
 does, and takes comments the same way (`GB2-N7C83S`). A click on a card's line,
@@ -196,7 +203,7 @@ Each image card keeps its own view: **Focus Before Image** or **Focus After
 Image** shows one side in that card, **Exit Focus** brings both back, and
 Ctrl or Cmd with the wheel zooms that card's images. The other image modes and
 region comments stay with the one-file view, which a click on the file in the
-list opens. Find across cards is planned (`GB2-K06SPH`).
+list opens.
 
 ## Changed-file actions
 

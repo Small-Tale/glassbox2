@@ -194,7 +194,18 @@ export function createSelectedFiles(
     return loaded?.kind === 'text' ? loaded.revision : undefined;
   }
 
+  /** GB2-K06SPH: the rendered cards whose text has loaded, in list order, for Find. */
+  function textCards() {
+    return cardTargets(state)
+      .slice(0, shown.value)
+      .flatMap((target) => {
+        const loaded = content(target);
+        return loaded.kind === 'text' ? [{ path: target.file.path, hunks: loaded.hunks }] : [];
+      });
+  }
+
   return {
+    textCards,
     contents,
     shown,
     more,

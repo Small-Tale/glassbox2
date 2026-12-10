@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  countReadout,
   createFindState,
+  findAcross,
   findMatches,
   findReadout,
   findResult,
@@ -157,4 +159,37 @@ test('a new file keeps the query and returns to the first match', async () => {
   } finally {
     stop();
   }
+});
+
+test('GB2-K06SPH Find across cards counts in card order and marks the current match in one card only', () => {
+  const line = (n, text) => ({ kind: 'added', before_line: null, after_line: n, text, ends_with_newline: true });
+  const hunk = (...lines) => ({ before_start: 0, before_count: 0, after_start: 1, after_count: lines.length, lines });
+  const cards = [
+    { path: 'a.ts', hunks: [hunk(line(1, 'needle needle'))] },
+    { path: 'b.ts', hunks: [hunk(line(1, 'nothing here'))] },
+    { path: 'c.ts', hunks: [hunk(line(1, 'x'), line(2, 'NEEDLE'))] },
+  ];
+  const at = (current) => findAcross(cards, 'needle', current);
+  const first = at(0);
+  assert.equal(first.total, 3);
+  assert.deepEqual(
+    [...first.cards.entries()].map(([path, result]) => [path, result.matches.length, result.current]),
+    [
+      ['a.ts', 2, 0],
+      ['b.ts', 0, -1],
+      ['c.ts', 1, -1],
+    ],
+  );
+  const last = at(2);
+  assert.equal(last.cards.get('a.ts').current, -1);
+  assert.equal(last.cards.get('c.ts').current, 0);
+  assert.deepEqual(last.cards.get('c.ts').matches[0], { before: null, after: 2, start: 0, length: 6 });
+  assert.equal(at(99).current, 2, 'the current match stays within the total');
+  assert.equal(at(-4).current, 0);
+  const none = findAcross(cards, 'absent', 5);
+  assert.deepEqual([none.total, none.current], [0, 0]);
+  assert.equal(findAcross([], 'needle', 0).total, 0);
+  assert.equal(countReadout('needle', 3, 2), '3 of 3');
+  assert.equal(countReadout('needle', 0, 0), 'No matches');
+  assert.equal(countReadout('', 3, 0), '');
 });

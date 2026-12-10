@@ -6,7 +6,14 @@ import { GitCompareArrows } from 'lucide';
 
 import type { AnalysisState } from '../components/analysis/analysis-state.js';
 import { type createContextExpansion, diffBlocks } from '../components/diff/context-expansion.js';
-import { findReadout, findResult, type FindState } from '../components/diff/diff-find.js';
+import {
+  countReadout,
+  findAcross,
+  findMatches,
+  findReadout,
+  findResult,
+  type FindState,
+} from '../components/diff/diff-find.js';
 import { wireLineCursor } from '../components/diff/line-cursor.js';
 import { MediaDiff, wireMediaDiff } from '../components/diff/media-diff.js';
 import type { MediaDiffState } from '../components/diff/media-diff-state.ts';
@@ -60,12 +67,15 @@ export function createComparisonView({
     // GB2-NXF851: several selected files show as cards in a sunken comparison.
     const files = cards.targets().length;
     if (files > 1) {
+      // GB2-K06SPH: one Find runs through every shown card in list order.
+      const found = findAcross(cards.textCards(), find.query.value, find.current.value);
       return {
         comparison: (
           <SelectedFilesView
             id={cardsId}
             cards={cards}
             text={textDiff}
+            find={found.cards}
             discussion={{
               threads: discussion.fileThreads.value,
               active: discussion.threadId.value,
@@ -73,7 +83,11 @@ export function createComparisonView({
             }}
           />
         ),
-        toolbarContent: { kind: 'files' } as ComparisonToolbarContent,
+        toolbarContent: {
+          kind: 'files',
+          readout: countReadout(found.query, found.total, found.current),
+          matches: found.total,
+        } as ComparisonToolbarContent,
         snapshot: false,
         files,
       };
@@ -239,5 +253,20 @@ export function createComparisonView({
     };
   }
 
-  return { render, wire };
+  /** The matches Find steps through: across every shown card, or in the one file's shown lines (GB2-K06SPH). */
+  function findCount() {
+    if (cards.targets().length > 1) return findAcross(cards.textCards(), find.query.peek(), 0).total;
+    const content = diff.result.value;
+    return content?.kind === 'text'
+      ? findMatches(diffBlocks(content.hunks, content.after_lines, diffContext.expansion.peek()), find.query.peek())
+          .length
+      : 0;
+  }
+
+  /** Whether Find applies: to cards, or to one text file not shown as a diagram. */
+  function findable() {
+    return cards.targets().length > 1 || (diff.result.peek()?.kind === 'text' && !diff.showDiagram.peek());
+  }
+
+  return { render, wire, findCount, findable };
 }

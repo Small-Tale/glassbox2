@@ -1,7 +1,7 @@
 import { effect, signal } from 'kerfjs';
 
 import type { DiffBlock } from './context-expansion.js';
-import type { DiffLine } from './text-diff-model.js';
+import type { DiffLine, TextHunk } from './text-diff-model.js';
 
 /** HS2-30ZEFE: the Find query and the match the person has stepped to; both survive a file switch's re-render. */
 export function createFindState() {
@@ -58,6 +58,43 @@ export function findResult(blocks: readonly DiffBlock[], query: string, current:
   return { query, matches, current: matches.length === 0 ? 0 : Math.min(Math.max(current, 0), matches.length - 1) };
 }
 
+/** GB2-K06SPH: Find across several cards: one count and current match, and each card's own result. */
+export type FindAcross = {
+  query: string;
+  total: number;
+  current: number;
+  /** Each card's matches; `current` is -1 in every card but the one holding the current match. */
+  cards: ReadonlyMap<string, FindResult>;
+};
+
+/**
+ * GB2-K06SPH: every occurrence of `query` in the cards' lines, card after card in the order given, with `current`
+ * kept within the total. A card shows its whole diff, so all of its lines are searched.
+ */
+export function findAcross(
+  cards: readonly { path: string; hunks: readonly TextHunk[] }[],
+  query: string,
+  current: number,
+): FindAcross {
+  const found = cards.map(({ path, hunks }) => ({
+    path,
+    matches: findMatches(
+      hunks.map((hunk) => ({ kind: 'hunk', hunk, header: true })),
+      query,
+    ),
+  }));
+  const total = found.reduce((sum, { matches }) => sum + matches.length, 0);
+  const index = total === 0 ? 0 : Math.min(Math.max(current, 0), total - 1);
+  const results = new Map<string, FindResult>();
+  let offset = 0;
+  for (const { path, matches } of found) {
+    const local = index - offset;
+    results.set(path, { query, matches, current: local >= 0 && local < matches.length ? local : -1 });
+    offset += matches.length;
+  }
+  return { query, total, current: index, cards: results };
+}
+
 /** The next or previous match index, wrapping at either end. */
 export function stepMatch(count: number, current: number, direction: 1 | -1) {
   return count === 0 ? 0 : (current + direction + count) % count;
@@ -65,8 +102,13 @@ export function stepMatch(count: number, current: number, direction: 1 | -1) {
 
 /** "3 of 12", "No matches", or nothing while the query is empty. */
 export function findReadout({ query, matches, current }: FindResult) {
+  return countReadout(query, matches.length, current);
+}
+
+/** The readout for `total` matches with `current` the one stepped to, as Find across cards counts them. */
+export function countReadout(query: string, total: number, current: number) {
   if (query === '') return '';
-  return matches.length === 0 ? 'No matches' : `${current + 1} of ${matches.length}`;
+  return total === 0 ? 'No matches' : `${current + 1} of ${total}`;
 }
 
 /** The ranges to mark in one line, with the current match flagged; empty when the line has none. */

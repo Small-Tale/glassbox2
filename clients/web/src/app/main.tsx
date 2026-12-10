@@ -10,8 +10,8 @@ import { ChevronLeft, ChevronRight } from 'lucide';
 
 import { AnalysisContext } from '../components/analysis/analysis-context.js';
 import { createAnalysisState } from '../components/analysis/analysis-state.js';
-import { createContextExpansion, diffBlocks, resetContextOnChange } from '../components/diff/context-expansion.js';
-import { createFindState, findMatches, resetFindOnChange } from '../components/diff/diff-find.js';
+import { createContextExpansion, resetContextOnChange } from '../components/diff/context-expansion.js';
+import { createFindState, resetFindOnChange } from '../components/diff/diff-find.js';
 import { mediaModeLabel } from '../components/diff/media-diff.js';
 import { createMediaDiffState } from '../components/diff/media-diff-state.ts';
 import { modeForImages } from '../components/diff/media-mode.js';
@@ -355,14 +355,8 @@ void wireSymbolOutline(
 void wireToolbarVisibility(root);
 void comparisonToolbar.wire(
   root,
-  () => {
-    const content = diff.result.value;
-    return content?.kind === 'text'
-      ? findMatches(diffBlocks(content.hunks, content.after_lines, diffContext.expansion.peek()), find.query.peek())
-          .length
-      : 0;
-  },
-  () => !settings.active.peek() && diff.result.peek()?.kind === 'text' && !diff.showDiagram.peek(),
+  comparisonView.findCount,
+  () => !settings.active.peek() && comparisonView.findable(),
   selectedAnalysis,
 );
 root.addEventListener('click', (event) => {

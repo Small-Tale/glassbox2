@@ -3,6 +3,7 @@ import { ContentItem } from '@kerfjs/ui/content-item';
 import { Text } from '@kerfjs/ui/text';
 import { delegate, effect } from 'kerfjs';
 
+import type { FindResult } from '../diff/diff-find.js';
 import { MediaDiff, wireMediaDiff } from '../diff/media-diff.js';
 import { TextDiff, type TextDiffState, wireContextExpander, wireDiffWindow } from '../diff/text-diff.js';
 import type { Thread } from '../discussion/discussion-state.js';
@@ -34,6 +35,7 @@ function body(
   text: TextDiffState,
   cards: SelectedFilesState,
   discussion: CardDiscussion | undefined,
+  find: FindResult | undefined,
 ) {
   switch (content.kind) {
     case 'loading':
@@ -65,6 +67,7 @@ function body(
           path={target.file.path}
           state={{ ...text, window: cards.rowWindow(target) }}
           virtualizeAt={CARD_ROWS}
+          find={find}
           comments={discussion !== undefined}
           rowContent={
             discussion === undefined
@@ -92,12 +95,15 @@ export function SelectedFilesView({
   cards,
   text,
   discussion,
+  find,
 }: {
   id: string;
   cards: SelectedFilesState;
   text: TextDiffState;
   /** Shows each file's threads under their lines and lets a line start a comment; absent, cards are read-only. */
   discussion?: CardDiscussion;
+  /** GB2-K06SPH: each card's Find matches, keyed by path. */
+  find?: ReadonlyMap<string, FindResult>;
 }) {
   const targets = cards.targets();
   const shown = targets.slice(0, cards.shown.value);
@@ -122,7 +128,7 @@ export function SelectedFilesView({
             <Text tone="quiet" size="compact" flush>
               {status}
             </Text>
-            {body(id, target, cards.content(target), text, cards, discussion)}
+            {body(id, target, cards.content(target), text, cards, discussion, find?.get(file.path))}
           </ContentItem>
         );
       })}
