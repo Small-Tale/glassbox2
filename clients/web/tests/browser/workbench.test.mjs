@@ -119,20 +119,49 @@ async function openSetting(page, category) {
   return view;
 }
 
+/** Analysis settings PUTs each page has sent and not yet seen answered (GB2-PRF4V6). */
+const analysisWrites = new WeakMap();
+
+function trackAnalysisWrites(page) {
+  const writes = { pending: 0, idle: Promise.resolve(), settle: () => undefined };
+  analysisWrites.set(page, writes);
+  const isWrite = (request) => request.url().endsWith('/api/v1/settings/analysis') && request.method() === 'PUT';
+  const finish = (request) => {
+    if (!isWrite(request)) return;
+    writes.pending -= 1;
+    if (writes.pending === 0) writes.settle();
+  };
+  page.on('request', (request) => {
+    if (!isWrite(request)) return;
+    if (writes.pending === 0) writes.idle = new Promise((resolve) => (writes.settle = resolve));
+    writes.pending += 1;
+  });
+  page.on('requestfinished', finish);
+  page.on('requestfailed', finish);
+}
+
 /**
- * Waits until AI Tools autosave has written `expected` (GB2-F9EGVV). Each pass arms the next
- * PUT waiter before reading the file, so a write that lands between the two is never missed.
+ * Waits until AI Tools autosave has written `expected` and no later write is still in flight (GB2-F9EGVV,
+ * GB2-PRF4V6). A queued autosave can briefly leave an intermediate draft in the file that matches, so a
+ * match counts only once every sent write has been answered. Each pass arms the next PUT waiter before
+ * reading the file, so a write that lands between the two is never missed.
  */
 async function persistedAnalysis(page, settings, expected) {
+  const writes = analysisWrites.get(page);
   for (;;) {
+    await writes?.idle;
     const next = page.waitForResponse(
       (response) => response.url().endsWith('/api/v1/settings/analysis') && response.request().method() === 'PUT',
       { timeout: 10_000 },
     );
     const current = JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8').catch(() => '{}')).analysis;
-    if (isDeepStrictEqual(current, expected)) {
+    if (isDeepStrictEqual(current, expected) && (writes === undefined || writes.pending === 0)) {
       next.catch(() => undefined);
       return;
+    }
+    if (isDeepStrictEqual(current, expected)) {
+      next.catch(() => undefined);
+      continue;
     }
     assert((await next).ok());
   }
@@ -386,6 +415,7 @@ async function withWorkbench(
     browser = await browserType.launch();
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
     page.setDefaultTimeout(8000);
+    trackAnalysisWrites(page);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error));
     try {
