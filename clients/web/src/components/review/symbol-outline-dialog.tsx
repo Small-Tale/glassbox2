@@ -9,7 +9,13 @@ import { TextField } from '@kerfjs/ui/text-field';
 import { effect } from 'kerfjs';
 
 import type { Definition } from './definition-navigation.js';
-import { type OutlineSide, outlineSides, type SymbolOutline } from './symbol-outline.js';
+import {
+  type CardSelection,
+  groupedSymbol,
+  type OutlineSide,
+  outlineSides,
+  type SymbolOutline,
+} from './symbol-outline.js';
 import { outlineSideLabels, SymbolOutlineBody } from './symbol-outline-body.js';
 
 const device = deviceClass();
@@ -28,9 +34,14 @@ export function SymbolOutlineDialog({
   status: string;
   embedded?: boolean;
 }) {
-  const sides = outlineSides(status);
+  const cards = state.scope.value === 'cards';
+  // GB2-T8EFA6: across cards either side can be chosen; an added or deleted file keeps its only side.
+  const sides: OutlineSide[] = cards ? ['before', 'after'] : outlineSides(status);
   const side: OutlineSide = sides.includes(state.side.value) ? state.side.value : (sides[0] ?? 'after');
   const result = state.result.value;
+  const filterable = cards
+    ? (state.groups.value?.length ?? 0) > 0
+    : result?.status === 'found' && result.symbols.length > 0;
   return (
     <DialogSurface
       id={id}
@@ -43,9 +54,11 @@ export function SymbolOutlineDialog({
     >
       <List gap>
         <Text tone="quiet" controlMargins="rl" wrap="anywhere">
-          {sides.length > 1
-            ? `Choosing a symbol shows ${path} on the ${outlineSideLabels[side]} side.`
-            : `${path} exists only on the ${outlineSideLabels[side]} side.`}
+          {cards
+            ? `Choosing a symbol shows it in its file's card, on the ${outlineSideLabels[side]} side.`
+            : sides.length > 1
+              ? `Choosing a symbol shows ${path} on the ${outlineSideLabels[side]} side.`
+              : `${path} exists only on the ${outlineSideLabels[side]} side.`}
         </Text>
         {sides.length > 1 ? (
           <ListInsetControl>
@@ -60,7 +73,7 @@ export function SymbolOutlineDialog({
             />
           </ListInsetControl>
         ) : null}
-        {result?.status === 'found' && result.symbols.length > 0 ? (
+        {filterable ? (
           <div data-key={`${id}-filter`}>
             <ListInsetControl>
               <TextField
@@ -82,9 +95,17 @@ export function SymbolOutlineDialog({
 
 type Selection = Parameters<SymbolOutline['load']>[0];
 
+/** GB2-T8EFA6: the files shown as cards, and how a chosen declaration is shown in its card. */
+export type OutlineCards = {
+  /** The loaded cards' files while several files show, or `undefined` for the one-file view. Reads signals. */
+  selected: () => readonly CardSelection[] | undefined;
+  show: (destination: Definition) => void;
+};
+
 /**
  * Opens the outline for the selected file, keeps it current while open, and reveals a chosen declaration with `show`.
- * `selected` reads signals, so the outline reloads when the diff on screen changes under an open dialog.
+ * `selected` reads signals, so the outline reloads when the diff on screen changes under an open dialog. While
+ * several files show as cards, `cards` gives one outline grouped by file instead.
  */
 export function wireSymbolOutline(
   root: HTMLElement,
@@ -92,6 +113,7 @@ export function wireSymbolOutline(
   state: SymbolOutline,
   selected: () => (Selection & { status: string }) | undefined,
   show: (destination: Definition) => Promise<void>,
+  cards?: OutlineCards,
 ) {
   const controller = new AbortController();
   const dialog = () => root.querySelector<HTMLDialogElement>(`dialog#${CSS.escape(id)}`);
@@ -101,16 +123,29 @@ export function wireSymbolOutline(
     const sides = outlineSides(status);
     return sides.includes(state.side.value) ? state.side.value : (sides[0] ?? 'after');
   };
-  function reload() {
+  /** Loads what the dialog shows now: every card's outline, or the one file's. */
+  function refresh(wanted: OutlineSide) {
+    const shown = cards?.selected();
+    if (shown !== undefined) {
+      state.scope.value = 'cards';
+      void state.loadCards(shown, wanted);
+      return;
+    }
+    state.scope.value = 'file';
     const current = selected();
-    if (current === undefined) return;
-    state.side.value = chosenSide(current.status);
-    void state.load(current, state.side.value);
+    if (current !== undefined) void state.load(current, chosenSide(current.status));
+  }
+  function reload() {
+    const current = cards?.selected() === undefined ? selected() : undefined;
+    if (current !== undefined) state.side.value = chosenSide(current.status);
+    refresh(state.side.value);
   }
   const stop = effect(() => {
+    // Read both, so a change between one file and the cards reloads an open dialog.
+    const shown = cards?.selected();
     const current = selected();
-    if (dialog()?.open !== true || current === undefined) return;
-    void state.load(current, chosenSide(current.status));
+    if (dialog()?.open !== true || (shown === undefined && current === undefined)) return;
+    refresh(state.side.peek());
   });
   root.addEventListener(
     'click',
@@ -127,30 +162,53 @@ export function wireSymbolOutline(
       }
       if (action === `${id}:side`) {
         const value = control?.dataset.segmentValue;
-        const current = selected();
-        if ((value === 'before' || value === 'after') && current !== undefined) {
+        if (value === 'before' || value === 'after') {
           state.side.value = value;
-          void state.load(current, value);
+          refresh(value);
         }
       }
       const rowId = control?.dataset.itemId ?? control?.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
-      if (rowId === undefined || !rowId.startsWith('symbol:') || control?.closest(inside) === null) return;
-      if (action === 'outline-symbol-toggle' || action === 'outline-symbol-select') {
+      const grouped = state.scope.value === 'cards';
+      const row = rowId?.startsWith('symbol:') === true || (grouped && rowId?.startsWith('outline-file:') === true);
+      if (rowId === undefined || !row || control?.closest(inside) === null) return;
+      if (action === 'outline-symbol-toggle') {
+        const collapsed = new Set(state.collapsed.value);
+        if (collapsed.has(rowId)) collapsed.delete(rowId);
+        else collapsed.add(rowId);
+        state.collapsed.value = collapsed;
+        return;
+      }
+      if (action !== 'outline-symbol-select') return;
+      let destination: Definition | undefined;
+      if (grouped) {
+        const chosen = groupedSymbol(state.groups.value ?? [], rowId);
+        destination = chosen === undefined ? undefined : state.destination(chosen.symbol, chosen.group.file);
+      } else {
         const result = state.result.value;
         const symbol = result?.status === 'found' ? result.symbols[Number(rowId.slice('symbol:'.length))] : undefined;
-        if (action === 'outline-symbol-toggle') {
-          const collapsed = new Set(state.collapsed.value);
-          if (collapsed.has(rowId)) collapsed.delete(rowId);
-          else collapsed.add(rowId);
-          state.collapsed.value = collapsed;
-          return;
-        }
-        const destination = symbol === undefined ? undefined : state.destination(symbol);
-        if (destination === undefined) return;
-        const modal = dialog();
-        if (modal !== null) closeDialog(modal);
-        void show(destination);
+        destination = symbol === undefined ? undefined : state.destination(symbol);
       }
+      if (destination === undefined) return;
+      const modal = dialog();
+      if (grouped && cards !== undefined) {
+        const target = destination;
+        // Closing a modal hands focus back to its opener, so the card's line takes focus only once it has closed.
+        if (modal?.matches(':modal') === true) {
+          modal.addEventListener(
+            'close',
+            () => {
+              cards.show(target);
+            },
+            { once: true },
+          );
+          closeDialog(modal);
+        } else {
+          cards.show(target);
+        }
+        return;
+      }
+      if (modal !== null) closeDialog(modal);
+      void show(destination);
     },
     { signal: controller.signal },
   );

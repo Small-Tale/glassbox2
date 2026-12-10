@@ -31,6 +31,7 @@ import {
 import type { ReviewFile, ReviewSourceState } from '../components/review/review-source.js';
 import type { SelectedFilesState } from '../components/review/selected-files.js';
 import { SelectedFilesView, wireSelectedFilesView } from '../components/review/selected-files-view.js';
+import { cardOutline } from './card-outline.ts';
 import type { ComparisonToolbarContent } from './comparison-toolbar.js';
 
 type ComparisonViewOptions = {
@@ -88,6 +89,10 @@ export function createComparisonView({
           kind: 'files',
           readout: countReadout(found.query, found.total, found.current),
           matches: found.total,
+          // GB2-T8EFA6: one outline grouped by file, for the loaded cards whose language has declarations.
+          symbolsAvailable:
+            source.activeSource.value?.kind === 'git' &&
+            cards.textCards().some(({ path }) => supportsDefinitions(path)),
         } as ComparisonToolbarContent,
         snapshot: false,
         files,
@@ -254,6 +259,22 @@ export function createComparisonView({
     };
   }
 
+  /** The one file Symbol Outline reads, while a single text file shows. */
+  function outlineFile() {
+    const active = source.activeSource.value;
+    const index = source.selected.value;
+    const content = diff.result.value;
+    const file = index === undefined ? undefined : source.review.value?.files[index];
+    if (active?.kind !== 'git' || index === undefined || file === undefined || content?.kind !== 'text')
+      return undefined;
+    return { source: active, index, path: file.path, revision: content.revision, status: file.status };
+  }
+
+  /** GB2-T8EFA6: Symbol Outline grouped by file while several files show as cards. */
+  function outlineCards(root: HTMLElement, reveal: (destination: Definition) => Promise<void>) {
+    return cardOutline({ root, cardsId, source, cards, textDiff, reveal });
+  }
+
   /** The matches Find steps through: across every shown card, or in the one file's shown lines (GB2-K06SPH). */
   function findCount() {
     if (cards.targets().length > 1) return findAcross(cards.textCards(), find.query.peek(), 0).total;
@@ -269,5 +290,5 @@ export function createComparisonView({
     return cards.targets().length > 1 || (diff.result.peek()?.kind === 'text' && !diff.showDiagram.peek());
   }
 
-  return { render, wire, findCount, findable };
+  return { render, wire, outlineFile, outlineCards, findCount, findable };
 }

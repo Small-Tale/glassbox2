@@ -69,6 +69,7 @@ function body(
           state={{ ...text, window: cards.rowWindow(target) }}
           virtualizeAt={CARD_ROWS}
           find={find}
+          definition={cards.declaration.value?.path === target.file.path ? cards.declaration.value : undefined}
           comments={discussion !== undefined}
           rowContent={
             discussion === undefined

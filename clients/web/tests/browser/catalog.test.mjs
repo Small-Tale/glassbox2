@@ -582,6 +582,44 @@ test('GB2-51GSNA the Review Navigator demo selects several files and resets', as
 });
 
 // GB2-NXF851: the Selected Files demo renders later cards in batches as the list end nears.
+// GB2-T8EFA6: the Symbol Outline demo groups the cards' declarations by file and shows a chosen one in its card.
+test('GB2-T8EFA6 the Symbol Outline demo groups declarations across cards', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('symbol-outline-dialog');
+    const tree = page.locator('#demo-outline-cards').getByRole('tree', { name: 'Symbols' });
+    await tree.getByRole('treeitem', { name: /^save\b/u }).waitFor();
+    assert.deepEqual(
+      await tree
+        .getByRole('treeitem', { level: 1 })
+        .evaluateAll((items) => items.map((item) => item.textContent.split('Line ')[0].trim())),
+      ['src/session.ts', 'src/store.ts'],
+      'the Markdown card has no group',
+    );
+    await tree.getByRole('treeitem', { name: /^save\b/u }).click();
+    await page.getByText('Showed src/store.ts in its card on the after side at line 9.', { exact: true }).waitFor();
+  });
+});
+
+// GB2-T8EFA6: the declaration Symbol Outline showed keeps its mark in its card, and Reset brings it back.
+test('GB2-T8EFA6 the Selected Files demo marks a declaration from Symbol Outline', async () => {
+  await withCatalog(async (page, visit) => {
+    await visit('selected-files-view');
+    const demo = page.locator('#demo-selected-files-declaration');
+    const marked = demo.locator('.diff-cell[data-definition-target]');
+    await marked.waitFor();
+    assert.deepEqual(
+      await marked.evaluateAll((cells) =>
+        cells.map((cell) => [cell.closest('[data-selected-file]').getAttribute('aria-label'), cell.dataset.afterLine]),
+      ),
+      [['src/bundle.ts', '3']],
+    );
+    assert.equal(await marked.evaluate((cell) => getComputedStyle(cell).outlineStyle), 'solid');
+    await page.locator('[data-action="demo-selected-files-declaration:reset"]').click();
+    await marked.waitFor();
+    assert.equal(await marked.count(), 1);
+  });
+});
+
 test('GB2-NXF851 the Selected Files demo shows more cards on request and on approach', async () => {
   await withCatalog(async (page, visit) => {
     await visit('selected-files-view');

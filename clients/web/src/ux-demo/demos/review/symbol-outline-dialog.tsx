@@ -38,7 +38,9 @@ type Fixture = {
   label: string;
   status: string;
   path: string;
-  outline: (side: OutlineSide) => OutlineResult | Promise<OutlineResult>;
+  outline: (side: OutlineSide, path: string) => OutlineResult | Promise<OutlineResult>;
+  /** GB2-T8EFA6: the files shown as cards, for one outline grouped by file. */
+  cards?: { path: string; status: string }[];
 };
 const fixtures: Fixture[] = [
   // The declarations sit two lines lower After, as they would once a header was added.
@@ -55,6 +57,30 @@ const fixtures: Fixture[] = [
     status: 'added',
     path: 'src/session.ts',
     outline: (side) => found(side),
+  },
+  // A modified and an added file group their declarations; the Markdown card has none to list.
+  {
+    id: 'demo-outline-cards',
+    label: 'Across Cards',
+    status: 'modified',
+    path: 'src/session.ts',
+    outline: (side, path) =>
+      path === 'src/store.ts'
+        ? {
+            status: 'found',
+            file: { ...file(side), path, index: 1 },
+            symbols: [
+              { name: 'ReviewStore', kind: 'class', line: 4, depth: 0 },
+              { name: 'save', kind: 'method', line: 9, depth: 1 },
+            ],
+            truncated: false,
+          }
+        : found(side, side === 'after' ? 2 : 0),
+    cards: [
+      { path: 'src/session.ts', status: 'modified' },
+      { path: 'src/store.ts', status: 'added' },
+      { path: 'docs/notes.md', status: 'modified' },
+    ],
   },
   {
     id: 'demo-outline-unsupported',
@@ -108,7 +134,7 @@ const fixtures: Fixture[] = [
 const revealed = signal('Nothing revealed yet.');
 const states = fixtures.map((fixture) => ({
   ...fixture,
-  state: createSymbolOutline((_, side) => Promise.resolve(fixture.outline(side))),
+  state: createSymbolOutline((selection, side) => Promise.resolve(fixture.outline(side, selection.path))),
 }));
 
 export function SymbolOutlineDialogDemo() {
@@ -127,15 +153,16 @@ export function SymbolOutlineDialogDemo() {
 }
 
 export function wireSymbolOutlineDemo(root: HTMLElement) {
-  const stops = states.map(({ id, state, path, status }) => {
-    const selection = {
-      source: { kind: 'git' as const, directory: '.', mode: { kind: 'working_tree' as const } },
-      index: 0,
-      path,
-      revision: 'diff',
-      status,
-    };
-    void state.load(selection, 'after');
+  const source = { kind: 'git' as const, directory: '.', mode: { kind: 'working_tree' as const } };
+  const stops = states.map(({ id, state, path, status, cards }) => {
+    const selection = { source, index: 0, path, revision: 'diff', status };
+    const shown = cards?.map((card, index) => ({ ...card, source, index, revision: 'diff' }));
+    if (shown === undefined) {
+      void state.load(selection, 'after');
+    } else {
+      state.scope.value = 'cards';
+      void state.loadCards(shown, 'after');
+    }
     return wireSymbolOutline(
       root,
       id,
@@ -145,6 +172,14 @@ export function wireSymbolOutlineDemo(root: HTMLElement) {
         revealed.value = `Revealed ${destination.path} on the ${destination.side} side at line ${destination.line}.`;
         return Promise.resolve();
       },
+      shown === undefined
+        ? undefined
+        : {
+            selected: () => shown,
+            show: (destination) => {
+              revealed.value = `Showed ${destination.path} in its card on the ${destination.side} side at line ${destination.line}.`;
+            },
+          },
     );
   });
   return () => {

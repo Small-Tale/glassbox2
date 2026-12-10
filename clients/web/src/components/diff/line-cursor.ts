@@ -2,7 +2,7 @@
 // Enter on the cursor line, asks to comment on it; arrow keys, Home and End (GB2-TXVC77) move the cursor, which is
 // the diff's one Tab stop.
 
-import { type DiffRow, REVEAL_EVENT } from './diff-window.ts';
+import { type DiffRow, REVEAL_EVENT, rowOfLine } from './diff-window.ts';
 import type { TextDiffState } from './text-diff.js';
 
 /** Dispatched from a commentable diff, bubbling, with the line to comment on as `detail`. */
@@ -43,6 +43,20 @@ export function cursorEnds(rows: readonly DiffRow[]): CursorEnds {
     }
   });
   return ends;
+}
+
+/**
+ * GB2-T8EFA6: where the cursor stands to show `line` on `side`, or `undefined` when no row shows it. Inline shows an
+ * unchanged line once, as its after side, so a before-side line there takes the cursor's after-side number.
+ */
+export function cursorAt(rows: readonly DiffRow[], side: LineSide, line: number): CursorEnd | undefined {
+  const row = rowOfLine(rows, side, line);
+  const found = rows[row];
+  if (found?.kind === 'split') return { row, side, line };
+  if (found?.kind !== 'inline') return undefined;
+  const own: LineSide = found.line.kind === 'removed' || found.line.after_line === null ? 'before' : 'after';
+  const number = own === 'before' ? found.line.before_line : found.line.after_line;
+  return number === null ? undefined : { row, side: own, line: number };
 }
 
 /** How far a press may travel and still count as a click rather than a drag. */

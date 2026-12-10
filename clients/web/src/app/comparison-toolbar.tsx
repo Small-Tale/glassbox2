@@ -24,7 +24,7 @@ export type ComparisonToolbarContent =
   | { kind: 'text'; diagramAvailable: boolean; symbolsAvailable: boolean; readout: string; matches: number }
   | { kind: 'media'; images: MediaDiffImages; diagram: boolean }
   /** GB2-NXF851: several files as cards; the layout, settings and Find tools apply to all of them (GB2-K06SPH). */
-  | { kind: 'files'; readout: string; matches: number };
+  | { kind: 'files'; readout: string; matches: number; symbolsAvailable: boolean };
 
 type ToolbarOptions = {
   text: { id: string; state: TextDiffState };
@@ -109,7 +109,7 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
         label: 'Symbol Outline',
         icon: ListTree,
         iconName: 'list-tree',
-        disabled: content.kind !== 'text' || !content.symbolsAvailable,
+        disabled: !content.symbolsAvailable,
       },
       {
         action: `${analysis.id}:risk`,
@@ -133,6 +133,7 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
         settingsActions.open,
         `${text.id}:wrap`,
         `${find.id}:open`,
+        `${outlineId}:open`,
       ];
       return {
         controls: (
@@ -155,6 +156,13 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
             matches={content.matches}
             disabledReason={disabledReason}
             fieldPlacement="end"
+          />
+        ),
+        outline: (
+          <SymbolOutlineAction
+            id={outlineId}
+            enabled={disabledReason === undefined && content.symbolsAvailable}
+            disabledReason={disabledReason}
           />
         ),
       };

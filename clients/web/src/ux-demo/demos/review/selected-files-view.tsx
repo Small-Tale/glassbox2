@@ -145,6 +145,22 @@ const errorState = createReviewSourceState(pair, () => Promise.resolve(pair));
 const errorCards = createSelectedFiles(errorState, () =>
   Promise.reject(new Error('The changed-file list has changed. Open the comparison again.')),
 );
+// GB2-T8EFA6: Symbol Outline marks the declaration it showed in its card.
+const declaredId = 'demo-selected-files-declaration';
+const declaredState = createReviewSourceState(pair, () => Promise.resolve(pair));
+const declaredCards = createSelectedFiles(declaredState, ({ path }) => Promise.resolve(textChange(path)));
+const resetDeclared = () => {
+  selectAll(declaredState, pair.files.length)();
+  declaredCards.declaration.value = {
+    path: 'src/bundle.ts',
+    side: 'after',
+    revision: 'after',
+    diff_revision: 'demo',
+    index: 0,
+    line: 3,
+    text: '',
+  };
+};
 const resetLoading = selectAll(loadingState, pair.files.length);
 const resetError = selectAll(errorState, pair.files.length);
 
@@ -171,6 +187,12 @@ export function SelectedFilesViewDemo() {
         <Pane appearance="sunken">
           <SelectedFilesView id={errorId} cards={errorCards} text={text} />
         </Pane>
+      </CatalogExample>
+      <CatalogExample label="A Declaration From Symbol Outline">
+        <Pane appearance="sunken">
+          <SelectedFilesView id={declaredId} cards={declaredCards} text={text} />
+        </Pane>
+        {resetDemo(declaredId)}
       </CatalogExample>
       <CatalogExample label="A Long File" viewport={{ height: 'medium' }}>
         <Pane appearance="sunken" fill>
@@ -201,10 +223,14 @@ export function wireSelectedFilesViewDemo(root: HTMLElement) {
     wireDemoAction(root, `${longId}:reset`, resetLong),
     loadingCards.watch(),
     errorCards.watch(),
+    declaredCards.watch(),
+    wireSelectedFilesView(root, declaredId, declaredCards, text),
+    wireDemoAction(root, `${declaredId}:reset`, resetDeclared),
     wireSelectedFilesView(root, loadingId, loadingCards, text),
     wireSelectedFilesView(root, errorId, errorCards, text),
   ];
   void loadingState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetLoading);
+  void declaredState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetDeclared);
   void errorState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetError);
   void longState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetLong);
   void mixedState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetMixed);

@@ -169,8 +169,17 @@ With two or more files selected, the comparison turns into a sunken surface that
 holds one rounded card per file, in the order of the Changed Files list, and its
 title reads "N Files". Each card names the file and its status and shows the
 file's diff in the comparison's layout and wrap settings, which the toolbar
-keeps (Side by Side, Inline, Wrap, Settings). Symbol Outline, the analysis tools
-and Diagram act on one file and are not offered here.
+keeps (Side by Side, Inline, Wrap, Settings). The analysis tools and Diagram act
+on one file and are not offered here (`GB2-8S4R03` plans them per card).
+
+Symbol Outline lists the declarations of every loaded text card in one tree
+grouped by file, in list order (`GB2-T8EFA6`). A file whose language has no
+declarations support, or that has none, has no group. The Before and After switch
+applies to every file, and an added or deleted file keeps its only side. The
+filter runs across all files. Choosing a declaration that a card's lines show
+marks that line in its card and puts the line cursor on it, rendering the row
+first in a long card. A declaration outside the card's changed lines opens its
+file alone at the declaration, as the one-file outline does.
 
 Find runs through every rendered text card in list order (`GB2-K06SPH`). Its
 readout counts the matches across all of them ("3 of 12"), and Enter, Shift+Enter

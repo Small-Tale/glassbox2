@@ -49,6 +49,9 @@ listed. A filter keeps matching declarations with their containers, and a matchi
 Choosing a row, with the pointer or with Arrow keys and Enter, closes the dialog and reveals the declaration the
 same way a definition jump does: highlighted in the diff when that line is on screen, otherwise as a read-only
 source excerpt, with the same back and forward history.
+While several files show as cards, the outline groups every card's declarations by file; see
+[several files in the comparison](git-review.md#several-files-in-the-comparison-gb2-nxf851) (`GB2-T8EFA6`).
+
 Dismiss the outline with the Close button in its header or with Escape.
 
 `POST /api/v1/review/outline` takes the selected file, its displayed diff revision and an explicit side. It

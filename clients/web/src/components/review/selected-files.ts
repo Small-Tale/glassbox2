@@ -4,6 +4,7 @@ import { createMediaDiffState, type MediaDiffState } from '../diff/media-diff-st
 import { fetchContent, fetchMediaImage, type MediaImage } from '../diff/selected-diff.ts';
 import type { TextDiffState } from '../diff/text-diff.js';
 import type { FileContent, MediaSides } from '../diff/text-diff-model.js';
+import type { Definition } from './definition-navigation.js';
 import { selectedFiles } from './file-selection.ts';
 import type { ReviewFile, ReviewSource, ReviewSourceState } from './review-source.js';
 
@@ -57,6 +58,8 @@ export function createSelectedFiles(
   // Each long card keeps its own window of rendered rows (GB2-2N5PPJ).
   const windows = new Map<string, CardWindow>();
   const shown = signal(FIRST_CARDS);
+  /** GB2-T8EFA6: the declaration Symbol Outline last showed in a card, marked there until the cards change. */
+  const declaration = signal<Definition | null>(null);
   let controller = new AbortController();
   let key = '';
 
@@ -132,6 +135,7 @@ export function createSelectedFiles(
       controller.abort();
       controller = new AbortController();
       shown.value = FIRST_CARDS;
+      declaration.value = null;
       // Loads that were stopped are dropped so they start again when needed.
       const kept = new Map<string, CardContent>();
       for (const [id, content] of contents.peek()) {
@@ -157,6 +161,7 @@ export function createSelectedFiles(
       controller.abort();
       for (const [id, content] of contents.peek()) drop(id, content);
       contents.value = new Map();
+      declaration.value = null;
       key = '';
     };
   }
@@ -208,6 +213,7 @@ export function createSelectedFiles(
     textCards,
     contents,
     shown,
+    declaration,
     more,
     watch: watching,
     content,

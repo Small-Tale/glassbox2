@@ -7081,3 +7081,189 @@ test(
     });
   },
 );
+
+// GB2-T8EFA6: while several files show as cards, Symbol Outline lists their declarations grouped by file, and a
+// chosen one is shown in its card on the chosen side; one outside the card's lines opens its file alone.
+test(
+  'GB2-T8EFA6 Symbol Outline groups the cards by file and shows a declaration in its card',
+  { timeout: 90_000 },
+  async () => {
+    await withWorkbench(async (page, url, { repo }) => {
+      const folder = join(dirname(repo), 'Outline Cards');
+      await mkdir(folder);
+      const git = (...args) =>
+        execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], {
+          cwd: folder,
+          windowsHide: true,
+        });
+      // `early` sits far above the one change, so the card's lines do not show it; `nearChange` is beside it.
+      const alpha = (value) =>
+        Array.from({ length: 60 }, (_, index) => {
+          if (index === 0) return 'export function early() {';
+          if (index === 1) return '  return 1;';
+          if (index === 2) return '}';
+          if (index === 49) return 'export function nearChange() {';
+          if (index === 50) return `  return ${value};`;
+          if (index === 51) return '}';
+          return `// filler ${index}`;
+        }).join('\n') + '\n';
+      // A long card renders only the rows near the viewport; its one declaration sits near the end.
+      const long = (tag) =>
+        Array.from({ length: 450 }, (_, index) =>
+          index === 447 ? 'export function tail() {' : index === 448 ? '}' : `// ${tag} ${index}`,
+        ).join('\n') + '\n';
+      git('init', '-q', '--initial-branch=review');
+      await writeFile(join(folder, 'long.ts'), long('old'));
+      await writeFile(join(folder, 'alpha.ts'), alpha(0));
+      await writeFile(join(folder, 'notes.txt'), 'first\n');
+      git('add', '.');
+      git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'initial');
+      await writeFile(join(folder, 'alpha.ts'), alpha(2));
+      await writeFile(join(folder, 'long.ts'), long('new'));
+      await writeFile(join(folder, 'beta.ts'), 'export class Beta {\n  run() {\n    return 0;\n  }\n}\n');
+      await writeFile(join(folder, 'notes.txt'), 'second\n');
+
+      const row = (name) => page.getByRole('treeitem', { name: new RegExp(name.replace('.', '\\.'), 'u') });
+      const dialog = page.getByRole('dialog', { name: 'Symbol Outline' });
+      const tree = dialog.getByRole('tree', { name: 'Symbols' });
+      const symbol = (name) => tree.getByRole('treeitem', { name: new RegExp(`^${name}\\b`, 'u') });
+      const outlineButton = page.getByRole('button', { name: 'Symbol Outline', exact: true });
+      const openOutline = async () => {
+        await outlineButton.click();
+        await dialog.waitFor();
+        await tree.waitFor();
+      };
+      // The focused line cell, the card it sits in, and whether it is on screen.
+      const focused = () =>
+        page.evaluate(() => {
+          const cell = document.activeElement;
+          const box = cell?.getBoundingClientRect();
+          return {
+            label: cell?.getAttribute('aria-label'),
+            card: cell?.closest('[data-selected-file]')?.getAttribute('aria-label'),
+            shown: box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight,
+          };
+        });
+      await page.goto(url);
+      await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(folder);
+      await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+      await row('alpha.ts').click();
+      await page.locator('.text-diff').waitFor();
+      await row('beta.ts').click({ modifiers: ['ControlOrMeta'] });
+      await row('notes.txt').click({ modifiers: ['ControlOrMeta'] });
+      await row('long.ts').click({ modifiers: ['ControlOrMeta'] });
+      await page.waitForFunction(() => document.querySelectorAll('[data-selected-file] .text-diff').length === 4);
+      await page.locator('[data-selected-file] .text-diff[data-virtual]').waitFor();
+
+      // One tree: a group per TypeScript card in list order, none for the text file.
+      await openOutline();
+      await dialog.getByText("Choosing a symbol shows it in its file's card, on the After side.").waitFor();
+      await symbol('run').waitFor();
+      assert.deepEqual(
+        await tree
+          .getByRole('treeitem')
+          .evaluateAll((items) =>
+            items.map((item) => [item.getAttribute('aria-level'), item.textContent.split('Line ')[0].trim()]),
+          ),
+        [
+          ['1', 'alpha.ts'],
+          ['2', 'early'],
+          ['2', 'nearChange'],
+          ['1', 'long.ts'],
+          ['2', 'tail'],
+          ['1', 'beta.ts'],
+          ['2', 'Beta'],
+          ['3', 'run'],
+        ],
+      );
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForFunction((expected) => window.innerWidth === expected, width);
+        await symbol('run').waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await capture(page, `GB2-T8EFA6-outline-cards-${index}-${width}`);
+      }
+
+      // The filter runs across files and drops a file with no match.
+      await dialog.getByRole('searchbox', { name: 'Filter Symbols' }).fill('run');
+      await page.waitForFunction(
+        () => document.querySelectorAll('dialog[open] [role="tree"] [role="treeitem"]').length === 3,
+      );
+      assert.equal(await symbol('alpha\.ts').count(), 0);
+      await dialog.getByRole('searchbox', { name: 'Filter Symbols' }).fill('');
+
+      // A declaration the card shows: the line cursor lands on it in its card, on the After side.
+      await symbol('nearChange').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute('aria-label') === 'Comment on After Line 50',
+      );
+      assert.deepEqual(await focused(), { label: 'Comment on After Line 50', card: 'alpha.ts', shown: true });
+      // A pointer choice leaves no focus ring, so the declaration keeps its own mark in its card.
+      const marked = page.locator('[data-selected-file] .diff-cell[data-definition-target]');
+      assert.deepEqual(
+        await marked.evaluateAll((cells) =>
+          cells.map((cell) => [
+            cell.closest('[data-selected-file]').getAttribute('aria-label'),
+            cell.dataset.afterLine,
+          ]),
+        ),
+        [['alpha.ts', '50']],
+      );
+      assert.equal(await marked.evaluate((cell) => getComputedStyle(cell).outlineStyle), 'solid');
+      await capture(page, 'GB2-T8EFA6-declaration-in-card-1440');
+
+      // Before: the modified file follows the chosen side, and the added file keeps its only side.
+      await openOutline();
+      await dialog.locator('[data-segment-value="before"]').click();
+      await dialog.getByText("Choosing a symbol shows it in its file's card, on the Before side.").waitFor();
+      await symbol('run').waitFor();
+      await symbol('nearChange').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute('aria-label') === 'Comment on Before Line 50',
+      );
+      assert.equal((await focused()).card, 'alpha.ts');
+      await openOutline();
+      await symbol('run').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute('aria-label') === 'Comment on After Line 2',
+      );
+      assert.equal((await focused()).card, 'beta.ts', 'the added file shows its After side');
+
+      // In a long card the declaration's row renders on request before the cursor lands on it.
+      await page.evaluate(() => {
+        let pane = document.querySelector('[data-selected-file]')?.parentElement ?? null;
+        while (pane !== null && !/(auto|scroll)/u.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+        pane?.scrollTo({ top: 0, behavior: 'instant' });
+      });
+      await page.waitForFunction(
+        () =>
+          document.querySelector('[data-selected-file][aria-label="long.ts"] .diff-cell[data-after-line="448"]') ===
+          null,
+      );
+      assert.equal(
+        await page.locator('[data-selected-file][aria-label="long.ts"] .diff-cell[data-after-line="448"]').count(),
+        0,
+        'the long card has not rendered its last rows yet',
+      );
+      await openOutline();
+      await symbol('tail').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute('aria-label') === 'Comment on Before Line 448',
+      );
+      // The outline is still on the Before side chosen above.
+      assert.deepEqual(await focused(), { label: 'Comment on Before Line 448', card: 'long.ts', shown: true });
+
+      // A declaration outside the card's lines opens its file alone at the declaration.
+      await openOutline();
+      await symbol('early').click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.locator('[data-definition-target]').waitFor();
+      assert.equal(await page.locator('[data-selected-file]').count(), 0, 'the cards gave way to the one file');
+      await page.getByRole('heading', { name: 'alpha.ts', exact: true }).waitFor();
+    });
+  },
+);

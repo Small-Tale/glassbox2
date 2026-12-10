@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CLICK_SLOP, cursorEnds, isCommentClick, lineOf } from '../src/components/diff/line-cursor.ts';
+import { CLICK_SLOP, cursorAt, cursorEnds, isCommentClick, lineOf } from '../src/components/diff/line-cursor.ts';
 
 test('GB2-3M3676 a line cell stands for its side, and an Inline cell for the side its change belongs to', () => {
   assert.deepEqual(lineOf({ side: 'before', beforeLine: '12' }), { side: 'before', line: 12 });
@@ -76,4 +76,26 @@ test("GB2-TXVC77 Inline Home and End follow reading order and each line's own si
 test('GB2-TXVC77 a diff with no lines gives Home and End nowhere to go', () => {
   assert.deepEqual(cursorEnds([]), {});
   assert.deepEqual(cursorEnds([{ kind: 'range', hunk: {} }]), {});
+});
+
+test('GB2-T8EFA6 the cursor reaches a declaration on its side, or nowhere when no row shows its line', () => {
+  const split = [
+    { kind: 'range', hunk: {} },
+    { kind: 'split', before: line('removed', 3, null), after: line('added', null, 3) },
+    { kind: 'split', before: line('context', 4, 4), after: line('context', 4, 4) },
+  ];
+  assert.deepEqual(cursorAt(split, 'before', 3), { row: 1, side: 'before', line: 3 });
+  assert.deepEqual(cursorAt(split, 'after', 4), { row: 2, side: 'after', line: 4 });
+  assert.equal(cursorAt(split, 'after', 40), undefined, 'outside the shown lines');
+  const inline = [
+    { kind: 'inline', line: line('removed', 3, null) },
+    { kind: 'inline', line: line('context', 5, 4) },
+  ];
+  assert.deepEqual(cursorAt(inline, 'before', 3), { row: 0, side: 'before', line: 3 });
+  assert.deepEqual(
+    cursorAt(inline, 'before', 5),
+    { row: 1, side: 'after', line: 4 },
+    'Inline shows an unchanged line as its after side',
+  );
+  assert.equal(cursorAt([], 'after', 1), undefined);
 });

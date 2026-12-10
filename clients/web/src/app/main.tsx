@@ -341,16 +341,9 @@ void wireSymbolOutline(
   root,
   outlineId,
   outline,
-  () => {
-    const active = source.activeSource.value;
-    const index = source.selected.value;
-    const content = diff.result.value;
-    const file = index === undefined ? undefined : source.review.value?.files[index];
-    if (active?.kind !== 'git' || index === undefined || file === undefined || content?.kind !== 'text')
-      return undefined;
-    return { source: active, index, path: file.path, revision: content.revision, status: file.status };
-  },
+  comparisonView.outlineFile,
   historyNavigation.reveal,
+  comparisonView.outlineCards(root, historyNavigation.reveal),
 );
 void wireToolbarVisibility(root);
 void comparisonToolbar.wire(

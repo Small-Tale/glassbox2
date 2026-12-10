@@ -1,6 +1,6 @@
 import { signal } from 'kerfjs';
 
-import type { Definition } from './definition-navigation.js';
+import { type Definition, supportsDefinitions } from './definition-navigation.ts';
 import type { ReviewSource } from './review-source.js';
 
 /** HS2-E3YMJ5: the declarations of the displayed file on one side, and the jump to each. */
@@ -19,6 +19,10 @@ export type OutlineResult =
   | { status: 'unsupported' }
   | { status: 'unavailable' };
 type Selection = { source: ReviewSource; index: number; path: string; revision: string };
+/** A shown card's file, with the status that decides which sides it has (GB2-T8EFA6). */
+export type CardSelection = Selection & { status: string };
+/** One card's declarations in the grouped outline. */
+export type OutlineGroup = { file: OutlineFile; symbols: OutlineSymbol[]; truncated: boolean };
 export type OutlineNode = { id: string; symbol: OutlineSymbol; children: OutlineNode[] };
 
 async function request({ revision, ...selection }: Selection, side: OutlineSide) {
@@ -38,11 +42,18 @@ export function outlineSides(status: string): OutlineSide[] {
   return ['before', 'after'];
 }
 
-export function outlineTree(symbols: readonly OutlineSymbol[], filter: string): OutlineNode[] {
+/** The side an outline shows for a file: the chosen side, or the only side an added or deleted file has. */
+export function outlineSide(status: string, wanted: OutlineSide): OutlineSide {
+  const sides = outlineSides(status);
+  return sides.includes(wanted) ? wanted : (sides[0] ?? 'after');
+}
+
+/** `prefix` keeps symbol ids apart when several files share one tree (GB2-T8EFA6). */
+export function outlineTree(symbols: readonly OutlineSymbol[], filter: string, prefix = 'symbol:'): OutlineNode[] {
   const roots: OutlineNode[] = [];
   const open: OutlineNode[] = [];
   symbols.forEach((symbol, index) => {
-    const node: OutlineNode = { id: `symbol:${index}`, symbol, children: [] };
+    const node: OutlineNode = { id: `${prefix}${index}`, symbol, children: [] };
     while ((open.at(-1)?.symbol.depth ?? -1) >= symbol.depth) open.pop();
     (open.at(-1)?.children ?? roots).push(node);
     open.push(node);
@@ -58,8 +69,32 @@ export function outlineTree(symbols: readonly OutlineSymbol[], filter: string): 
   return keep(roots, false);
 }
 
+/** A file group's id in the grouped outline, and the prefix of its symbols' ids. */
+export const outlineGroupId = (group: number) => `outline-file:${group}`;
+export const outlineGroupSymbol = (group: number) => `symbol:${group}:`;
+
+/** GB2-T8EFA6: the grouped outline's files that keep a declaration after the filter, each with its symbol tree. */
+export function outlineGroups(groups: readonly OutlineGroup[], filter: string) {
+  return groups.flatMap((group, index) => {
+    const nodes = outlineTree(group.symbols, filter, outlineGroupSymbol(index));
+    return nodes.length === 0 ? [] : [{ id: outlineGroupId(index), group, nodes }];
+  });
+}
+
+/** The group and symbol a grouped outline row id (`symbol:<group>:<symbol>`) names. */
+export function groupedSymbol(groups: readonly OutlineGroup[], id: string) {
+  const match = /^symbol:(\d+):(\d+)$/u.exec(id);
+  if (match === null) return undefined;
+  const group = groups[Number(match[1])];
+  const symbol = group?.symbols[Number(match[2])];
+  return group === undefined || symbol === undefined ? undefined : { group, symbol };
+}
+
 export function createSymbolOutline(fetchOutline = request) {
   const side = signal<OutlineSide>('after');
+  /** One file's outline, or one outline grouped by the files shown as cards (GB2-T8EFA6). */
+  const scope = signal<'file' | 'cards'>('file');
+  const groups = signal<OutlineGroup[] | null>(null);
   const result = signal<OutlineResult | null>(null);
   const loading = signal(false);
   const error = signal('');
@@ -90,17 +125,60 @@ export function createSymbolOutline(fetchOutline = request) {
     }
   }
 
+  /**
+   * Loads every card's outline on `wanted`, or its only side. Files without definitions support are not asked, and a
+   * file with nothing to outline has no group. The same files, revisions and side are served from memory.
+   */
+  async function loadCards(selections: readonly CardSelection[], wanted: OutlineSide) {
+    const asked = selections
+      .filter(({ path }) => supportsDefinitions(path))
+      .map(({ status, ...selection }) => ({ selection, side: outlineSide(status, wanted) }));
+    const key = JSON.stringify(
+      asked.map(({ selection: { source, index, path, revision }, side: chosen }) => [
+        source,
+        index,
+        path,
+        revision,
+        chosen,
+      ]),
+    );
+    if (key === loaded && groups.value !== null) return;
+    const request = ++sequence;
+    loaded = '';
+    loading.value = true;
+    error.value = '';
+    groups.value = null;
+    try {
+      const results = await Promise.all(asked.map(({ selection, side: chosen }) => fetchOutline(selection, chosen)));
+      if (sequence !== request) return;
+      groups.value = results.flatMap((found) =>
+        found.status === 'found' && found.symbols.length > 0
+          ? [{ file: found.file, symbols: found.symbols, truncated: found.truncated }]
+          : [],
+      );
+      loaded = key;
+    } catch (failure) {
+      if (sequence === request)
+        error.value = failure instanceof Error ? failure.message : 'Could not read the outline.';
+    } finally {
+      if (sequence === request) loading.value = false;
+    }
+  }
+
   /** The destination a chosen declaration reveals: the displayed version of the file at the declaration's line. */
-  function destination(symbol: OutlineSymbol): Definition | undefined {
+  function destination(symbol: OutlineSymbol, file?: OutlineFile): Definition | undefined {
     const current = result.value;
-    if (current?.status !== 'found') return undefined;
-    return { ...current.file, diff_revision: current.file.diff_revision, line: symbol.line };
+    const shown = file ?? (current?.status === 'found' ? current.file : undefined);
+    if (shown === undefined) return undefined;
+    return { ...shown, diff_revision: shown.diff_revision, line: symbol.line };
   }
 
   function reset() {
     sequence++;
     loaded = '';
     side.value = 'after';
+    scope.value = 'file';
+    groups.value = null;
     result.value = null;
     loading.value = false;
     error.value = '';
@@ -108,7 +186,7 @@ export function createSymbolOutline(fetchOutline = request) {
     collapsed.value = new Set();
   }
 
-  return { side, result, loading, error, filter, collapsed, load, destination, reset };
+  return { side, scope, groups, result, loading, error, filter, collapsed, load, loadCards, destination, reset };
 }
 
 export type SymbolOutline = ReturnType<typeof createSymbolOutline>;
