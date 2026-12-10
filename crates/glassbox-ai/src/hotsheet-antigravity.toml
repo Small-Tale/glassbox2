@@ -13,6 +13,10 @@ binaries = ["agy"]
 transport = "spawn"
 program = "agy"
 args = ["--print"]
+# The IDE also installs an `agy` launcher; only the native CLI at its documented install path lists models
+# (GB2-8N4SEA). Other launchers keep this bundled catalog.
+model_catalog_args = ["models"]
+model_catalog_identity = "native-default-install"
 models = [
   { id = "gemini-3.8-flash-medium", effort_levels = ["low", "medium", "high"] },
   { id = "gemini-3.8-flash-high", effort_levels = ["low", "medium", "high"] },

@@ -28,12 +28,12 @@ Glassbox uses Hot Sheet 2’s installed-program detection and declarative model
 choices for review analysis (`GB2-Z31YHP`). It bundles profiles for four
 tools and makes its own one-shot review call to each (`GB2-M95XMG`):
 
-| Tool        | Detected program | Review call                                                     | Models                      |
-| ----------- | ---------------- | --------------------------------------------------------------- | --------------------------- |
-| Claude Code | `claude`         | `claude --print` with a JSON schema                             | Declared                    |
-| Codex CLI   | `codex`          | `codex exec` with `--output-schema` and `--output-last-message` | Declared                    |
-| OpenCode    | `opencode`       | An Agent Client Protocol session (`opencode acp`)               | Listed by `opencode models` |
-| Antigravity | `agy`            | An Agent Client Protocol session (`agy acp`)                    | Declared                    |
+| Tool        | Detected program | Review call                                                     | Models                                |
+| ----------- | ---------------- | --------------------------------------------------------------- | ------------------------------------- |
+| Claude Code | `claude`         | `claude --print` with a JSON schema                             | Declared                              |
+| Codex CLI   | `codex`          | `codex exec` with `--output-schema` and `--output-last-message` | Declared                              |
+| OpenCode    | `opencode`       | An Agent Client Protocol session (`opencode acp`)               | Listed by `opencode models`           |
+| Antigravity | `agy`            | An Agent Client Protocol session (`agy acp`)                    | Listed by `agy models`, else declared |
 
 Hot Sheet 2 drives Codex through its app server and Antigravity through
 `agy --print`. Glassbox needs one answer per file, so it uses Codex's
@@ -55,6 +55,15 @@ Every review call sends review data only:
 - An ACP session picks the model through its `model` session config option
   or, for older agents, `session/set_model`. A tool that offers neither
   cannot be used.
+
+Antigravity's models come from `agy models` when the detected `agy` is the
+native CLI at its documented install path (`~/.local/bin/agy`, or
+`%LOCALAPPDATA%/agy/bin/agy.exe` on Windows) (`GB2-8N4SEA`). The IDE also
+installs an `agy` launcher, which Glassbox never runs to list models. Only
+aligned `id  label` rows count. The bundled default stays first while the CLI
+still lists it, and bundled models keep their effort levels. Any other
+launcher, a failed listing or unrecognized output falls back to the bundled
+list.
 
 Install any of these tools on the host. Glassbox detects them with no launch
 configuration, the same way Hot Sheet 2 does (`GB2-NH3MXH`). When nothing is
