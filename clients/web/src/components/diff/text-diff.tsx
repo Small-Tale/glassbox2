@@ -17,7 +17,7 @@ import {
   rowOfLine,
   VIRTUALIZE_AT,
 } from './diff-window.js';
-import { type LineCursor } from './line-cursor.js';
+import { cursorEnds, type LineCursor } from './line-cursor.js';
 import { type DiffLine, type TextHunk } from './text-diff-model.js';
 
 const device = deviceClass();
@@ -217,6 +217,7 @@ export function TextDiff({
       class="text-diff"
       style={`--glassbox-diff-gutter: ${gutter}ch`}
       data-line-cursor={comments ? path : undefined}
+      data-cursor-ends={comments ? JSON.stringify(cursorEnds(rows)) : undefined}
       data-layout={layout}
       data-wrap={String(state.wrap.value)}
       data-path={virtual ? path : undefined}

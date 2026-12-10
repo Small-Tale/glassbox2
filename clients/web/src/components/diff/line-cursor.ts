@@ -1,6 +1,8 @@
 // GB2-3M3676: a diff that takes comments has a line cursor in place of a gutter button. A plain click on a line, or
-// Enter on the cursor line, asks to comment on it; arrow keys move the cursor, which is the diff's one Tab stop.
+// Enter on the cursor line, asks to comment on it; arrow keys, Home and End (GB2-TXVC77) move the cursor, which is
+// the diff's one Tab stop.
 
+import { type DiffRow, REVEAL_EVENT } from './diff-window.ts';
 import type { TextDiffState } from './text-diff.js';
 
 /** Dispatched from a commentable diff, bubbling, with the line to comment on as `detail`. */
@@ -11,6 +13,37 @@ export type LineCursor = { path: string; side: LineSide; line: number };
 export type LineCommentDetail = { side: LineSide; line: number };
 /** The line to comment on and the path of the diff it is in, which a multi-file card names (GB2-N7C83S). */
 export type LineCommentEvent = LineCommentDetail & { path?: string };
+
+/** A line the cursor can stand on, with the row that shows it. */
+export type CursorEnd = { row: number; side: LineSide; line: number };
+/** The first and last cursor line on each side of a Side by Side diff, and in reading order (`any`) Inline. */
+export type CursorEnds = Partial<Record<LineSide | 'any', { first: CursorEnd; last: CursorEnd }>>;
+
+/**
+ * GB2-TXVC77: where Home and End take the cursor. A long diff renders only the rows near the viewport, so these come
+ * from the row model rather than the rendered cells. An Inline line stands for its side as `lineOf` decides it.
+ */
+export function cursorEnds(rows: readonly DiffRow[]): CursorEnds {
+  const ends: CursorEnds = {};
+  const note = (scope: LineSide | 'any', end: CursorEnd) => {
+    const found = ends[scope];
+    if (found === undefined) ends[scope] = { first: end, last: end };
+    else found.last = end;
+  };
+  rows.forEach((row, index) => {
+    if (row.kind === 'split') {
+      const before = row.before?.before_line ?? null;
+      const after = row.after?.after_line ?? null;
+      if (before !== null) note('before', { row: index, side: 'before', line: before });
+      if (after !== null) note('after', { row: index, side: 'after', line: after });
+    } else if (row.kind === 'inline') {
+      const side: LineSide = row.line.kind === 'removed' || row.line.after_line === null ? 'before' : 'after';
+      const line = side === 'before' ? row.line.before_line : row.line.after_line;
+      if (line !== null) note('any', { row: index, side, line });
+    }
+  });
+  return ends;
+}
 
 /** How far a press may travel and still count as a click rather than a drag. */
 export const CLICK_SLOP = 4;
@@ -184,6 +217,20 @@ export function wireLineCursor(root: HTMLElement, state: TextDiffState) {
         return;
       }
       const split = diff.dataset.layout === 'split';
+      if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        const ends = diff.dataset.cursorEnds === undefined ? {} : (JSON.parse(diff.dataset.cursorEnds) as CursorEnds);
+        const end = ends[split ? line.side : 'any']?.[event.key === 'Home' ? 'first' : 'last'];
+        const path = diff.dataset.lineCursor;
+        if (end === undefined || path === undefined || (end.side === line.side && end.line === line.line)) return;
+        state.cursor.value = { path, side: end.side, line: end.line };
+        // A long diff may not render that row yet: ask its window for it, then focus it once it renders.
+        if (diff.dataset.virtual !== undefined) {
+          diff.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: end.row, bubbles: true }));
+        }
+        focusCursor(diff);
+        return;
+      }
       let next: HTMLElement | undefined;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const cells = split ? cellsOn(diff, line.side) : Array.from(diff.querySelectorAll<HTMLElement>(LINES));

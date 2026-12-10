@@ -5153,6 +5153,22 @@ test(
         'changed 3',
         'the cursor line is described by its text',
       );
+      // GB2-TXVC77: Home and End reach the first and last line on the cursor's side.
+      const focusedOn = (label) =>
+        page.waitForFunction((name) => document.activeElement?.getAttribute('aria-label') === name, label);
+      await page.keyboard.press('End');
+      await focusedOn('Comment on After Line 12');
+      await page.keyboard.press('ArrowLeft');
+      await focusedOn('Comment on Before Line 12');
+      await page.keyboard.press('Home');
+      await focusedOn('Comment on Before Line 1');
+      await page.keyboard.press('Home');
+      await focusedOn('Comment on Before Line 1');
+      await page.keyboard.press('ArrowRight');
+      await focusedOn('Comment on After Line 1');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await focusedOn('Comment on After Line 3');
       // One Tab stop: leaving backwards and coming back returns to the cursor line.
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
@@ -6647,6 +6663,29 @@ test('GB2-SS93CC virtualizes a 20,000-line diff and keeps every row reachable', 
     await find.fill('new7500;');
     await page.keyboard.press('Enter');
     await diff.getByText('Synthetic far-line note').first().waitFor();
+
+    // GB2-TXVC77: End and Home move the line cursor to rows the window has not rendered, and Enter comments there.
+    const focusedOn = (label) =>
+      page.waitForFunction((name) => document.activeElement?.getAttribute('aria-label') === name, label);
+    await diff.locator('.diff-cell[data-cursor]').focus();
+    await focusedOn('Comment on After Line 7501');
+    await page.keyboard.press('End');
+    await focusedOn('Comment on After Line 20000');
+    assert(await inView(page.locator('.text-diff .diff-cell[data-cursor]')), 'the last line is on screen');
+    assert((await elements()) < 20_000, 'End keeps the diff windowed');
+    await capture(page, 'GB2-TXVC77-end-long-diff-1440');
+    await page.keyboard.press('Home');
+    await focusedOn('Comment on After Line 1');
+    assert(await inView(page.locator('.text-diff .diff-cell[data-cursor]')), 'the first line is on screen');
+    await page.keyboard.press('ArrowLeft');
+    await focusedOn('Comment on Before Line 1');
+    await page.keyboard.press('End');
+    await focusedOn('Comment on Before Line 20000');
+    await page.keyboard.press('Enter');
+    const farInspector = page.getByRole('region', { name: 'Discussion' });
+    await farInspector.getByText('long.ts · Before line 20000', { exact: true }).waitFor();
+    await farInspector.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await editor.waitFor({ state: 'detached' });
 
     // The inline layout has twice the rows and stays windowed.
     await page.getByRole('button', { name: 'Inline', exact: true }).click();
