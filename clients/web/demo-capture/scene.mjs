@@ -4,6 +4,8 @@
 // frames. A frame is a list of declarative steps followed by a named ready state; the runner advances only when the
 // app reports that state, never after a pause. Loading, empty and error frames appear only when a scene asks for them.
 
+import { withinPngDrift } from './png-drift.mjs';
+
 export const suiteNames = ['public', 'comparison'];
 export const sceneKinds = ['still', 'animation', 'catalog'];
 export const schemes = ['light', 'dark'];
@@ -235,7 +237,9 @@ export function differingArtifacts(runs) {
   const differing = [];
   for (const name of [...names].sort()) {
     const reference = first[name];
-    if (rest.some((run) => reference === undefined || run[name] === undefined || !reference.equals(run[name]))) {
+    // GB2-HFAR1V GB2-PZWSBY: PNGs tolerate a few one- or two-step anti-aliasing differences; SVGs match exactly.
+    const same = name.endsWith('.png') ? withinPngDrift : (left, right) => left.equals(right);
+    if (rest.some((run) => reference === undefined || run[name] === undefined || !same(reference, run[name]))) {
       differing.push(name);
     }
   }

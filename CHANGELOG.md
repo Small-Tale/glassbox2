@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Let demo-capture PNG repeats differ by a few one- or two-step anti-aliased pixels, keeping SVGs byte-exact (GB2-HFAR1V, GB2-PZWSBY).
 - Offer Codex, OpenCode and Antigravity as AI providers when they are installed, each reviewing through a call that sends only the diff (GB2-M95XMG).
 - Choose each AI provider's effort level beside its model in AI Tools (GB2-04KFSP).
 - Rename AI Settings to AI Tools, keep a model for each provider, and add, reorder and remove backups from a list (GB2-PRF4V6).

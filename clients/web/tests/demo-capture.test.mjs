@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
+import { deflateSync } from 'node:zlib';
 
 import { catalogScenes } from '../demo-capture/catalog-scenes.mjs';
+import { decodePng, withinPngDrift } from '../demo-capture/png-drift.mjs';
 import { differingArtifacts, showcaseArtifact, suiteScenes, validateScene } from '../demo-capture/scene.mjs';
 import { scenes } from '../demo-capture/scenes.mjs';
 
@@ -84,6 +86,78 @@ test('HS2-5HS40W repeated runs differ when any artifact byte differs or an artif
   assert.deepEqual(differingArtifacts([same, { ...same, 'a.svg': Buffer.from('z') }]), ['a.svg']);
   assert.deepEqual(differingArtifacts([same, { 'a.png': Buffer.from('x') }]), ['a.svg']);
   assert.deepEqual(differingArtifacts([{ 'b.png': Buffer.from('x') }, same]), ['a.png', 'a.svg', 'b.png']);
+});
+
+/** A synthetic RGBA PNG: every row uses one filter, so the decoder's predictors are each exercised. */
+function png(width, height, pixel, filter = 0) {
+  const chunk = (type, body) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(body.length);
+    return Buffer.concat([length, Buffer.from(type, 'latin1'), body, Buffer.alloc(4)]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 6;
+  const stride = width * 4;
+  const image = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) image.set(pixel(x, y), y * stride + x * 4);
+  }
+  const raw = Buffer.alloc(height * (stride + 1));
+  for (let y = 0; y < height; y += 1) {
+    raw[y * (stride + 1)] = filter;
+    for (let index = 0; index < stride; index += 1) {
+      const at = y * stride + index;
+      const left = index >= 4 ? image[at - 4] : 0;
+      const up = y > 0 ? image[at - stride] : 0;
+      const upLeft = y > 0 && index >= 4 ? image[at - stride - 4] : 0;
+      const estimate = left + up - upLeft;
+      const [a, b, c] = [left, up, upLeft].map((value) => Math.abs(estimate - value));
+      const paeth = a <= b && a <= c ? left : b <= c ? up : upLeft;
+      const predicted = [0, left, up, (left + up) >> 1, paeth][filter];
+      raw[y * (stride + 1) + 1 + index] = (image[at] - predicted) & 0xff;
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+test('GB2-HFAR1V GB2-PZWSBY PNG repeats tolerate a few small anti-aliasing steps; SVGs stay exact', () => {
+  const base = (x, y) => [(x * 7 + y) % 256, (y * 13) % 256, (x * y) % 256, 255];
+  const reference = png(100, 100, base);
+  for (const filter of [0, 1, 2, 3, 4]) {
+    assert.deepEqual(decodePng(png(100, 100, base, filter))?.data, decodePng(reference)?.data, `filter ${filter}`);
+  }
+  // 0.05% of 10,000 pixels is 5. The captures that drifted differed by one step at 25 of 1,296,000 pixels.
+  const drift = (count, delta) =>
+    png(
+      100,
+      100,
+      (x, y) => {
+        const pixel = base(x, y);
+        if (y === 50 && x < count) pixel[0] = pixel[0] >= 128 ? pixel[0] - delta : pixel[0] + delta;
+        return pixel;
+      },
+      4,
+    );
+  assert(withinPngDrift(reference, drift(5, 2)));
+  assert(!withinPngDrift(reference, drift(6, 1)), 'too many pixels');
+  assert(!withinPngDrift(reference, drift(1, 3)), 'one channel moved too far');
+  assert(!withinPngDrift(reference, png(100, 99, base)), 'another size');
+  assert(!withinPngDrift(reference, Buffer.from('not a png')));
+  const runs = [
+    { 'a.png': reference, 'a.svg': Buffer.from('<svg/>') },
+    { 'a.png': drift(5, 1), 'a.svg': Buffer.from('<svg/>') },
+    { 'a.png': drift(5, 2), 'a.svg': Buffer.from('<svg />') },
+  ];
+  assert.deepEqual(differingArtifacts(runs), ['a.svg']);
+  assert.deepEqual(differingArtifacts([runs[0], { ...runs[0], 'a.png': drift(1, 3) }]), ['a.png']);
 });
 
 test('HS2-5HS40W the harness never waits for a duration', async () => {

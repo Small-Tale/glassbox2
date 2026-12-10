@@ -21,7 +21,7 @@ npm --prefix clients/web run demo:capture -- --suite comparison --runs 3
 | ------------ | ------------------------------------------------------------------------------- |
 | `--suite`    | `public` (default) or `comparison`.                                             |
 | `--scene`    | Run one scene by id.                                                            |
-| `--runs`     | How many fresh runs to compare (default 3). Any byte difference fails the run.  |
+| `--runs`     | How many fresh runs to compare (default 3). Any difference fails the run.       |
 | `--out`      | Output folder. The default `clients/web/demo-output/<suite>` is ignored by Git. |
 | `--showcase` | Public suite only. Write one PNG per still and one animated SVG for the hero.   |
 
@@ -94,7 +94,12 @@ frame for each flow and the source for each catalog frame, and reports missing
 profiles. Its `--check` mode fails while gaps remain. Flow scenes exercise
 Workbench controls against isolated Git, feedback, and local provider fixtures
 (`GB2-K4E9CS`).
-PNG and SVG repeats require exact byte agreement (`GB2-Q71QW4`).
+SVG repeats require exact byte agreement (`GB2-Q71QW4`). PNG repeats must
+decode to the same size and form, and may differ only by anti-aliasing drift:
+at most 0.05% of pixels, each channel moving by at most 2 (`GB2-HFAR1V`,
+`GB2-PZWSBY`). The compositor occasionally anti-aliases a few rounded edges
+one step differently, and no browser flag removed it. A larger visual change
+still fails.
 The outline scene disables Chromium's threaded scrolling while capturing its
 side selector (`GB2-DYX90W`). For its PNG, the runner verifies that both choices
 fit and clips the selector's unused overflow so Chromium paints it without a
@@ -129,7 +134,8 @@ separate scroll layer (`GB2-QFGSSJ`).
 - **Artifacts.** A still gives `<id>.png` and `<id>.svg`. An animation gives one `<id>-<frame>.png` per frame and one
   animated `<id>.svg` that crossfades between them. Catalog scenes give one `<id>-<state>.png` and
   `<id>-<state>.svg` per named specimen.
-- **Flake check.** `--runs N` compares every artifact byte for byte across fresh runs.
+- **Flake check.** `--runs N` compares every artifact across fresh runs: SVGs byte for byte, PNGs within the
+  anti-aliasing drift allowance above.
 
 ## Sample scenes
 
@@ -149,13 +155,13 @@ For divergent image-comment PNGs, each `run-N-repeat-workbench-image-comment.png
 The macOS Review Outline capture also disables GPU rasterization
 (`GB2-1XT7K2`). Two native CI runs produced the same pair of PNGs, with the
 only differences at rounded sidebar edges behind the Outline. The repeat
-test checks the Chromium rasterization status alongside exact PNG and SVG
-bytes and the Outline selector geometry.
+test checks the Chromium rasterization status alongside the PNG and SVG
+comparison and the Outline selector geometry.
 
 ## Tests
 
-- `tests/demo-capture.test.mjs` covers the scene format, the suites, the byte comparison and the no-sleep rule.
-- `tests/browser/demo-capture.test.mjs` runs each sample scene three times and checks identical bytes, and runs one scene
+- `tests/demo-capture.test.mjs` covers the scene format, the suites, the repeat comparison with its PNG drift allowance and the no-sleep rule.
+- `tests/browser/demo-capture.test.mjs` runs each sample scene three times and checks matching output, and runs one scene
   with a loading, an empty and an error frame to prove the opt-in states look different from a settled review.
   The internal image-feedback scenes also repeat three times and verify that the SVG carries its image bytes.
   A watchdog interruption closes the browser and waits for fixture cleanup before the next test starts. The four-frame
