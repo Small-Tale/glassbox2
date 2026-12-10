@@ -56,7 +56,8 @@ async fn hotsheet_discovery_is_read_only_and_keeps_builtin_precedence() {
     write_profile(
         directory.path(),
         "d-interactive",
-        &PROFILE.replace("claude-channel", "acp"),
+        // GB2-M95XMG: ACP is a review call now; a spawn-only profile still offers none.
+        &PROFILE.replace("claude-channel", "spawn"),
     );
     std::fs::write(legacy.path().join("existing.json"), serde_json::json!({
         "version": 1, "id": "existing", "name": "Existing provider", "executable": invalid_executable,

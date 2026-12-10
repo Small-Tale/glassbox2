@@ -1,0 +1,16 @@
+# Review-relevant declarations from the bundled Hot Sheet 2 OpenCode plugin.
+# Source: plugins/opencode/manifest.toml at ad1748174f9ed9a463a21882b146679e954981c0.
+# Glassbox speaks the same Agent Client Protocol session (GB2-M95XMG); `opencode models` lists
+# the models and sends no review data.
+id = "opencode"
+display_name = "OpenCode"
+product_name = "OpenCode"
+
+[detection]
+binaries = ["opencode"]
+
+[drive]
+transport = "acp"
+program = "opencode"
+args = ["acp"]
+model_catalog_args = ["models"]

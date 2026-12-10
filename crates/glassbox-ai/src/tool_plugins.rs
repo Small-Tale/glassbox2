@@ -9,12 +9,26 @@ use serde_json::Value;
 use tokio::process::Command;
 
 use super::{
-    Failure, MAX_MANIFEST_BYTES, MAX_MESSAGE_BYTES, Manifest, Outcome, ProviderError, Request,
+    Failure, MAX_MANIFEST_BYTES, Manifest, Outcome, ProviderError, Request, acp, claude, codex,
     discover, exchange, invoke,
 };
 
-const BUNDLED_CLAUDE: &str = include_str!("hotsheet-claude.toml");
-const REVIEW_SCHEMA: &str = r#"{"type":"object","properties":{"text":{"type":"string"}},"required":["text"],"additionalProperties":false}"#;
+/// The tool profiles Glassbox ships: Hot Sheet 2's declarations plus the review call Glassbox makes for
+/// each (GB2-Z31YHP, GB2-M95XMG).
+const BUNDLED: [(&str, &str); 4] = [
+    ("Claude Code", include_str!("hotsheet-claude.toml")),
+    ("Codex", include_str!("hotsheet-codex.toml")),
+    ("OpenCode", include_str!("hotsheet-opencode.toml")),
+    ("Antigravity", include_str!("hotsheet-antigravity.toml")),
+];
+/// Most models a runtime catalog may list.
+const MAX_CATALOG_MODELS: usize = 512;
+/// OpenCode reads this inline configuration; it denies the tools a review never needs, so even an agent
+/// that ignores Glassbox's refused permission cannot edit, run commands or fetch (GB2-M95XMG).
+const ACP_ENVIRONMENT: [(&str, &str); 1] = [(
+    "OPENCODE_CONFIG_CONTENT",
+    r#"{"permission":{"edit":"deny","bash":"deny","webfetch":"deny"}}"#,
+)];
 
 #[derive(Debug)]
 pub struct Provider {
@@ -27,11 +41,34 @@ pub struct Provider {
 #[derive(Debug)]
 enum Transport {
     Manifest,
-    StructuredTool {
-        models: Vec<String>,
-        /// Each model's declared effort levels; a model without any takes no effort (GB2-04KFSP).
-        efforts: BTreeMap<String, Vec<String>>,
-    },
+    Tool(ToolTransport),
+}
+
+#[derive(Debug, Clone)]
+struct ToolTransport {
+    call: Call,
+    models: Models,
+    /// Each model's declared effort levels; a model without any takes no effort (GB2-04KFSP).
+    efforts: BTreeMap<String, Vec<String>>,
+}
+
+/// The one-shot review call Glassbox makes; Glassbox owns every argument of each.
+#[derive(Debug, Clone)]
+enum Call {
+    /// Claude Code's `--print` structured call.
+    ClaudeStructured,
+    /// `codex exec` with an output schema (GB2-M95XMG).
+    CodexExec,
+    /// An Agent Client Protocol session started with these arguments (GB2-M95XMG).
+    Acp { args: Vec<String> },
+}
+
+#[derive(Debug, Clone)]
+enum Models {
+    /// Declared in the profile, the default first.
+    Static(Vec<String>),
+    /// Listed by running the tool with these arguments, which sends no review data.
+    Catalog { args: Vec<String> },
 }
 
 impl From<Manifest> for Provider {
@@ -61,7 +98,7 @@ impl Provider {
     pub fn effort_levels(&self) -> BTreeMap<String, Vec<String>> {
         match &self.transport {
             Transport::Manifest => BTreeMap::new(),
-            Transport::StructuredTool { efforts, .. } => efforts.clone(),
+            Transport::Tool(tool) => tool.efforts.clone(),
         }
     }
 
@@ -73,7 +110,7 @@ impl Provider {
         timeout: Duration,
         effort: Option<&str>,
     ) -> Result<Outcome, ProviderError> {
-        let Transport::StructuredTool { models, efforts } = &self.transport else {
+        let Transport::Tool(tool) = &self.transport else {
             if effort.is_some() {
                 return Err(ProviderError::Backend(Failure::RequestRejected));
             }
@@ -81,24 +118,56 @@ impl Provider {
         };
         match request {
             Request::ListModels => Ok(Outcome::Models {
-                models: models.clone(),
+                models: match &tool.models {
+                    Models::Static(models) => models.clone(),
+                    Models::Catalog { args } => {
+                        list_catalog(&self.executable, args, timeout).await?
+                    }
+                },
             }),
             Request::Generate {
                 model,
                 system,
                 prompt,
             } => {
-                if !models.contains(&model) {
+                let known = match &tool.models {
+                    Models::Static(models) => models.contains(&model),
+                    // The caller checked the model against a fresh listing.
+                    Models::Catalog { .. } => valid_model(&model),
+                };
+                if !known {
                     return Err(ProviderError::Backend(Failure::UnknownModel));
                 }
                 if effort.is_some_and(|effort| {
-                    !efforts
+                    !tool
+                        .efforts
                         .get(&model)
                         .is_some_and(|levels| levels.iter().any(|level| level == effort))
                 }) {
                     return Err(ProviderError::Backend(Failure::RequestRejected));
                 }
-                generate(&self.executable, &model, effort, &system, &prompt, timeout).await
+                let executable = &self.executable;
+                match &tool.call {
+                    Call::ClaudeStructured => {
+                        claude::generate(executable, &model, effort, &system, &prompt, timeout)
+                            .await
+                    }
+                    Call::CodexExec => {
+                        codex::generate(executable, &model, effort, &system, &prompt, timeout).await
+                    }
+                    Call::Acp { args } => {
+                        let call = acp::Call {
+                            executable,
+                            args,
+                            environment: &ACP_ENVIRONMENT,
+                            model: &model,
+                            effort,
+                            system: &system,
+                            prompt: &prompt,
+                        };
+                        acp::generate(call, timeout).await
+                    }
+                }
             }
         }
     }
@@ -106,9 +175,51 @@ impl Provider {
     pub fn transport_id(&self) -> Option<&'static str> {
         match &self.transport {
             Transport::Manifest => None,
-            Transport::StructuredTool { .. } => Some("hotsheet-structured-v1"),
+            Transport::Tool(tool) => Some(match tool.call {
+                Call::ClaudeStructured => "hotsheet-structured-v1",
+                Call::CodexExec => "codex-exec-v1",
+                Call::Acp { .. } => "acp-v1",
+            }),
         }
     }
+}
+
+/// Runs a tool's model catalog command in an empty directory and reads one model id per line. A label may
+/// follow the id after a tab or two spaces, as Hot Sheet 2's catalog reader accepts.
+async fn list_catalog(
+    executable: &Path,
+    args: &[String],
+    timeout: Duration,
+) -> Result<Vec<String>, ProviderError> {
+    if !executable.is_absolute() {
+        return Err(ProviderError::Manifest(executable.into()));
+    }
+    let scratch = tempfile::tempdir()?;
+    let mut command = Command::new(executable);
+    command.current_dir(scratch.path()).args(args);
+    let (status, output) = tokio::time::timeout(timeout, exchange(command, b""))
+        .await
+        .map_err(|_| ProviderError::Timeout)??;
+    if !status.success() {
+        return Err(ProviderError::ProcessFailed);
+    }
+    Ok(parse_catalog(&String::from_utf8_lossy(&output)))
+}
+
+fn parse_catalog(output: &str) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    output
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            let id = line
+                .split_once('\t')
+                .or_else(|| line.split_once("  "))
+                .map_or(line, |(id, _)| id.trim());
+            (valid_model(id) && seen.insert(id.to_owned())).then(|| id.to_owned())
+        })
+        .take(MAX_CATALOG_MODELS)
+        .collect()
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -129,6 +240,7 @@ struct ToolManifest {
     product_name: Option<String>,
     detection: Detection,
     drive: Option<Drive>,
+    glassbox: Option<GlassboxReview>,
 }
 
 #[derive(Deserialize)]
@@ -142,11 +254,17 @@ struct Drive {
     program: String,
     transport: String,
     #[serde(default)]
+    args: Vec<String>,
+    #[serde(default)]
     structured_call_args: Vec<String>,
     #[serde(default)]
     models: Vec<Model>,
     default_model: Option<String>,
-    /// How the tool takes an effort level. Glassbox passes `--effort` itself, so this only says the tool has one.
+    /// Runs the tool to list its models, as Hot Sheet 2's runtime catalog does.
+    #[serde(default)]
+    model_catalog_args: Vec<String>,
+    /// How the tool takes an effort level. Glassbox passes the level in its own form, so this only says the
+    /// tool has one.
     #[serde(default)]
     effort_args: Vec<String>,
 }
@@ -158,12 +276,30 @@ struct Model {
     effort_levels: Vec<String>,
 }
 
+/// Glassbox's own section of a bundled profile: the review call for a tool whose Hot Sheet 2 transport is
+/// not one Glassbox speaks (GB2-M95XMG).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GlassboxReview {
+    review_call: String,
+    #[serde(default)]
+    review_args: Vec<String>,
+}
+
 struct ToolSpec {
     id: String,
     name: String,
     program: String,
-    models: Vec<String>,
-    efforts: BTreeMap<String, Vec<String>>,
+    transport: ToolTransport,
+}
+
+/// A plain command-line word: no placeholder, whitespace or shell syntax.
+fn valid_argument(argument: &str) -> bool {
+    !argument.is_empty()
+        && argument.len() <= 64
+        && argument
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_=.".contains(&byte))
 }
 
 fn valid_id(id: &str) -> bool {
@@ -195,11 +331,27 @@ fn parse_profile(contents: &str) -> Result<Option<ToolSpec>, ()> {
         product_name,
         detection,
         drive,
+        glassbox,
     } = toml::from_str(contents).map_err(|_| ())?;
-    let Some(drive) =
-        drive.filter(|d| d.transport == "claude-channel" && !d.structured_call_args.is_empty())
-    else {
+    let Some(drive) = drive else {
         return Ok(None);
+    };
+    let claude_channel =
+        drive.transport == "claude-channel" && !drive.structured_call_args.is_empty();
+    let call = match glassbox.as_ref().map(|review| review.review_call.as_str()) {
+        Some("codex-exec") => Call::CodexExec,
+        Some("acp") => Call::Acp {
+            args: glassbox
+                .map(|review| review.review_args)
+                .unwrap_or_default(),
+        },
+        Some("claude-structured") if claude_channel => Call::ClaudeStructured,
+        Some(_) => return Err(()),
+        None if claude_channel => Call::ClaudeStructured,
+        None if drive.transport == "acp" => Call::Acp {
+            args: drive.args.clone(),
+        },
+        None => return Ok(None),
     };
     let name = product_name.unwrap_or(display_name);
     if !valid_id(&id)
@@ -208,7 +360,20 @@ fn parse_profile(contents: &str) -> Result<Option<ToolSpec>, ()> {
         || name.trim().is_empty()
         || name.len() > 256
         || name.chars().any(char::is_control)
-        || ["{prompt}", "{schema}", "{system_prompt}"]
+        || drive
+            .model_catalog_args
+            .iter()
+            .any(|argument| !valid_argument(argument))
+    {
+        return Err(());
+    }
+    if let Call::Acp { args } = &call
+        && (args.is_empty() || args.iter().any(|argument| !valid_argument(argument)))
+    {
+        return Err(());
+    }
+    if matches!(call, Call::ClaudeStructured)
+        && ["{prompt}", "{schema}", "{system_prompt}"]
             .iter()
             .any(|placeholder| {
                 drive
@@ -221,11 +386,15 @@ fn parse_profile(contents: &str) -> Result<Option<ToolSpec>, ()> {
     {
         return Err(());
     }
-    // GB2-04KFSP: Glassbox passes an effort as `--effort <level>`, the only form it accepts.
-    let takes_effort = match drive.effort_args.as_slice() {
-        [] => false,
-        [flag, value] if flag == "--effort" && value == "{effort}" => true,
-        _ => return Err(()),
+    // GB2-04KFSP: Claude takes an effort only as `--effort <level>`. Codex and ACP tools take Glassbox's own
+    // form, so their profiles only need to say they have one; an ACP session decides at run time.
+    let takes_effort = match (&call, drive.effort_args.as_slice()) {
+        (_, []) => matches!(call, Call::Acp { .. }),
+        (Call::ClaudeStructured, [flag, value]) if flag == "--effort" && value == "{effort}" => {
+            true
+        }
+        (Call::ClaudeStructured, _) => return Err(()),
+        _ => true,
     };
     let mut seen = BTreeSet::new();
     let mut models = Vec::new();
@@ -246,9 +415,6 @@ fn parse_profile(contents: &str) -> Result<Option<ToolSpec>, ()> {
         }
         models.push(id);
     }
-    if models.is_empty() {
-        return Err(());
-    }
     if let Some(default) = drive.default_model {
         let index = models
             .iter()
@@ -257,12 +423,24 @@ fn parse_profile(contents: &str) -> Result<Option<ToolSpec>, ()> {
         let default = models.remove(index);
         models.insert(0, default);
     }
+    let models = if !models.is_empty() {
+        Models::Static(models)
+    } else if !drive.model_catalog_args.is_empty() && !matches!(call, Call::ClaudeStructured) {
+        Models::Catalog {
+            args: drive.model_catalog_args,
+        }
+    } else {
+        return Err(());
+    };
     Ok(Some(ToolSpec {
         id: format!("hotsheet-{id}"),
         name,
         program: drive.program,
-        models,
-        efforts,
+        transport: ToolTransport {
+            call,
+            models,
+            efforts,
+        },
     }))
 }
 
@@ -297,10 +475,7 @@ fn insert_tool(providers: &mut BTreeMap<String, Provider>, tool: ToolSpec, searc
             id: tool.id,
             name: tool.name,
             executable,
-            transport: Transport::StructuredTool {
-                models: tool.models,
-                efforts: tool.efforts,
-            },
+            transport: Transport::Tool(tool.transport),
         },
     );
 }
@@ -343,13 +518,15 @@ pub fn discover_providers(
         .collect();
     let mut tool_issues = Vec::new();
     if let Some(search_path) = tool_search_path {
-        let bundled = parse_profile(BUNDLED_CLAUDE)
-            .ok()
-            .flatten()
-            .ok_or_else(|| ProviderError::Manifest("bundled Claude Code profile".into()))?;
         let mut ids = providers.keys().cloned().collect::<BTreeSet<_>>();
-        if ids.insert(bundled.id.clone()) {
-            insert_tool(&mut providers, bundled, search_path);
+        for (name, contents) in BUNDLED {
+            let bundled = parse_profile(contents)
+                .ok()
+                .flatten()
+                .ok_or_else(|| ProviderError::Manifest(format!("bundled {name} profile").into()))?;
+            if ids.insert(bundled.id.clone()) {
+                insert_tool(&mut providers, bundled, search_path);
+            }
         }
         if let Some(directory) = tool_directory {
             let mut entries = directory.read_dir()?.collect::<io::Result<Vec<_>>>()?;
@@ -382,123 +559,4 @@ pub fn discover_providers(
         providers,
         tool_issues,
     })
-}
-
-#[derive(Deserialize)]
-struct StructuredReply {
-    #[serde(rename = "type")]
-    kind: Option<String>,
-    subtype: Option<String>,
-    is_error: bool,
-    api_error_status: Option<u16>,
-    structured_output: Option<StructuredText>,
-}
-
-impl StructuredReply {
-    fn reported_api_failure(&self) -> Option<Failure> {
-        if !self.is_error
-            || self.kind.as_deref() != Some("result")
-            || self.subtype.as_deref() != Some("success")
-        {
-            return None;
-        }
-        match self.api_error_status? {
-            401 | 403 => Some(Failure::AuthenticationRequired),
-            400 | 404 | 413 | 422 => Some(Failure::RequestRejected),
-            429 | 502 | 503 | 504 | 529 => Some(Failure::Unavailable),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Deserialize)]
-struct StructuredText {
-    text: String,
-}
-
-async fn generate(
-    executable: &Path,
-    model: &str,
-    effort: Option<&str>,
-    system: &str,
-    prompt: &str,
-    timeout: Duration,
-) -> Result<Outcome, ProviderError> {
-    if !executable.is_absolute() {
-        return Err(ProviderError::Manifest(executable.into()));
-    }
-    if system
-        .len()
-        .saturating_add(prompt.len())
-        .saturating_add(model.len())
-        > MAX_MESSAGE_BYTES
-    {
-        return Err(ProviderError::MessageTooLarge);
-    }
-    let scratch = tempfile::tempdir()?;
-    let directory = scratch.path().canonicalize()?;
-    let system_file = directory.join("system.txt");
-    std::fs::write(&system_file, system)?;
-    // The installed manifest declares a capability. Glassbox owns the review-specific
-    // arguments so a profile cannot re-enable tools or put the diff on the command line.
-    let mut command = Command::new(executable);
-    command
-        .current_dir(directory)
-        .arg("--print")
-        .args([
-            "--model",
-            model,
-            "--output-format",
-            "json",
-            "--json-schema",
-            REVIEW_SCHEMA,
-        ])
-        .arg("--system-prompt-file")
-        .arg(system_file)
-        .args([
-            "--tools",
-            "",
-            "--strict-mcp-config",
-            "--mcp-config",
-            r#"{"mcpServers":{}}"#,
-            "--setting-sources",
-            "",
-            "--settings",
-            r#"{"disableAllHooks":true}"#,
-            "--disable-slash-commands",
-            "--no-session-persistence",
-        ]);
-    if let Some(effort) = effort {
-        command.args(["--effort", effort]);
-    }
-    command.env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
-    let (status, output) = tokio::time::timeout(timeout, exchange(command, prompt.as_bytes()))
-        .await
-        .map_err(|_| ProviderError::Timeout)??;
-    let success = status.success();
-    // GB2-P10SC5: Claude Code exits 1 after emitting a final API error result.
-    if !success && status.code() != Some(1) {
-        return Err(ProviderError::ProcessFailed);
-    }
-    let reply: StructuredReply = serde_json::from_slice(&output).map_err(|error| {
-        if success {
-            ProviderError::Json(error)
-        } else {
-            ProviderError::ProcessFailed
-        }
-    })?;
-    if let Some(failure) = reply.reported_api_failure() {
-        return Err(ProviderError::Backend(failure));
-    }
-    if !success {
-        return Err(ProviderError::ProcessFailed);
-    }
-    if reply.is_error {
-        return Err(ProviderError::Backend(Failure::BackendFailure));
-    }
-    let text = reply
-        .structured_output
-        .ok_or(ProviderError::ProcessFailed)?
-        .text;
-    Ok(Outcome::Generated { text })
 }

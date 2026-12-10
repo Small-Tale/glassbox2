@@ -1,0 +1,29 @@
+# Review-relevant declarations from the bundled Hot Sheet 2 Antigravity plugin.
+# Source: plugins/antigravity/manifest.toml at ad1748174f9ed9a463a21882b146679e954981c0.
+# Hot Sheet 2 spawns `agy --print`; Glassbox's review uses the documented `agy acp` Agent Client
+# Protocol server instead (GB2-M95XMG).
+id = "antigravity"
+display_name = "Antigravity"
+product_name = "Antigravity"
+
+[detection]
+binaries = ["agy"]
+
+[drive]
+transport = "spawn"
+program = "agy"
+args = ["--print"]
+models = [
+  { id = "gemini-3.8-flash-medium", effort_levels = ["low", "medium", "high"] },
+  { id = "gemini-3.8-flash-high", effort_levels = ["low", "medium", "high"] },
+  { id = "gemini-3.7-flash-medium", effort_levels = ["low", "medium", "high"] },
+  { id = "gemini-3.7-flash-high", effort_levels = ["low", "medium", "high"] },
+  { id = "gemini-3.6-flash-medium", effort_levels = ["low", "medium", "high"] },
+  { id = "gemini-3.6-flash-high", effort_levels = ["low", "medium", "high"] },
+  { id = "gemini-3.1-pro-high", effort_levels = ["low", "medium", "high"] },
+]
+default_model = "gemini-3.8-flash-medium"
+
+[glassbox]
+review_call = "acp"
+review_args = ["acp"]

@@ -24,14 +24,42 @@ fallback decisions belong to the analysis caller.
 
 ## Hot Sheet 2 AI-tool compatibility
 
-Glassbox uses Hot Sheet 2’s installed-program detection, declarative model
-choices, and one-shot structured call for review analysis (`GB2-Z31YHP`).
-Claude Code is the bundled tool that declares this capability. Hot Sheet
-targets, terminal sessions and ticket orchestration belong to Hot Sheet.
+Glassbox uses Hot Sheet 2’s installed-program detection and declarative model
+choices for review analysis (`GB2-Z31YHP`). It bundles profiles for four
+tools and makes its own one-shot review call to each (`GB2-M95XMG`):
 
-Install Claude Code on the host. Glassbox detects it with no launch
+| Tool        | Detected program | Review call                                                     | Models                      |
+| ----------- | ---------------- | --------------------------------------------------------------- | --------------------------- |
+| Claude Code | `claude`         | `claude --print` with a JSON schema                             | Declared                    |
+| Codex CLI   | `codex`          | `codex exec` with `--output-schema` and `--output-last-message` | Declared                    |
+| OpenCode    | `opencode`       | An Agent Client Protocol session (`opencode acp`)               | Listed by `opencode models` |
+| Antigravity | `agy`            | An Agent Client Protocol session (`agy acp`)                    | Declared                    |
+
+Hot Sheet 2 drives Codex through its app server and Antigravity through
+`agy --print`. Glassbox needs one answer per file, so it uses Codex's
+documented structured output and the ACP server that both OpenCode and
+Antigravity provide. Hot Sheet targets, terminal sessions and ticket
+orchestration belong to Hot Sheet.
+
+Every review call sends review data only:
+
+- The tool works in an empty temporary directory.
+- Codex runs `--ephemeral` under its read-only sandbox, ignoring your Codex
+  config and rules.
+- The ACP client declares no file or terminal capability and passes no MCP
+  servers. It answers any other agent request with "method not found".
+- The ACP call ends as rejected the moment the agent reports or asks to use
+  a tool.
+- OpenCode also receives an inline configuration that denies edits, shell
+  commands and web fetches.
+- An ACP session picks the model through its `model` session config option
+  or, for older agents, `session/set_model`. A tool that offers neither
+  cannot be used.
+
+Install any of these tools on the host. Glassbox detects them with no launch
 configuration, the same way Hot Sheet 2 does (`GB2-NH3MXH`). When nothing is
-saved, Claude Code is the default provider. **AI Tools** lists every detected
+saved, Claude Code is the default provider if it is installed; otherwise the
+first detected tool is. **AI Tools** lists every detected
 provider's declared models as soon as it opens (`GB2-8KRRNE`). Each provider
 keeps its own model, so changing the default or adding a backup never loses
 another provider's choice (`GB2-PRF4V6`). Glassbox uses a provider's default
@@ -41,7 +69,10 @@ A model can declare **effort** levels, and each provider keeps its own Effort
 beside its Model (`GB2-04KFSP`). Claude Code's Fable, Opus and Sonnet declare
 low, medium, high, xhigh and max; Haiku declares none, so Effort is disabled
 for it. Provider Default passes no level, so the tool uses its own. Choosing a
-model that lacks the saved level clears it. Glassbox passes a chosen level as
+model that lacks the saved level clears it. Codex's models declare levels up to `ultra`, which Glassbox passes as
+`--config model_reasoning_effort="<level>"`. Antigravity's declare low,
+medium and high, which an ACP session applies through its `thought_level` or
+`effort` option when it offers that level. Glassbox passes a Claude level as
 `--effort <level>`, and only when the tool's profile declares
 `effort_args = ["--effort", "{effort}"]` and the model lists that level. A
 profile with any other effort form is invalid. An analysis cached without an
@@ -148,7 +179,7 @@ saved model. Settings saved before per-provider models kept one top-level
 `model`; Glassbox reads it as the default provider's model.
 
 If AI Tools offers only Disabled, Glassbox found no provider and asks you
-to install Claude Code. If `GLASSBOX_AI_PROVIDER` names a provider that is not
+to install Claude Code, Codex, OpenCode or Antigravity. If `GLASSBOX_AI_PROVIDER` names a provider that is not
 found and nothing else is available, it asks you to check the provider
 installation and launch settings.
 An unreadable or invalid provider registry shows an AI Tools Error.

@@ -77,7 +77,8 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
           </Grid>
           {view.provider_setup === 'unconfigured' ? (
             <Text tone="quiet">
-              No supported AI tool is installed on this computer. Install Claude Code, then reopen AI Tools.
+              No supported AI tool is installed on this computer. Install Claude Code, Codex, OpenCode or Antigravity,
+              then reopen AI Tools.
             </Text>
           ) : null}
           {view.provider_setup === 'not_found' ? (

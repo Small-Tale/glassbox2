@@ -2688,7 +2688,8 @@ test('GB2-VKSE5E AI Tools explains why provider choices are unavailable', { time
     {
       status: 'unconfigured',
       environment: () => ({}),
-      message: 'No supported AI tool is installed on this computer. Install Claude Code, then reopen AI Tools.',
+      message:
+        'No supported AI tool is installed on this computer. Install Claude Code, Codex, OpenCode or Antigravity, then reopen AI Tools.',
       options: ['Disabled'],
     },
     {
@@ -2946,6 +2947,74 @@ test('GB2-04KFSP AI Tools offers the bundled Claude Code effort levels per model
         mkdirSync(tools, { recursive: true });
         const claude = join(tools, process.platform === 'win32' ? 'claude.exe' : 'claude');
         writeFileSync(claude, 'stub: Glassbox must not start this tool\n', { mode: 0o755 });
+        return { GLASSBOX_AI_TOOL_PATH: tools };
+      },
+    },
+  );
+});
+
+test('GB2-M95XMG AI Tools offers installed Codex and Antigravity beside Claude Code', { timeout: 45_000 }, async () => {
+  await withWorkbench(
+    async (page, url, _paths, settings) => {
+      await page.goto(url);
+      await cancelInitialSource(page);
+      const view = await openSetting(page, 'AI Tools');
+      const selector = view.getByRole('combobox', { name: 'Default AI Provider', exact: true });
+      await selector.waitFor();
+      // Claude Code stays the default when it is installed.
+      assert.match(await selector.textContent(), /Claude Code/u);
+      await selector.click();
+      assert.deepEqual(await view.getByRole('option').allTextContents(), [
+        'Disabled',
+        'Antigravity',
+        'Claude Code',
+        'Codex CLI',
+      ]);
+      if (captures) await capture(page, 'GB2-M95XMG-providers-menu-1440');
+      await view.getByRole('option', { name: 'Codex CLI', exact: true }).click();
+      const codex = view.getByRole('region', { name: 'Codex CLI Defaults', exact: true });
+      await codex.getByText('Codex CLI (default)').waitFor();
+      const effort = codex.getByRole('combobox', { name: 'Effort', exact: true });
+      await page.waitForFunction(() => !document.querySelector('[name="analysis-model:hotsheet-codex"]')?.disabled);
+      await effort.click();
+      // The provider menu, opened before, keeps its options in the page; count the open Effort menu's only.
+      assert.deepEqual(await codex.getByRole('option').filter({ visible: true }).allTextContents(), [
+        'Provider Default',
+        'low',
+        'medium',
+        'high',
+        'xhigh',
+        'max',
+        'ultra',
+      ]);
+      await page.getByRole('option', { name: 'ultra', exact: true }).click();
+      await persistedAnalysis(page, settings, {
+        provider: 'hotsheet-codex',
+        provider_defaults: { 'hotsheet-codex': { effort: 'ultra' } },
+        guidance_topics: ['architecture', 'dependencies', 'error_handling', 'performance', 'testing'],
+      });
+      for (const [index, width] of [1440, 940, 390, 1440].entries()) {
+        await page.setViewportSize({ width, height: 900 });
+        await view.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
+          state: width === 390 ? 'hidden' : 'visible',
+        });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await capture(page, `GB2-M95XMG-ai-tools-${index}-${width}`);
+      }
+      if (captures) {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await capture(page, 'GB2-M95XMG-ai-tools-dark-1440');
+      }
+    },
+    {
+      // Stubs make the bundled profiles detectable; declared models never start them.
+      environment: ({ scratch }) => {
+        const tools = join(scratch, 'tools');
+        mkdirSync(tools, { recursive: true });
+        for (const name of ['claude', 'codex', 'agy']) {
+          const program = join(tools, process.platform === 'win32' ? `${name}.exe` : name);
+          writeFileSync(program, 'stub: Glassbox must not start this tool\n', { mode: 0o755 });
+        }
         return { GLASSBOX_AI_TOOL_PATH: tools };
       },
     },

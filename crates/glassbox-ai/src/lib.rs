@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
+mod acp;
+mod claude;
+mod codex;
 mod tool_plugins;
 pub use tool_plugins::{Provider, ProviderRegistry, ToolPluginIssue, discover_providers};
 

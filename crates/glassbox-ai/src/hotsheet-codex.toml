@@ -1,0 +1,28 @@
+# Review-relevant declarations from the bundled Hot Sheet 2 Codex plugin.
+# Source: plugins/codex/manifest.toml at ad1748174f9ed9a463a21882b146679e954981c0.
+# Hot Sheet 2 drives Codex through its app server; Glassbox's review is one `codex exec` call
+# with a documented output schema (GB2-M95XMG).
+id = "codex"
+display_name = "Codex"
+product_name = "Codex CLI"
+
+[detection]
+binaries = ["codex"]
+
+[drive]
+transport = "app-server"
+program = "codex"
+args = ["app-server"]
+models = [
+  { id = "gpt-6-astra", effort_levels = ["low", "medium", "high", "xhigh", "max", "ultra"] },
+  { id = "gpt-5.6-sol", effort_levels = ["low", "medium", "high", "xhigh", "max", "ultra"] },
+  { id = "gpt-5.6-terra", effort_levels = ["low", "medium", "high", "xhigh", "max", "ultra"] },
+  { id = "gpt-5.6-luna", effort_levels = ["low", "medium", "high", "xhigh", "max"] },
+  { id = "gpt-5.5", effort_levels = ["low", "medium", "high", "xhigh"] },
+  { id = "gpt-5.3-codex-spark", effort_levels = ["low", "medium", "high", "xhigh"] },
+]
+default_model = "gpt-6-astra"
+effort_args = ["--config", "model_reasoning_effort=\"{effort}\""]
+
+[glassbox]
+review_call = "codex-exec"
