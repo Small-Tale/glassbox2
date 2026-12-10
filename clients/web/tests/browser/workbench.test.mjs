@@ -2988,6 +2988,53 @@ test(
   },
 );
 
+test('GB2-WJ48JJ reloading AI Tools mid-save keeps the newest change', { timeout: 60_000 }, async () => {
+  await withWorkbench(
+    async (page, url) => {
+      // The first save is held in flight, so the next change waits in the queue when the page reloads.
+      const held = Promise.withResolvers();
+      let holding = true;
+      await page.route('**/api/v1/settings/analysis', async (route) => {
+        if (route.request().method() === 'PUT' && holding) {
+          holding = false;
+          await held.promise;
+        }
+        await route.continue().catch(() => undefined);
+      });
+      await page.goto(url);
+      await cancelInitialSource(page);
+      const view = await openSetting(page, 'AI Tools');
+      const codex = view.getByRole('region', { name: 'Codex CLI Defaults', exact: true });
+      const effort = codex.getByRole('combobox', { name: 'Effort', exact: true });
+      await page.waitForFunction(() => !document.querySelector('[name="analysis-model:hotsheet-codex"]')?.disabled);
+      for (const level of ['high', 'ultra']) {
+        await effort.click();
+        await codex.getByRole('option', { name: level, exact: true }).click();
+        await page.waitForFunction((value) => {
+          const select = document.querySelector('[name="analysis-effort:hotsheet-codex"]');
+          return select !== null && 'value' in select && select.value === value;
+        }, level);
+      }
+      await page.reload();
+      held.resolve();
+      const response = await page.request.get(new URL('/api/v1/settings/analysis', url).href);
+      const saved = await response.json();
+      assert.equal(saved.preferences.provider_defaults?.['hotsheet-codex']?.effort, 'ultra');
+    },
+    {
+      environment: ({ scratch }) => {
+        const tools = join(scratch, 'tools');
+        mkdirSync(tools, { recursive: true });
+        for (const name of ['claude', 'codex']) {
+          const program = join(tools, process.platform === 'win32' ? `${name}.exe` : name);
+          writeFileSync(program, 'stub: Glassbox must not start this tool\n', { mode: 0o755 });
+        }
+        return { GLASSBOX_AI_TOOL_PATH: tools };
+      },
+    },
+  );
+});
+
 test('GB2-M95XMG AI Tools offers installed Codex and Antigravity beside Claude Code', { timeout: 45_000 }, async () => {
   await withWorkbench(
     async (page, url, _paths, settings) => {

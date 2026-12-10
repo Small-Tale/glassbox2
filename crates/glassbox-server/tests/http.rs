@@ -2272,3 +2272,51 @@ fn feedback_cleanup_requires_confirmation_and_protects_active_bundles() {
     );
     assert_eq!(usage()["bundles"], 0);
 }
+
+#[test]
+fn gb2_wj48jj_a_late_earlier_write_of_one_page_never_replaces_its_newer_settings() {
+    let fixture = tempfile::tempdir().unwrap();
+    let (_host, address) =
+        RunningServer::start_in_environment(None, &[], Some(fixture.path()), &[]);
+    let route = "/api/v1/settings/analysis";
+    let put = |order: &str, topic: &str| {
+        let header = if order.is_empty() {
+            String::new()
+        } else {
+            format!("Glassbox-Write-Order: {order}\r\n")
+        };
+        let response = exchange(
+            address,
+            "PUT",
+            route,
+            &address.to_string(),
+            &format!("Content-Type: application/json\r\n{header}"),
+            &serde_json::json!({ "provider": null, "guidance_topics": [topic] }).to_string(),
+        );
+        assert!(response.starts_with("HTTP/1.1 204"), "{response}");
+    };
+    let saved = || {
+        let response = get(address, route);
+        let body: serde_json::Value =
+            serde_json::from_str(response.split_once("\r\n\r\n").unwrap().1).unwrap();
+        body["preferences"]["guidance_topics"][0]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+
+    // The page's closing write (3) arrives before its earlier in-flight write (2), which is then ignored.
+    put("page-a 3", "testing");
+    put("page-a 2", "performance");
+    assert_eq!(saved(), "testing");
+    put("page-a 4", "architecture");
+    assert_eq!(saved(), "architecture");
+    // Another page keeps its own order, and a write without a valid order is saved as it arrives.
+    put("page-b 1", "dependencies");
+    assert_eq!(saved(), "dependencies");
+    for header in ["", "page-c", "page-c x", "bad/writer 1"] {
+        put(header, "error_handling");
+        assert_eq!(saved(), "error_handling", "{header:?}");
+        put("page-a 5", "testing");
+    }
+}

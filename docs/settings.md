@@ -38,7 +38,11 @@ The **AI Tools** section saves the default provider, ordered backups, each
 provider's own model (`GB2-PRF4V6`) and effort level (`GB2-04KFSP`), and Code Guidance topics in the same file (`HS2-ZVZGNM`). Each change saves
 itself as you make it, so the section has no Save or Cancel (`GB2-F9EGVV`). Changes made while
 a save is in flight are saved next, newest last, and a failed save shows an error, keeps your
-choices on screen, and retries with your next change. These fields and
+choices on screen, and retries with your next change. Leaving or reloading the
+page while a change is unsaved sends the newest change at once, in a request
+that outlives the page. Each write names its page and its place in that page's
+order, and the host ignores an earlier write that arrives after a later one, so
+a slow save can never replace a newer choice (`GB2-WJ48JJ`). These fields and
 appearance are updated independently using the shared lock. Before a choice
 is saved, the default is the launch provider, then installed Claude Code,
 then the first detected provider (`GB2-NH3MXH`). Selecting Disabled

@@ -265,3 +265,39 @@ test('GB2-04KFSP the effort gauge moves its needle only for known levels', () =>
   assert.notDeepEqual(effortGaugeIcon('high'), Gauge);
   assert.deepEqual(effortGaugeIcon('high')[1], Gauge[1], 'the arc stays');
 });
+
+test('GB2-WJ48JJ leaving the page sends the newest unsaved change at once, in order after every earlier write', async () => {
+  const providers = ['local', 'secondary'].map((id) => ({ id, name: id, executable: `/${id}` }));
+  const writes = [];
+  const gate = Promise.withResolvers();
+  const state = createAnalysisSettingsState(
+    async () => ({ providers, provider_setup: 'available', preferences: { provider: 'local', guidance_topics: [] } }),
+    async (provider) => [`${provider}-a`],
+    async (prefs, order) => {
+      writes.push({ provider: prefs.provider, ...order });
+      // The first write stays in flight, as one does when the page goes away.
+      if (writes.length === 1) await gate.promise;
+    },
+  );
+  await state.refresh();
+  state.flush();
+  assert.equal(writes.length, 0, 'nothing unsaved, nothing sent');
+  state.chooseProvider('secondary');
+  state.chooseProvider('local');
+  state.flush();
+  assert.equal(writes.length, 2);
+  const [inFlight, closing] = writes;
+  assert.equal(inFlight.provider, 'secondary');
+  assert.equal(closing.provider, 'local', 'the closing write carries the newest draft');
+  assert.equal(closing.keepalive, true);
+  assert.equal(inFlight.keepalive ?? false, false);
+  assert.equal(closing.writer, inFlight.writer);
+  assert(closing.order > inFlight.order, 'the host keeps the closing write over the late in-flight one');
+  gate.resolve();
+  await state.settled();
+  // The queued write still runs if the page stays, with a later order still.
+  assert.equal(writes.at(-1).provider, 'local');
+  assert(writes.at(-1).order > closing.order);
+  state.flush();
+  assert.equal(writes.length, 3, 'everything is written now');
+});

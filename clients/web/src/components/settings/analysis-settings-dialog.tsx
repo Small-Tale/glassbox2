@@ -259,6 +259,14 @@ export function wireAnalysisSettingsDialog(root: HTMLElement, id: string, state:
   const dialog = () => root.querySelector<HTMLDialogElement>(`dialog#${CSS.escape(id)}`);
   const addBackupDialog = () => document.getElementById(`${id}-add-backup`);
   const providerOf = (target: Element) => target.closest<HTMLElement>('[data-provider]')?.dataset.provider;
+  // GB2-WJ48JJ: leaving or reloading the page sends the newest unsaved change instead of dropping it.
+  window.addEventListener(
+    'pagehide',
+    () => {
+      state.flush();
+    },
+    { signal },
+  );
   // The Add Backup Provider dialog renders while a choice is open; open it once it is in the document.
   const stopAddBackup = effect(() => {
     if (state.backupChoice.value === null) return;

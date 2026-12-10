@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use axum::{
     Json,
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use glassbox_ai::{Outcome, Provider, Request, discover_providers};
@@ -56,8 +57,59 @@ pub(crate) async fn get() -> Response {
     }
 }
 
-pub(crate) async fn save(Json(input): Json<AnalysisPreferences>) -> Response {
-    match tokio::task::spawn_blocking(move || save_preferences(input)).await {
+/// GB2-WJ48JJ: `Glassbox-Write-Order: <writer> <order>` names the page that wrote and its write's place. A page
+/// that is closing sends its newest change at once, so an earlier write of that page can arrive after it.
+const WRITE_ORDER: &str = "glassbox-write-order";
+/// Writers remembered before the oldest memory is dropped; a page lives as long as the app is open.
+const MAX_WRITERS: usize = 64;
+
+/// The newest write order saved for each writer, in the order writers first appeared.
+static WRITE_ORDERS: LazyLock<Mutex<Vec<(String, u64)>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+/// The writer and order a request names, when it names a valid one.
+fn write_order(headers: &HeaderMap) -> Option<(String, u64)> {
+    let value = headers.get(WRITE_ORDER)?.to_str().ok()?;
+    let (writer, order) = value.split_once(' ')?;
+    let valid = !writer.is_empty()
+        && writer.len() <= 64
+        && writer
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
+    valid.then_some(())?;
+    Some((writer.to_owned(), order.parse().ok()?))
+}
+
+/// Saves `input` unless the same writer already saved a later write. Holding the lock across the save keeps
+/// the check and the write together, so two writes of one page cannot pass each other.
+fn save_in_order(
+    input: AnalysisPreferences,
+    order: Option<(String, u64)>,
+) -> Result<(), (StatusCode, String)> {
+    let mut orders = WRITE_ORDERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some((writer, order)) = order else {
+        return save_preferences(input);
+    };
+    if orders
+        .iter()
+        .any(|(seen, newest)| *seen == writer && *newest >= order)
+    {
+        // A newer write of this page is already saved; this one is stale.
+        return Ok(());
+    }
+    save_preferences(input)?;
+    orders.retain(|(seen, _)| *seen != writer);
+    orders.push((writer, order));
+    if orders.len() > MAX_WRITERS {
+        orders.remove(0);
+    }
+    Ok(())
+}
+
+pub(crate) async fn save(headers: HeaderMap, Json(input): Json<AnalysisPreferences>) -> Response {
+    let order = write_order(&headers);
+    match tokio::task::spawn_blocking(move || save_in_order(input, order)).await {
         Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
         Ok(Err(error)) => error.into_response(),
         Err(_) => storage_error("Could not save analysis preferences"),

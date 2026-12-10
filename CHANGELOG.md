@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Keep the newest AI Tools and Code Guidance change when the page is left or reloaded mid-save (GB2-WJ48JJ).
 - Hide Backup AI Providers in AI Tools when no other provider could be added (GB2-F92J49).
 - Open one review for `glassbox-cli <path> <path>` run inside a repository with a path outside it, instead of crashing Git (GB2-AK3EMN).
 - Click a diff line to comment on it, or move a keyboard line cursor and press Enter; the gutter comment button is gone (GB2-3M3676).

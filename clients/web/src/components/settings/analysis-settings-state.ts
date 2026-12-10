@@ -47,12 +47,17 @@ async function fetchModels(provider: string): Promise<string[]> {
   return (await response.json()) as string[];
 }
 
-async function persist(prefs: AnalysisPreferences) {
+/** GB2-WJ48JJ: which page wrote, and in what order; the host ignores a write older than one it already saved. */
+export type WriteOrder = { writer: string; order: number; keepalive?: boolean };
+
+async function persist(prefs: AnalysisPreferences, { writer, order, keepalive = false }: WriteOrder) {
   await checked(
     await fetch(route, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Glassbox-Write-Order': `${writer} ${String(order)}` },
       body: JSON.stringify(prefs),
+      // A write started as the page goes away still reaches the host.
+      keepalive,
     }),
   );
 }
@@ -90,7 +95,8 @@ function withDefaults(preferences: AnalysisPreferences, provider: string, next: 
 
 /**
  * AI Tools state. Every effective change saves the draft immediately (GB2-F9EGVV): writes run one
- * at a time and the newest draft wins, so a change made during a write queues one more write.
+ * at a time and the newest draft wins, so a change made during a write queues one more write. Leaving the page
+ * sends the newest unsaved draft at once (GB2-WJ48JJ).
  */
 export function createAnalysisSettingsState(read = load, list = fetchModels, write = persist) {
   const view = signal<View | null>(null);
@@ -109,6 +115,9 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
   let requested = 0;
   let written = 0;
   let writing: Promise<void> | null = null;
+  // GB2-WJ48JJ: every write carries this page's id and a rising number, so a late older write cannot win.
+  const writer = globalThis.crypto.randomUUID();
+  let order = 0;
 
   async function drain() {
     saving.value = true;
@@ -116,7 +125,7 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
       while (written < requested) {
         const covered = requested;
         try {
-          await write(draft.value);
+          await write(draft.value, { writer, order: ++order });
           if (covered === requested) error.value = '';
         } catch (failure) {
           error.value = String(failure);
@@ -133,6 +142,15 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     if (view.value === null) return;
     requested++;
     writing ??= drain();
+  }
+
+  /**
+   * GB2-WJ48JJ: the page is going away. A change not yet written, or still being written, is sent now as one
+   * last write that outlives the page; the host keeps it even if the earlier write lands after it.
+   */
+  function flush() {
+    if (view.value === null || written >= requested) return;
+    void write(draft.value, { writer, order: ++order, keepalive: true }).catch(() => undefined);
   }
 
   /** Resolves once every queued write has finished. */
@@ -291,6 +309,7 @@ export function createAnalysisSettingsState(read = load, list = fetchModels, wri
     view,
     draft,
     models,
+    flush,
     pending,
     loadingModels,
     backupChoice,
