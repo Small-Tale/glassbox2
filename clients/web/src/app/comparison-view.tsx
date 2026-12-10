@@ -14,11 +14,12 @@ import {
   findResult,
   type FindState,
 } from '../components/diff/diff-find.js';
+import { wireDiffWindow } from '../components/diff/diff-window-wiring.js';
 import { wireLineCursor } from '../components/diff/line-cursor.js';
 import { MediaDiff, wireMediaDiff } from '../components/diff/media-diff.js';
 import type { MediaDiffState } from '../components/diff/media-diff-state.ts';
 import type { selectedDiff } from '../components/diff/selected-diff.js';
-import { TextDiff, type TextDiffState, wireContextExpander, wireDiffWindow } from '../components/diff/text-diff.js';
+import { TextDiff, type TextDiffState, wireContextExpander } from '../components/diff/text-diff.js';
 import type { createDiscussionState } from '../components/discussion/discussion-state.js';
 import { LineDiscussion } from '../components/discussion/line-discussion.js';
 import { rowThreads, threadsByLine } from '../components/discussion/line-threads.js';

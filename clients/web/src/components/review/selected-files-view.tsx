@@ -4,8 +4,9 @@ import { Text } from '@kerfjs/ui/text';
 import { delegate, effect } from 'kerfjs';
 
 import type { FindResult } from '../diff/diff-find.js';
+import { wireDiffWindow } from '../diff/diff-window-wiring.js';
 import { MediaDiff, wireMediaDiff } from '../diff/media-diff.js';
-import { TextDiff, type TextDiffState, wireContextExpander, wireDiffWindow } from '../diff/text-diff.js';
+import { TextDiff, type TextDiffState, wireContextExpander } from '../diff/text-diff.js';
 import type { Thread } from '../discussion/discussion-state.js';
 import { LineDiscussion } from '../discussion/line-discussion.js';
 import { rowThreads, threadsByLine } from '../discussion/line-threads.js';

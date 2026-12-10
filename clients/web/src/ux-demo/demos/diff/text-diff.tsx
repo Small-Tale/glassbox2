@@ -10,13 +10,9 @@ import {
 } from '../../../components/diff/context-expansion.js';
 import { createFindState, findMatches, findReadout, findResult } from '../../../components/diff/diff-find.js';
 import { DiffFindControls, wireDiffFind } from '../../../components/diff/diff-find-controls.js';
+import { wireDiffWindow } from '../../../components/diff/diff-window-wiring.js';
 import { wireLineCursor } from '../../../components/diff/line-cursor.js';
-import {
-  createTextDiffState,
-  TextDiff,
-  wireContextExpander,
-  wireDiffWindow,
-} from '../../../components/diff/text-diff.js';
+import { createTextDiffState, TextDiff, wireContextExpander } from '../../../components/diff/text-diff.js';
 import type { TextHunk } from '../../../components/diff/text-diff-model.js';
 import { TextDiffToolbar, wireTextDiffToolbar } from '../../../components/diff/text-diff-toolbar.js';
 import { wireDiscussion } from '../../../components/discussion/discussion-inspector.js';
