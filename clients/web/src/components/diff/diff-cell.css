@@ -73,36 +73,12 @@
   border-inline-start: 0;
 }
 
-.diff-cell__number {
-  position: relative;
-  isolation: isolate;
+/* GB2-3M3676: a line opens the comment editor on a plain click; the cursor line shows keyboard focus. */
+.diff-cell[data-commentable] .diff-cell__number {
+  cursor: pointer;
 }
 
-/* The dense row can be shorter than a compact button. Give the gutter
-   its own paint and hit boundary through the row padding (GB2-63FWQ6). */
-.diff-cell__action {
-  position: absolute;
-  inset-block: calc(-1 * var(--glassbox-diff-cell-block-padding));
-  inset-inline-end: 0;
-  display: flex;
-  align-items: center;
-  justify-content: end;
-  max-inline-size: 100%;
-  overflow: clip;
-  border-radius: var(--kui-layout-rounded-radius);
-  /* GB2-910CAJ: cover the digits behind the control within this gutter. */
-  z-index: 1;
-  background-color: var(--kui-color-surface);
-  opacity: 0;
-}
-
-.diff-cell:hover .diff-cell__action,
-.diff-cell__action:has(:focus-visible) {
-  opacity: 1;
-}
-
-/* The boundary clips the button's ring, so mark keyboard focus inside it. */
-.diff-cell__action:has(:focus-visible) {
+.diff-cell[data-cursor]:focus-visible {
   outline: var(--kui-focus-ring);
   outline-offset: -2px;
 }

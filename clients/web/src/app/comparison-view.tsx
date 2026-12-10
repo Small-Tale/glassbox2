@@ -6,12 +6,12 @@ import { GitCompareArrows } from 'lucide';
 import type { AnalysisState } from '../components/analysis/analysis-state.js';
 import { type createContextExpansion, diffBlocks } from '../components/diff/context-expansion.js';
 import { findReadout, findResult, type FindState } from '../components/diff/diff-find.js';
+import { wireLineCursor } from '../components/diff/line-cursor.js';
 import { MediaDiff, wireMediaDiff } from '../components/diff/media-diff.js';
 import type { MediaDiffState } from '../components/diff/media-diff-state.ts';
 import type { selectedDiff } from '../components/diff/selected-diff.js';
 import { TextDiff, type TextDiffState, wireContextExpander, wireDiffWindow } from '../components/diff/text-diff.js';
 import type { createDiscussionState } from '../components/discussion/discussion-state.js';
-import { LineCommentAction } from '../components/discussion/line-comment-action.js';
 import { LineDiscussion } from '../components/discussion/line-discussion.js';
 import {
   type Definition,
@@ -134,7 +134,7 @@ export function createComparisonView({
                 find={found}
                 definition={definition}
                 symbols={symbolsAvailable}
-                lineControl={(side, line) => <LineCommentAction side={side} line={line} />}
+                comments
                 rowContent={(before, after) => (
                   <LineDiscussion
                     threads={[...(threadMap.get(`before:${before}`) ?? []), ...(threadMap.get(`after:${after}`) ?? [])]}
@@ -213,8 +213,10 @@ export function createComparisonView({
       select: () => root.querySelector<HTMLElement>('.text-diff[data-virtual]:not([data-selected-file] .text-diff)'),
     });
     const selectedFiles = wireSelectedFilesView(root, cardsId, cards, textDiff);
+    const lineCursor = wireLineCursor(root, textDiff);
     const stopCards = cards.watch();
     return () => {
+      lineCursor();
       stopCards();
       selectedFiles();
       diffWindow();

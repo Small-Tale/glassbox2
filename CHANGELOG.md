@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Click a diff line to comment on it, or move a keyboard line cursor and press Enter; the gutter comment button is gone (GB2-3M3676).
 - Let demo-capture PNG repeats differ by a few one- or two-step anti-aliased pixels, keeping SVGs byte-exact (GB2-HFAR1V, GB2-PZWSBY).
 - Offer Codex, OpenCode and Antigravity as AI providers when they are installed, each reviewing through a call that sends only the diff (GB2-M95XMG).
 - Choose each AI provider's effort level beside its model in AI Tools (GB2-04KFSP).

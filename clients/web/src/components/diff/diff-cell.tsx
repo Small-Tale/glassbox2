@@ -1,18 +1,16 @@
 import './diff-cell.css';
 
-import { type SafeHtml } from 'kerfjs';
-
 import type { Definition } from '../review/definition-navigation.js';
 import { type FindResult, lineRanges, markTokens } from './diff-find.js';
+import { lineOf } from './line-cursor.js';
 import { type DiffLine, syntaxTokens } from './text-diff-model.js';
-
-export type LineControl = (side: 'before' | 'after', line: number) => SafeHtml;
 
 export function DiffCell({
   line,
   side,
   path,
-  lineControl,
+  cursor = false,
+  commentable = false,
   symbols = false,
   definition,
   find,
@@ -26,7 +24,10 @@ export function DiffCell({
   wrap?: boolean;
   snapshot?: boolean;
   find?: FindResult;
-  lineControl?: LineControl;
+  /** GB2-3M3676: this line holds the diff's line cursor, its one Tab stop for commenting. */
+  cursor?: boolean;
+  /** A plain click on this line opens the comment editor. */
+  commentable?: boolean;
   side: 'before' | 'after' | 'both';
   path: string;
   symbols?: boolean;
@@ -38,6 +39,14 @@ export function DiffCell({
   const mark = line.kind === 'added' ? '+' : line.kind === 'removed' ? '−' : '';
   const before = side === 'after' ? null : line.before_line;
   const after = side === 'before' ? null : line.after_line;
+  const target = cursor
+    ? lineOf({
+        side,
+        change: line.kind,
+        beforeLine: before === null ? undefined : String(before),
+        afterLine: after === null ? undefined : String(after),
+      })
+    : undefined;
   return (
     <div
       class="diff-cell"
@@ -48,6 +57,16 @@ export function DiffCell({
       data-after-line={after ?? undefined}
       data-side={side}
       data-diff-row={row}
+      data-commentable={commentable ? '' : undefined}
+      data-cursor={target === undefined ? undefined : ''}
+      tabindex={target === undefined ? undefined : 0}
+      role={target === undefined ? undefined : 'button'}
+      aria-label={
+        target === undefined
+          ? undefined
+          : `Comment on ${target.side === 'before' ? 'Before' : 'After'} Line ${target.line}`
+      }
+      aria-describedby={target === undefined ? undefined : 'glassbox-line-cursor-text'}
       data-definition-target={
         definition !== undefined && (definition.side === 'before' ? before : after) === definition.line ? '' : undefined
       }
@@ -55,21 +74,15 @@ export function DiffCell({
       {side === 'after' ? null : (
         <span class="diff-cell__number" aria-label={before === null ? undefined : `Before line ${before}`}>
           {before}
-          {before === null || lineControl === undefined ? null : (
-            <span class="diff-cell__action">{lineControl('before', before)}</span>
-          )}
         </span>
       )}
       {side === 'before' ? null : (
         <span class="diff-cell__number" aria-label={after === null ? undefined : `After line ${after}`}>
           {after}
-          {after === null || lineControl === undefined ? null : (
-            <span class="diff-cell__action">{lineControl('after', after)}</span>
-          )}
         </span>
       )}
       <span class="diff-cell__marker">{mark}</span>
-      <code>
+      <code id={target === undefined ? undefined : 'glassbox-line-cursor-text'}>
         {markTokens(syntaxTokens(line.text, path, symbols), find === undefined ? [] : lineRanges(find, line)).map(
           (token) =>
             token.mark === null ? (

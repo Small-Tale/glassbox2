@@ -44,7 +44,15 @@ edits, scoped attachments, and JSON recovery.
 
 ## Inline discussion
 
-In text comparisons, use the comment action on a before or after line. The
+In text comparisons, click a before or after line to comment on it
+(`GB2-3M3676`). In Inline, a removed line takes a before comment and any other
+line an after comment. Nothing opens when the click selects text, clears a
+selection, is part of a double-click, or is a Cmd/Ctrl-click, which jumps to a
+definition. From the keyboard, the diff is one Tab stop: a line cursor starts
+on the first line in view, Up and Down move it along a side, Left and Right
+switch sides in Side by Side, and Enter or Space comments on its line. Screen
+readers announce the cursor line as "Comment on After Line 12", described by
+its text. In a long diff, the cursor line stays rendered while it has focus. The
 new comment's field takes focus as it opens, so you can type at once (`GB2-6W6YAX`). While a new comment has text, choosing another line leaves it open
 with its text, so a stray click never discards partial work (`GB2-1AFY7W`).
 Inline previews show each thread’s author, category or AI tags, opening

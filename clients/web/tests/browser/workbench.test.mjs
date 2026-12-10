@@ -20,6 +20,15 @@ const executable = join(root, 'target', 'debug', `glassbox-server${process.platf
 const captures = process.env.GLASSBOX_BROWSER_CAPTURES;
 const browserType = process.env.GLASSBOX_BROWSER === 'webkit' ? webkit : chromium;
 
+/** GB2-3M3676: the line a plain click comments on, on one side of a diff that takes comments. */
+function commentLine(page, line, side = 'after') {
+  return page
+    .locator(
+      `.text-diff[data-line-cursor] .diff-cell:is([data-side="${side}"], [data-side="both"])[data-${side}-line="${line}"]`,
+    )
+    .first();
+}
+
 function svg(color) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#e7eaef"/><circle cx="160" cy="90" r="62" fill="${color}"/><script>window.mediaScriptRan = true</script></svg>`;
 }
@@ -252,8 +261,7 @@ async function exerciseWorkbench(page, url, paths, settings) {
   assert.equal(await button('Inline').getAttribute('aria-pressed'), 'true');
   await button('Wrap').click();
   assert.equal(await button('Wrap').getAttribute('aria-pressed'), 'false');
-  await button('Add Comment to After Line 1').focus();
-  await page.keyboard.press('Enter');
+  await commentLine(page, 1).click();
   await comment('Check the next revision.', /After line 1/);
 
   await role('treeitem', /mark\.svg/).click();
@@ -512,7 +520,7 @@ test('GB2-EVPW1F opens the requested commit range and selects its first diff', {
     address.search = new URLSearchParams({ open: 'range', directory: repo, before, after }).toString();
     await page.goto(address.href);
     const diff = page.locator('.text-diff');
-    const line = page.getByRole('button', { name: 'Add Comment to After Line 1', exact: true });
+    const line = commentLine(page, 1);
     await line.waitFor();
     assert.match(await diff.textContent(), /revision = 1/u);
     assert.match(await diff.textContent(), /revision = 2/u);
@@ -637,8 +645,7 @@ test(
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
       await page.getByText('writeBundle', { exact: false }).first().waitFor();
       // A comment card sits between rows, as in the reviewed layouts.
-      await button('Add Comment to After Line 2').focus();
-      await page.keyboard.press('Enter');
+      await commentLine(page, 2).click();
       const inspector = page.getByRole('region', { name: 'Discussion', exact: true });
       await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Check the name.');
       const created = page.waitForResponse(
@@ -1029,8 +1036,7 @@ test('AI note source links open tracked Git locations and reject stale revisions
 // GB2-WYTJSX: the empty comparison and the empty Inspector say how to start.
 test('GB2-WYTJSX empty states say how to start', { timeout: 60_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
-    const inspectorHint =
-      'Select a comment in the diff to read it, or use the comment action beside a line to start one.';
+    const inspectorHint = 'Select a comment in the diff to read it, or click a line to start one.';
     await page.goto(url);
     await page.getByText('Open a Git repository or compare two files to start.', { exact: true }).waitFor();
     await page.getByText(inspectorHint, { exact: true }).waitFor();
@@ -1414,8 +1420,7 @@ test('GB2-1VSZDE the Inspector confirms a settled autosave', { timeout: 60_000 }
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
     await button('Open Comparison').click();
     await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
-    await button('Add Comment to After Line 1').focus();
-    await page.keyboard.press('Enter');
+    await commentLine(page, 1).click();
     await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('First note.');
     await inspector.getByRole('button', { name: 'Add Comment', exact: true }).click();
     const status = inspector.getByRole('status').filter({ hasText: /Saves automatically|Saving…|Saved/u });
@@ -3178,7 +3183,7 @@ test(
       const savedReviewDialog = page.getByRole('dialog', { name: 'Saved Reviews', exact: true });
       await openRepository(url);
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
-      await button('Add Comment to After Line 1').click();
+      await commentLine(page, 1).click();
       await comment.fill('Keep this discussion after the file is unchanged.');
       const created = page.waitForResponse(
         (response) =>
@@ -3228,7 +3233,7 @@ test('HS2-42A696 saved reviews delete one confirmed review and keep the others',
     }
     async function createReview(text) {
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
-      await button('Add Comment to After Line 1').click();
+      await commentLine(page, 1).click();
       await page.getByRole('textbox', { name: 'Comment', exact: true }).fill(text);
       const created = page.waitForResponse(
         (response) =>
@@ -3438,8 +3443,7 @@ test(
         await button('Show Diagram Source').click();
         await page.locator('.text-diff').waitFor();
 
-        await button('Add Comment to After Line 2').focus();
-        await page.keyboard.press('Enter');
+        await commentLine(page, 2).click();
         const inspector = page.getByRole('region', { name: 'Discussion' });
         await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Diagram evidence.');
         await inspector.getByRole('button', { name: 'Add Comment', exact: true }).click();
@@ -3547,8 +3551,7 @@ test(
         await button('Show Diagram Source').click();
         await page.locator('.text-diff').waitFor();
         const inspector = page.getByRole('region', { name: 'Discussion' });
-        await button('Add Comment to After Line 1').focus();
-        await page.keyboard.press('Enter');
+        await commentLine(page, 1).click();
         await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Graphviz evidence.');
         await inspector.getByRole('button', { name: 'Add Comment', exact: true }).click();
         await button('Attach to Thread').waitFor();
@@ -3764,8 +3767,7 @@ test(
         await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
         await button('Open Comparison').click();
         await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
-        await button('Add Comment to After Line 1').focus();
-        await page.keyboard.press('Enter');
+        await commentLine(page, 1).click();
         await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Attachments.');
         await inspector.getByRole('button', { name: 'Add Comment', exact: true }).click();
         await button('Attach to Thread').waitFor();
@@ -3942,8 +3944,7 @@ test(
       await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
       await button('Open Comparison').click();
       await page.getByRole('treeitem', { name: /bundle\.ts/ }).click();
-      await button('Add Comment to After Line 1').focus();
-      await page.keyboard.press('Enter');
+      await commentLine(page, 1).click();
       const inspector = page.getByRole('region', { name: 'Discussion' });
       await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Storage check.');
       const created = page.waitForResponse(
@@ -4316,9 +4317,9 @@ test(
       assert.deepEqual(await controls(1).getByRole('button').allTextContents(), ['Show 13 Lines']);
       assert.equal(await page.locator('[data-after-line="34"][data-before-line="34"]').count(), 1);
       // Revealed lines take comments like the diff's own lines, and the thread shows under its line (GB2-5QQPPW).
-      assert.equal(await page.getByRole('button', { name: 'Add Comment to After Line 30' }).count(), 1);
+      assert.equal(await commentLine(page, 30).count(), 1);
       const inspector = page.getByRole('region', { name: 'Discussion' });
-      await button('Add Comment to After Line 34').click();
+      await commentLine(page, 34).click();
       await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('On a revealed line.');
       const created = page.waitForResponse(
         (reply) => reply.url().endsWith('/discussion') && reply.request().postDataJSON().operation?.kind === 'create',
@@ -4924,85 +4925,9 @@ test(
   },
 );
 
-test('GB2-910CAJ three-digit gutter numbers stay behind the active comment control', { timeout: 60_000 }, async () => {
-  await withWorkbench(async (page, url, { repo }) => {
-    const inspector = page.getByRole('region', { name: 'Discussion' });
-    const inspectorRail = page.getByRole('complementary', { name: 'Inspector', exact: true });
-    const filesRail = page.getByRole('complementary', { name: 'Changed Files', exact: true });
-    async function clearDraft(side, width) {
-      await inspector.getByText(`long.txt · ${side} line 100`, { exact: true }).waitFor();
-      await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
-      if (width < 1080) {
-        await page.keyboard.press('Escape');
-        await inspectorRail.waitFor({ state: 'hidden' });
-      }
-    }
-    async function foreground(action) {
-      return action.evaluate((button) => {
-        const overlay = button.parentElement;
-        const style = getComputedStyle(overlay);
-        const sample = document.createElement('canvas').getContext('2d');
-        sample.fillStyle = style.backgroundColor;
-        sample.fillRect(0, 0, 1, 1);
-        return {
-          alpha: sample.getImageData(0, 0, 1, 1).data[3],
-          opacity: style.opacity,
-          focusVisible: button.matches(':focus-visible'),
-          number: overlay.parentElement.getAttribute('aria-label'),
-        };
-      });
-    }
-
-    await page.goto(url);
-    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
-    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
-    await page.getByRole('treeitem', { name: /long\.txt/u }).click();
-
-    for (const [width, scheme] of [
-      [1440, 'light'],
-      [940, 'dark'],
-      [390, 'dark'],
-      [1440, 'light'],
-    ]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForFunction((scheme) => matchMedia(`(prefers-color-scheme: ${scheme})`).matches, scheme);
-      await Promise.all([
-        filesRail.waitFor({ state: width === 390 ? 'hidden' : 'visible' }),
-        inspectorRail.waitFor({ state: width < 1080 ? 'hidden' : 'visible' }),
-      ]);
-
-      for (const side of ['Before', 'After']) {
-        const action = page.getByRole('button', { name: `Add Comment to ${side} Line 100`, exact: true });
-        await action.scrollIntoViewIfNeeded();
-        await page.mouse.move(2, 2);
-        const number = `${side} line 100`;
-        assert.equal((await foreground(action)).opacity, '0', number);
-        const icon = await action.locator('svg').boundingBox();
-        assert(icon && icon.width > 0 && icon.height > 0);
-        const x = icon.x + icon.width / 2;
-        const y = icon.y + icon.height / 2;
-        await page.mouse.move(x, y);
-        assert.deepEqual(await foreground(action), { alpha: 255, opacity: '1', focusVisible: false, number });
-        await capture(page, `GB2-910CAJ-${scheme}-${side.toLowerCase()}-hover-${width}`);
-        await page.mouse.click(x, y);
-        await clearDraft(side, width);
-
-        await page.mouse.move(2, 2);
-        await page.keyboard.press('Tab');
-        await action.focus();
-        assert.deepEqual(await foreground(action), { alpha: 255, opacity: '1', focusVisible: true, number });
-        await capture(page, `GB2-910CAJ-${scheme}-${side.toLowerCase()}-focus-${width}`);
-        await page.keyboard.press('Enter');
-        await clearDraft(side, width);
-      }
-    }
-  });
-});
-
 // HS2-TGAGQ4: a line comment moves to another line or side, validated by the host, and cancelling changes nothing.
 test(
-  'HS2-TGAGQ4 GB2-63FWQ6 the gutter opens the intended row and a saved thread can move',
+  'HS2-TGAGQ4 GB2-63FWQ6 GB2-3M3676 a line click or the line cursor opens the intended row and a saved thread can move',
   {
     timeout: 90_000,
   },
@@ -5041,10 +4966,20 @@ test(
       await page.getByRole('treeitem', { name: /m\.txt/ }).click();
       await page.locator('.diff-cell[data-after-line="3"]').first().waitFor();
 
-      // GB2-63FWQ6: click one pixel on either side of the real adjacent-row
-      // boundary. A locator click at the center alone missed the overlap.
+      // GB2-3M3676: keyboard focus on a diff without a cursor puts the cursor on the first line in view.
+      const textDiff = page.getByRole('region', { name: 'Text Diff', exact: true });
+      const cursor = page.locator('.text-diff .diff-cell[data-cursor]');
+      const cursorFocused = () =>
+        page.waitForFunction(() => document.activeElement?.matches('.text-diff .diff-cell[data-cursor]') === true);
+      await textDiff.focus();
+      await cursorFocused();
+      assert.match(await cursor.getAttribute('aria-label'), /^Comment on (Before|After) Line 1$/u);
+      assert.equal(await textDiff.getAttribute('tabindex'), '-1', 'the cursor line is the one Tab stop');
+
+      // GB2-63FWQ6 GB2-3M3676: a click one pixel inside either edge of adjacent rows opens the row it lands on.
       const filesRail = page.getByRole('complementary', { name: 'Changed Files', exact: true });
       const inspectorRail = page.getByRole('complementary', { name: 'Inspector', exact: true });
+      const editor = inspector.getByRole('textbox', { name: 'Comment', exact: true });
       for (const width of [1440, 940, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         // A split cell is already visible while the Inspector switches to its overlay.
@@ -5052,45 +4987,33 @@ test(
           filesRail.waitFor({ state: width === 390 ? 'hidden' : 'visible' }),
           inspectorRail.waitFor({ state: width < 1080 ? 'hidden' : 'visible' }),
         ]);
-        const view = width === 390 ? 'both' : 'after';
-        await page.locator(`.diff-cell[data-side="${view}"][data-after-line="3"]`).waitFor();
+        const inline = width === 390;
+        await page.locator(`.diff-cell[data-side="${inline ? 'both' : 'after'}"][data-after-line="3"]`).waitFor();
         for (const [side, line, edge] of [
           ['After', 3, 'end'],
           ['After', 4, 'start'],
           ['Before', 4, 'start'],
         ]) {
-          const action = button(`Add Comment to ${side} Line ${line}`);
-          await action.click({ trial: true });
-          const point = await action.evaluate((target, edge) => {
-            const bounds = target.getBoundingClientRect();
-            const row = target.closest('.diff-cell').getBoundingClientRect();
+          const cell = page.locator(
+            `.diff-cell[data-side="${inline ? 'both' : side.toLowerCase()}"][data-${side.toLowerCase()}-line="${line}"]`,
+          );
+          const point = await cell.evaluate((row, edge) => {
+            const bounds = row.getBoundingClientRect();
             return {
               x: bounds.x + bounds.width / 2,
-              y: edge === 'start' ? Math.ceil(row.top + 1) : Math.floor(row.bottom - 1),
+              y: edge === 'start' ? Math.ceil(bounds.top + 1) : Math.floor(bounds.bottom - 1),
             };
           }, edge);
-          await page.mouse.move(point.x, point.y);
-          const hit = await action.evaluate((target, { x, y }) => {
-            const actual = document.elementFromPoint(x, y);
-            const actualRow = actual?.closest('.diff-cell');
-            const { left, top, right, bottom } = target.closest('.diff-cell').getBoundingClientRect();
-            return {
-              owns: target.contains(actual),
-              x,
-              y,
-              targetRow: { left, top, right, bottom },
-              hitAction: actual?.closest('[data-action]')?.getAttribute('data-action'),
-              hitRow: actualRow && {
-                side: actualRow.dataset.side,
-                before: actualRow.dataset.beforeLine,
-                after: actualRow.dataset.afterLine,
-              },
-            };
-          }, point);
-          assert(hit.owns, `${side} line ${line} owns its gutter at ${width}px: ${JSON.stringify(hit)}`);
-          if (side === 'After' && line === 3) await capture(page, `GB2-63FWQ6-gutter-hover-${width}`);
+          const owns = await cell.evaluate(
+            (row, { x, y }) => document.elementFromPoint(x, y)?.closest('.diff-cell') === row,
+            point,
+          );
+          assert(owns, `${side} line ${line} owns its ${edge} edge at ${width}px`);
           await page.mouse.click(point.x, point.y);
-          await inspector.getByText(`m.txt · ${side} line ${line}`, { exact: true }).waitFor();
+          // Inline shows the unchanged line 4 once, for its after side.
+          const shown = inline ? 'After' : side;
+          await inspector.getByText(`m.txt · ${shown} line ${line}`, { exact: true }).waitFor();
+          if (side === 'After' && line === 3) await capture(page, `GB2-3M3676-line-click-${width}`);
           await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
           if (width < 1080) {
             await page.keyboard.press('Escape');
@@ -5099,14 +5022,48 @@ test(
         }
       }
 
-      // A keyboard-focused button can still open the editor and create a comment.
-      const afterThree = button('Add Comment to After Line 3');
-      await page.keyboard.press('Tab');
-      await afterThree.focus();
-      assert(
-        await afterThree.evaluate((target) => target === document.activeElement && target.matches(':focus-visible')),
+      // Selecting text never opens the editor: not a drag, nor the click that clears it, nor Cmd/Ctrl-click.
+      const code = (line) => page.locator(`.diff-cell[data-side="after"][data-after-line="${line}"] code`);
+      const [from, to] = await Promise.all([code(5).boundingBox(), code(6).boundingBox()]);
+      assert(from && to);
+      await page.mouse.move(from.x + 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width - 2, to.y + to.height / 2, { steps: 5 });
+      await page.mouse.up();
+      assert.match(await page.evaluate(() => String(document.getSelection())), /line 5/u);
+      const clearing = await code(7).boundingBox();
+      assert(clearing);
+      await page.mouse.click(clearing.x + 2, clearing.y + clearing.height / 2);
+      await code(7).click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+      assert.equal(await editor.count(), 0, 'no editor opened');
+
+      // GB2-3M3676: the cursor follows the last line clicked. Arrows move it, and Enter comments.
+      await code(4).click();
+      await inspector.getByText('m.txt · After line 4', { exact: true }).waitFor();
+      await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await cursor.focus();
+      await page.keyboard.press('ArrowLeft');
+      await cursorFocused();
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute('aria-label') === 'Comment on Before Line 4',
       );
-      await capture(page, 'GB2-63FWQ6-gutter-keyboard-focus-1440');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowUp');
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute('aria-label') === 'Comment on After Line 3',
+      );
+      assert(await cursor.evaluate((cell) => cell.matches(':focus-visible')));
+      assert.equal(
+        await page.locator('#glassbox-line-cursor-text').textContent(),
+        'changed 3',
+        'the cursor line is described by its text',
+      );
+      // One Tab stop: leaving backwards and coming back returns to the cursor line.
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await cursorFocused();
+      assert.equal(await cursor.getAttribute('aria-label'), 'Comment on After Line 3');
+      await capture(page, 'GB2-3M3676-line-cursor-1440');
       await page.keyboard.press('Enter');
       await inspector.getByText('m.txt · After line 3', { exact: true }).waitFor();
       await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Check the new wording.');
@@ -5276,7 +5233,7 @@ test(
       await page.goto(url);
       await open();
       await page.locator('.diff-cell[data-after-line="3"]').first().waitFor();
-      await button('Add Comment to After Line 3').click();
+      await commentLine(page, 3).click();
       await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Rename this.');
       const created = page.waitForResponse(
         (reply) => reply.url().endsWith('/discussion') && reply.request().postDataJSON().operation?.kind === 'create',
@@ -5808,7 +5765,7 @@ test('GB2-6W6YAX focuses the line comment field when it opens', async () => {
     await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
     await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
     await page.getByRole('treeitem', { name: /bundle\.ts/u }).click();
-    const add = page.getByRole('button', { name: 'Add Comment to After Line 1', exact: true });
+    const add = commentLine(page, 1);
     const field = page
       .getByRole('region', { name: 'Discussion' })
       .getByRole('textbox', { name: 'Comment', exact: true });
@@ -5851,7 +5808,7 @@ test('GB2-1AFY7W keeps a non-empty comment draft when another line is chosen', a
     const inspector = page.getByRole('region', { name: 'Discussion' });
     const field = inspector.getByRole('textbox', { name: 'Comment', exact: true });
     const start = async (line) => {
-      const add = page.getByRole('button', { name: `Add Comment to After Line ${line}`, exact: true });
+      const add = commentLine(page, line);
       await add.hover();
       await add.click();
     };
@@ -6381,7 +6338,7 @@ test('GB2-SS93CC virtualizes a 20,000-line diff and keeps every row reachable', 
     await capture(page, 'GB2-SS93CC-find-1440');
 
     // A comment on that far line renders with its row and survives leaving the rows and coming back.
-    const add = page.getByRole('button', { name: 'Add Comment to After Line 7501', exact: true });
+    const add = commentLine(page, 7501);
     await add.click();
     const editor = page.getByRole('textbox', { name: 'Comment', exact: true });
     await editor.fill('Synthetic far-line note');

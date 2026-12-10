@@ -70,11 +70,11 @@ request shows a "Could Not Show Lines" alert in the control row and keeps what w
 already revealed. Opening another file, or reloading the comparison, collapses the
 file again.
 
-Revealed lines take comments like the diff's own lines (`GB2-5QQPPW`): the comment action appears on a
-revealed line's number, and the thread shows under that line. The host accepts any line the chosen side of the
+Revealed lines take comments like the diff's own lines (`GB2-5QQPPW`): a click on a revealed line, or the
+line cursor, starts a comment, and the thread shows under that line. The host accepts any line the chosen side of the
 file has, in the revision on screen, so a line past the end or a changed file is still refused (409).
-The gutter keeps each comment hit area inside its own line in split and inline views (GB2-63FWQ6).
-On hover or keyboard focus, the comment action appears on a solid surface above the line number (`GB2-910CAJ`).
+A click opens the line it lands on, up to the row's edge, in split and inline views (GB2-63FWQ6). The gutter
+comment button and its overlay (`GB2-910CAJ`) were removed in favor of the line click and cursor (`GB2-3M3676`).
 
 ### Find in the diff (`HS2-30ZEFE`)
 

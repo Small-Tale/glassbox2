@@ -35,7 +35,6 @@ import { wireTextDiffToolbarDemo } from './demos/diff/text-diff-toolbar.js';
 import { wireTextDiffViewDemo } from './demos/diff/text-diff-view.js';
 import { wireDiscussionDemo } from './demos/discussion/discussion.js';
 import { wireDiscussionInspectorDemo } from './demos/discussion/discussion-inspector.js';
-import { wireLineCommentActionDemo } from './demos/discussion/line-comment-action.js';
 import { wireLineDiscussionDemo } from './demos/discussion/line-discussion.js';
 import { wireSavedReviewDialogDemo } from './demos/discussion/saved-review-dialog.js';
 import { wireExportDialogDemo } from './demos/handoff/export-dialog.js';
@@ -201,7 +200,6 @@ const demoWiring: Partial<Record<DemoId, (element: HTMLElement) => () => void>> 
   'renderer-action': wireRendererActionDemo,
   'storage-action': wireStorageActionDemo,
   'symbol-outline-action': wireSymbolOutlineActionDemo,
-  'line-comment-action': wireLineCommentActionDemo,
   'line-discussion': wireLineDiscussionDemo,
   'text-diff-toolbar': wireTextDiffToolbarDemo,
   'text-diff-view': wireTextDiffViewDemo,

@@ -15,6 +15,7 @@ import { wireContentItems } from '@kerfjs/ui/wire-content-items';
 import { wireFilePickers } from '@kerfjs/ui/wire-file-pickers';
 import { ExternalLink } from 'lucide';
 
+import { LINE_COMMENT_EVENT, type LineCommentDetail } from '../diff/line-cursor.js';
 import type { Definition } from '../review/definition-navigation.js';
 import type { CommitTarget } from '../review/review-link.js';
 import {
@@ -162,7 +163,7 @@ export function DiscussionInspector({
         <>
           <EmptyState
             title="No Discussion Selected"
-            detail="Select a comment in the diff to read it, or use the comment action beside a line to start one."
+            detail="Select a comment in the diff to read it, or click a line to start one."
           />
           {wholeImage.length === 0 ? null : (
             <Row wrap controlInsets="trbl">
@@ -367,6 +368,17 @@ export function wireDiscussion(
       root.querySelector<HTMLTextAreaElement>('textarea[name="discussion-text"]')?.focus();
     });
   };
+  // GB2-3M3676: a click on a line, or Enter on the line cursor, starts a comment there.
+  root.addEventListener(
+    LINE_COMMENT_EVENT,
+    (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const { side, line } = event.detail as LineCommentDetail;
+      const anchor = anchorFor(side, line);
+      if (anchor !== undefined) void startComment(anchor);
+    },
+    { signal },
+  );
   root.addEventListener(
     'input',
     (event) => {
@@ -459,11 +471,7 @@ export function wireDiscussion(
       if (!(event.target instanceof Element)) return;
       const action = event.target.closest<HTMLElement>('[data-action]')?.dataset.action;
       if (action === undefined || !action.startsWith('discussion-')) return;
-      const [kind, first, second] = action.split(':');
-      if (kind === 'discussion-add' && (first === 'before' || first === 'after')) {
-        const anchor = anchorFor(first, Number(second));
-        if (anchor !== undefined) void startComment(anchor);
-      }
+      const [kind, first] = action.split(':');
       if (kind === 'discussion-show') {
         void state.showThread(Number(first));
         showInspector();

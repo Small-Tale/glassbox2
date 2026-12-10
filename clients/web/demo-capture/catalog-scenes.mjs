@@ -136,7 +136,6 @@ export const focusedCatalogStates = {
   'renderer-action': [],
   'storage-action': [],
   'symbol-outline-action': ['empty'],
-  'line-comment-action': [],
   'thread-labels': [],
   'line-discussion': [],
   'diff-cell': ['empty'],

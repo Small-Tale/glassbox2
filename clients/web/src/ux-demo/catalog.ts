@@ -20,7 +20,6 @@ import { TextDiffToolbarDemo } from './demos/diff/text-diff-toolbar.js';
 import { TextDiffViewDemo } from './demos/diff/text-diff-view.js';
 import { DiscussionDemo } from './demos/discussion/discussion.js';
 import { DiscussionInspectorDemo } from './demos/discussion/discussion-inspector.js';
-import { LineCommentActionDemo } from './demos/discussion/line-comment-action.js';
 import { LineDiscussionDemo } from './demos/discussion/line-discussion.js';
 import { RelocationOfferDemo } from './demos/discussion/relocation-offer.js';
 import { SavedReviewDialogDemo } from './demos/discussion/saved-review-dialog.js';
@@ -78,7 +77,6 @@ export const componentDemos = {
   'renderer-action': RendererActionDemo,
   'storage-action': StorageActionDemo,
   'symbol-outline-action': SymbolOutlineActionDemo,
-  'line-comment-action': LineCommentActionDemo,
   'thread-labels': ThreadLabelsDemo,
   'line-discussion': LineDiscussionDemo,
   'diff-cell': DiffCellDemo,

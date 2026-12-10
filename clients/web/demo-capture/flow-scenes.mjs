@@ -148,7 +148,7 @@ export const flowScenes = [
     'workbench-context-and-definition',
     'Reveal context and follow a definition',
     [
-      evidence('context', { role: 'button', name: 'Add Comment to After Line 25' }, [
+      evidence('context', matchText('export const value25 = 25;'), [
         open,
         select('context.ts'),
         { action: 'reveal-context' },

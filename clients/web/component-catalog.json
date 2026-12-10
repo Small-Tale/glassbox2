@@ -421,32 +421,6 @@
       "documentation": "docs/ui-conventions.md"
     },
     {
-      "id": "line-comment-action",
-      "name": "Line Comment Action",
-      "kind": "component",
-      "purpose": "Start a new comment anchored to the specified line and side.",
-      "useWhen": [
-        "Start a new comment anchored to the specified line and side."
-      ],
-      "avoidWhen": [
-        "Start a whole-image or region comment."
-      ],
-      "publicClasses": [],
-      "publicTokens": [],
-      "uses": [
-        "button",
-        "lucide-icon"
-      ],
-      "source": "src/components/discussion/line-comment-action.tsx",
-      "demoSource": "src/ux-demo/demos/discussion/line-comment-action.tsx",
-      "geometry": {
-        "margin": "none",
-        "border": "none",
-        "padding": "none"
-      },
-      "documentation": "src/components/discussion/README.md"
-    },
-    {
       "id": "line-discussion",
       "name": "Line Discussion",
       "kind": "component",

@@ -10,6 +10,7 @@ import {
 } from '../../../components/diff/context-expansion.js';
 import { createFindState, findMatches, findReadout, findResult } from '../../../components/diff/diff-find.js';
 import { DiffFindControls, wireDiffFind } from '../../../components/diff/diff-find-controls.js';
+import { wireLineCursor } from '../../../components/diff/line-cursor.js';
 import {
   createTextDiffState,
   TextDiff,
@@ -145,6 +146,7 @@ export function TextDiffDemo() {
               state={state}
               context={{ id: contextId, total: fixture.lines, expansion: context.expansion.value }}
               find={found}
+              comments
               rowContent={(_before, after) => (
                 <LineDiscussion
                   threads={discussion.threads.value.filter(
@@ -217,6 +219,7 @@ export function wireTextDiffDemo(root: HTMLElement) {
     return findMatches(diffBlocks(fixture.hunks, fixture.lines, context.expansion.peek()), find.query.peek()).length;
   });
   const stopWindow = wireDiffWindow(root, state);
+  const stopCursor = wireLineCursor(root, state);
   const show = (value: boolean) => {
     long.value = value;
     find.current.value = 0;
@@ -234,6 +237,7 @@ export function wireTextDiffDemo(root: HTMLElement) {
     show(false);
     find.query.value = '';
     state.window.value = null;
+    state.cursor.value = null;
   });
   const stopDiscussion = wireDiscussion(
     root,
@@ -244,6 +248,7 @@ export function wireTextDiffDemo(root: HTMLElement) {
   return () => {
     stopReset();
     stopLong();
+    stopCursor();
     stopWindow();
     stopFind();
     stopDiscussion();

@@ -6,7 +6,7 @@ import { type SafeHtml, signal } from 'kerfjs';
 import type { Definition } from '../review/definition-navigation.js';
 import { ContextExpander } from './context-expander.js';
 import { type ContextDirection, type DiffBlock, diffBlocks, type Expansion } from './context-expansion.js';
-import { DiffCell, type LineControl } from './diff-cell.js';
+import { DiffCell } from './diff-cell.js';
 import { type FindResult } from './diff-find.js';
 import {
   clampWindow,
@@ -26,6 +26,7 @@ import {
   widen,
   windowOf,
 } from './diff-window.js';
+import { type LineCursor } from './line-cursor.js';
 import { type DiffLine, type TextHunk } from './text-diff-model.js';
 
 const device = deviceClass();
@@ -37,6 +38,8 @@ export function createTextDiffState() {
     wrap: signal(true),
     /** The rows a long diff renders, for the file it was measured on (GB2-SS93CC). */
     window: signal<(DiffWindow & { path: string }) | null>(null),
+    /** The line the keyboard cursor stands on in a diff that takes comments (GB2-3M3676). */
+    cursor: signal<LineCursor | null>(null),
   };
 }
 
@@ -56,7 +59,7 @@ export function TextDiff({
   hunks,
   path,
   state,
-  lineControl,
+  comments = false,
   rowContent,
   symbols = false,
   definition,
@@ -72,7 +75,8 @@ export function TextDiff({
   find?: FindResult;
   path: string;
   state: TextDiffState;
-  lineControl?: LineControl;
+  /** Lines open the comment editor on a click, and a line cursor reaches them from the keyboard (GB2-3M3676). */
+  comments?: boolean;
   rowContent?: RowContent;
   symbols?: boolean;
   definition?: Definition;
@@ -149,19 +153,36 @@ export function TextDiff({
         : rowOfLine(rows, 'after', current.after)
       : -1;
   const definitionRow = virtual && definition !== undefined ? rowOfLine(rows, definition.side, definition.line) : -1;
-  const cell = (line: DiffLine | undefined, side: 'before' | 'after' | 'both', row?: number) => (
-    <DiffCell
-      wrap={state.wrap.value}
-      line={line}
-      side={side}
-      path={path}
-      lineControl={lineControl}
-      symbols={symbols}
-      definition={definition}
-      find={find}
-      row={row}
-    />
-  );
+  const savedCursor = state.cursor.value;
+  const cursor = comments && savedCursor?.path === path ? savedCursor : null;
+  const holdsCursor = (line: DiffLine | undefined, side: 'before' | 'after' | 'both') => {
+    if (cursor === null || line === undefined) return false;
+    const number = cursor.side === 'before' ? line.before_line : line.after_line;
+    if (number !== cursor.line) return false;
+    if (side !== 'both') return side === cursor.side;
+    // Inline shows a context line once; it stands for its after side, and a removed line for its before side.
+    return cursor.side === (line.kind === 'removed' ? 'before' : 'after');
+  };
+  // Whether the cursor line is among the rendered rows; until it is, the diff itself is the Tab stop.
+  const shownCursor = { found: false };
+  const cell = (line: DiffLine | undefined, side: 'before' | 'after' | 'both', row?: number) => {
+    const here = holdsCursor(line, side);
+    if (here) shownCursor.found = true;
+    return (
+      <DiffCell
+        wrap={state.wrap.value}
+        line={line}
+        side={side}
+        path={path}
+        cursor={here}
+        commentable={comments}
+        symbols={symbols}
+        definition={definition}
+        find={find}
+        row={row}
+      />
+    );
+  };
   const renderRow = (row: DiffRow, index: number) => {
     switch (row.kind) {
       case 'range':
@@ -199,10 +220,12 @@ export function TextDiff({
         );
     }
   };
+  const rendered = rows.slice(shown.start, shown.end).map((row, offset) => renderRow(row, shown.start + offset));
   return (
     <div
       class="text-diff"
       style={`--glassbox-diff-gutter: ${gutter}ch`}
+      data-line-cursor={comments ? path : undefined}
       data-layout={layout}
       data-wrap={String(state.wrap.value)}
       data-path={virtual ? path : undefined}
@@ -211,7 +234,7 @@ export function TextDiff({
       data-definition-row={definitionRow < 0 ? undefined : String(definitionRow)}
       role="region"
       aria-label="Text Diff"
-      tabindex={0}
+      tabindex={shownCursor.found ? -1 : 0}
     >
       <div class="text-diff__lines">
         {layout === 'split' ? (
@@ -228,7 +251,7 @@ export function TextDiff({
             style={`block-size: ${shown.before}px`}
           />
         ) : null}
-        {rows.slice(shown.start, shown.end).map((row, offset) => renderRow(row, shown.start + offset))}
+        {rendered}
         {virtual ? (
           <div
             class="text-diff__spacer"
@@ -304,14 +327,21 @@ export function wireDiffWindow(root: HTMLElement, state: TextDiffState, options:
     while (child instanceof HTMLElement && child.dataset.diffRow === undefined) child = child.previousElementSibling;
     return child instanceof HTMLElement ? Number(child.dataset.diffRow) : undefined;
   };
-  /** The rows a pointer drag or a standing text selection covers, to keep them rendered. */
+  /** The rows a pointer drag, a standing text selection or the focused line cursor covers, to keep them rendered. */
   const selectedRows = (element: HTMLElement) => {
     if (dragRow !== undefined) return { start: dragRow, end: dragRow + 1 };
+    // GB2-3M3676: scrolling away from the focused cursor line must not unmount it and drop focus.
+    const focused = document.activeElement;
+    const cursor =
+      focused instanceof HTMLElement && focused.dataset.cursor !== undefined && element.contains(focused)
+        ? rowOf(element, focused)
+        : undefined;
     const selection = document.getSelection();
-    if (selection === null || selection.isCollapsed) return null;
-    const anchor = element.contains(selection.anchorNode) ? rowOf(element, selection.anchorNode) : undefined;
-    const focus = element.contains(selection.focusNode) ? rowOf(element, selection.focusNode) : undefined;
-    const rows = [anchor, focus].filter((row) => row !== undefined);
+    const selected = selection !== null && !selection.isCollapsed;
+    const anchor =
+      selected && element.contains(selection.anchorNode) ? rowOf(element, selection.anchorNode) : undefined;
+    const focus = selected && element.contains(selection.focusNode) ? rowOf(element, selection.focusNode) : undefined;
+    const rows = [anchor, focus, cursor].filter((row) => row !== undefined);
     return rows.length === 0 ? null : { start: Math.min(...rows), end: Math.max(...rows) + 1 };
   };
   /** How far the top of the rows sits below the top of the viewport that scrolls them. */

@@ -77,11 +77,8 @@ function flowControl(page, { role, name, pressed }) {
 const readyStates = {
   'source-entry': (page) => page.getByRole('textbox', { name: 'Repository Path', exact: true }).waitFor(),
   review: (page) => page.getByRole('treeitem').first().waitFor(),
-  diff: (page) =>
-    page
-      .getByRole('button', { name: /^Add Comment to (After|Before) Line \d+$/u })
-      .first()
-      .waitFor(),
+  // GB2-3M3676: a diff that takes comments marks its lines; there is no per-line button.
+  diff: (page) => page.locator('.text-diff[data-line-cursor] .diff-cell[data-commentable]').first().waitFor(),
   'comment-saved': (page) =>
     page.getByRole('region', { name: 'Discussion' }).getByText('Saves automatically', { exact: true }).waitFor(),
   media: (page) =>
@@ -421,8 +418,14 @@ const stepRunners = {
     await handle.blur();
   },
   async comment(page, step) {
-    await page.getByRole('button', { name: `Add Comment to After Line ${step.line}`, exact: true }).focus();
-    await page.keyboard.press('Enter');
+    await page
+      .locator(
+        `.text-diff[data-line-cursor] .diff-cell:is([data-side="after"], [data-side="both"])[data-after-line="${step.line}"]`,
+      )
+      .first()
+      .click();
+    // Return the pointer to where every capture starts, so no hover state reaches the image.
+    await page.mouse.move(0, 0);
     const inspector = page.getByRole('region', { name: 'Discussion' });
     await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill(step.text);
     const created = page.waitForResponse((response) => response.url().endsWith('/discussion') && response.ok());
