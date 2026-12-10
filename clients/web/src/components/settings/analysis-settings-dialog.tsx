@@ -87,7 +87,8 @@ export function renderAnalysisSettingsSection(id: string, state: AnalysisSetting
               settings.
             </Text>
           ) : null}
-          {approved === undefined ? null : (
+          {/* GB2-F92J49: with no backup chosen and no other provider to add, the section offers nothing. */}
+          {approved === undefined || (backups.length === 0 && candidates.length === 0) ? null : (
             <section>
               <List gap="xs">
                 {candidates.length > 0 ? (

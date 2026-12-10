@@ -174,8 +174,9 @@ Tools calls each detected adapter's model listing, which sends no review data
 Backups appear in the order Glassbox tries them. **Add Backup Provider…**
 offers the detected providers that are neither the default nor already a
 backup; drag a backup, or press Alt+Shift+Up or Down on it, to move it, and
-remove one from its **…** menu (`GB2-PRF4V6`). Each backup runs with its own
-saved model. Settings saved before per-provider models kept one top-level
+remove one from its **…** menu (`GB2-PRF4V6`). When no backup is chosen and
+no other provider is detected, the Backup AI Providers section is hidden
+(`GB2-F92J49`). Each backup runs with its own saved model. Settings saved before per-provider models kept one top-level
 `model`; Glassbox reads it as the default provider's model.
 
 If AI Tools offers only Disabled, Glassbox found no provider and asks you

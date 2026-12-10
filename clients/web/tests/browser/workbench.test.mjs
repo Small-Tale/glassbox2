@@ -2958,6 +2958,36 @@ test('GB2-04KFSP AI Tools offers the bundled Claude Code effort levels per model
   );
 });
 
+test(
+  'GB2-F92J49 AI Tools hides Backup AI Providers when no other provider can be added',
+  { timeout: 45_000 },
+  async () => {
+    await withWorkbench(
+      async (page, url) => {
+        await page.goto(url);
+        await cancelInitialSource(page);
+        const view = await openSetting(page, 'AI Tools');
+        await view.getByRole('combobox', { name: 'Default AI Provider', exact: true }).waitFor();
+        await view.getByRole('region', { name: 'Claude Code Defaults', exact: true }).waitFor();
+        assert.equal(await view.getByText('Backup AI Providers', { exact: true }).count(), 0);
+        assert.equal(await view.getByText(/^Glassbox tries these in order/u).count(), 0);
+        assert.equal(await view.getByRole('button', { name: 'Add Backup Provider…', exact: true }).count(), 0);
+        await capture(page, 'GB2-F92J49-single-provider-1440');
+      },
+      {
+        // Only Claude Code is installed; its declared models never start it.
+        environment: ({ scratch }) => {
+          const tools = join(scratch, 'tools');
+          mkdirSync(tools, { recursive: true });
+          const program = join(tools, process.platform === 'win32' ? 'claude.exe' : 'claude');
+          writeFileSync(program, 'stub: Glassbox must not start this tool\n', { mode: 0o755 });
+          return { GLASSBOX_AI_TOOL_PATH: tools };
+        },
+      },
+    );
+  },
+);
+
 test('GB2-M95XMG AI Tools offers installed Codex and Antigravity beside Claude Code', { timeout: 45_000 }, async () => {
   await withWorkbench(
     async (page, url, _paths, settings) => {
