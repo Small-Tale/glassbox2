@@ -15,7 +15,7 @@ import { wireContentItems } from '@kerfjs/ui/wire-content-items';
 import { wireFilePickers } from '@kerfjs/ui/wire-file-pickers';
 import { ExternalLink } from 'lucide';
 
-import { LINE_COMMENT_EVENT, type LineCommentDetail } from '../diff/line-cursor.js';
+import { LINE_COMMENT_EVENT, type LineCommentEvent } from '../diff/line-cursor.js';
 import type { Definition } from '../review/definition-navigation.js';
 import type { CommitTarget } from '../review/review-link.js';
 import {
@@ -341,7 +341,8 @@ export function DiscussionInspector({
 export function wireDiscussion(
   root: HTMLElement,
   state: DiscussionState,
-  anchorFor: (side: Anchor['side'], line: number) => Anchor | undefined,
+  /** The anchor for a line of `path`, or of the discussion's current file when no path is given. */
+  anchorFor: (side: Anchor['side'], line: number, path?: string) => Anchor | undefined,
   showInspector: () => void,
   reveal?: (destination: Definition) => Promise<void>,
   images?: {
@@ -372,10 +373,15 @@ export function wireDiscussion(
   root.addEventListener(
     LINE_COMMENT_EVENT,
     (event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const { side, line } = event.detail as LineCommentDetail;
-      const anchor = anchorFor(side, line);
-      if (anchor !== undefined) void startComment(anchor);
+      if (!(event instanceof CustomEvent) || !(event.target instanceof Element)) return;
+      const { side, line, path } = event.detail as LineCommentEvent;
+      // GB2-N7C83S: a line of a multi-file card first points the discussion at that card's file.
+      const card = path !== undefined && event.target.closest('[data-selected-file]') !== null;
+      void (async () => {
+        if (card && !(await state.targetFile(path))) return;
+        const anchor = anchorFor(side, line, card ? path : undefined);
+        if (anchor !== undefined) await startComment(anchor);
+      })();
     },
     { signal },
   );
@@ -473,7 +479,10 @@ export function wireDiscussion(
       if (action === undefined || !action.startsWith('discussion-')) return;
       const [kind, first] = action.split(':');
       if (kind === 'discussion-show') {
-        void state.showThread(Number(first));
+        // GB2-N7C83S: a thread under a card's line opens in that card's file.
+        const card = event.target.closest('[data-selected-file]');
+        const path = card?.querySelector<HTMLElement>('[data-line-cursor]')?.dataset.lineCursor;
+        void state.showThread(Number(first), card === null ? undefined : path);
         showInspector();
       }
       if (kind === 'discussion-cancel') state.resetEditor();

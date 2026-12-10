@@ -5118,7 +5118,9 @@ test(
       await code(4).click();
       await inspector.getByText('m.txt · After line 4', { exact: true }).waitFor();
       await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await editor.waitFor({ state: 'detached' });
       await cursor.focus();
+      await cursorFocused();
       await page.keyboard.press('ArrowLeft');
       await cursorFocused();
       await page.waitForFunction(
@@ -6131,6 +6133,111 @@ test('GB2-CT90CY file actions apply to every selected file', { timeout: 120_000 
   });
 });
 
+// GB2-N7C83S: a card's lines show their threads and take comments anchored to that card's file and revision.
+test('GB2-N7C83S cards show threads under their lines and comment on the card file', { timeout: 120_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    const row = (name) => page.getByRole('treeitem', { name: new RegExp(name.replace('.', '\\.'), 'u') });
+    const inspector = page.getByRole('region', { name: 'Discussion', exact: true });
+    const card = (path) => page.locator(`[data-selected-file][aria-label="${path}"]`);
+    const line = (path, number, side = 'after') =>
+      card(path).locator(`.diff-cell:is([data-side="${side}"], [data-side="both"])[data-${side}-line="${number}"]`);
+    const comment = async (text) => {
+      await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill(text);
+      const created = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/discussion') && response.request().postDataJSON().operation?.kind === 'create',
+      );
+      await inspector.getByRole('button', { name: 'Add Comment', exact: true }).click();
+      const response = await created;
+      assert(response.ok(), await response.text());
+      return response.request().postDataJSON();
+    };
+
+    // A thread saved on long.txt while it is the one file shows under its line once long.txt is a card.
+    await row('long.txt').click();
+    await commentLine(page, 2).click();
+    await inspector.getByText('long.txt · After line 2', { exact: true }).waitFor();
+    await comment('Synthetic note on the long file.');
+    await row('bundle.ts').click({ modifiers: ['ControlOrMeta'] });
+    await page.waitForFunction(() => document.querySelectorAll('[data-selected-file]').length === 2);
+    await card('long.txt').getByText('Synthetic note on the long file.').waitFor();
+
+    // A click on the other card's line comments on that card's file at its revision; the cards stay.
+    await line('bundle.ts', 1).click();
+    await inspector.getByText('bundle.ts · After line 1', { exact: true }).waitFor();
+    const created = await comment('Synthetic note on the bundle.');
+    assert.equal(created.selection.path, 'bundle.ts');
+    assert.equal(created.operation.anchor.path, 'bundle.ts');
+    assert.deepEqual(created.operation.anchor.target, { kind: 'line', start: 1, end: 1 });
+    assert.equal(typeof created.operation.anchor.revision, 'string');
+    await card('bundle.ts').getByText('Synthetic note on the bundle.').waitFor();
+    assert.equal(await page.locator('[data-selected-file]').count(), 2);
+    assert.equal(await page.locator('[role="treeitem"][aria-selected="true"]').count(), 2);
+
+    // Opening a thread under the other card shows that thread alone, in its own file.
+    await card('long.txt').getByText('Synthetic note on the long file.').click();
+    await inspector.getByText('long.txt · After line 2', { exact: true }).waitFor();
+    assert.equal(
+      await inspector.getByRole('textbox', { name: 'Comment', exact: true }).inputValue(),
+      'Synthetic note on the long file.',
+    );
+    assert.equal(await inspector.getByText('This comment refers to an earlier version of the file.').count(), 0);
+
+    // An unsaved new comment stays open when a line of another card is clicked (GB2-1AFY7W).
+    await line('long.txt', 5).click();
+    await inspector.getByText('long.txt · After line 5', { exact: true }).waitFor();
+    await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Draft in progress');
+    await line('bundle.ts', 1).click();
+    await inspector.getByText('long.txt · After line 5', { exact: true }).waitFor();
+    assert.equal(
+      await inspector.getByRole('textbox', { name: 'Comment', exact: true }).inputValue(),
+      'Draft in progress',
+    );
+    await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    // The line cursor reaches a card's lines from the keyboard, and Enter comments on that card's file.
+    await line('bundle.ts', 1).click();
+    await inspector.getByText('bundle.ts · After line 1', { exact: true }).waitFor();
+    await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await line('long.txt', 3).click();
+    await inspector.getByText('long.txt · After line 3', { exact: true }).waitFor();
+    await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await card('long.txt').locator('.diff-cell[data-cursor]').first().focus();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Comment on After Line 4');
+    assert(
+      await page.evaluate(
+        () => document.activeElement?.closest('[data-selected-file]')?.getAttribute('aria-label') === 'long.txt',
+      ),
+    );
+    await page.keyboard.press('Enter');
+    await inspector.getByText('long.txt · After line 4', { exact: true }).waitFor();
+    await inspector.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await card('bundle.ts').getByText('Synthetic note on the bundle.').click();
+    await inspector.getByText('bundle.ts · After line 1', { exact: true }).waitFor();
+    // The card's own revision is current, so its thread is not stale.
+    assert.equal(await inspector.getByText('This comment refers to an earlier version of the file.').count(), 0);
+    for (const width of [1440, 940, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      // A narrow window lays the Inspector over the cards; close it to see them.
+      if (width === 390) {
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Show Inspector', exact: true }).first().waitFor();
+      }
+      // Resizing re-renders the cards, so find the thread afresh.
+      await card('bundle.ts').getByText('Synthetic note on the bundle.').waitFor();
+      await page.evaluate(() =>
+        document.querySelector('[data-selected-file] .line-discussion')?.scrollIntoView({ block: 'nearest' }),
+      );
+      await capture(page, `GB2-N7C83S-card-threads-${width}`);
+    }
+  });
+});
+
 // GB2-NXF851: several selected files show as cards in a sunken comparison, in the order of the list.
 test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { timeout: 120_000 }, async () => {
   await withWorkbench(async (page, url, { repo }) => {
@@ -6166,7 +6273,6 @@ test('GB2-NXF851 shows every selected file as a card in a sunken comparison', { 
         .evaluate((view) => view.closest('[data-appearance]')?.dataset.appearance),
       'sunken',
     );
-    assert.equal(await page.locator('[data-selected-file] [data-line-comment]').count(), 0, 'cards are read-only');
     for (const [index, width] of [1440, 940, 390, 1440].entries()) {
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);

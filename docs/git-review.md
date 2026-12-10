@@ -170,8 +170,18 @@ holds one rounded card per file, in the order of the Changed Files list, and its
 title reads "N Files". Each card names the file and its status and shows the
 file's diff in the comparison's layout and wrap settings, which the toolbar
 keeps (Side by Side, Inline, Wrap, Settings). Find, Symbol Outline, the analysis
-tools and Diagram act on one file and are not offered here, and the cards show
-no comment controls; the Inspector has no file target.
+tools and Diagram act on one file and are not offered here.
+
+Each text card shows its file's threads under their lines, as the one-file view
+does, and takes comments the same way (`GB2-N7C83S`). A click on a card's line,
+or Enter on the line cursor, opens a new comment anchored to that card's file at
+that card's revision. A click on a thread under a card's line opens the thread
+in the Inspector, alone and with its usual `file · After line N` label. Either
+action first saves an edit in progress, then points the Inspector at that card's
+file; the file selection and the cards stay as they are, and an unsaved new
+comment with text stays open instead. Moving, replying and relocating then act
+on that file as in the one-file view. Each card's threads load once as the card
+shows and refresh whenever its file's discussion loads or saves.
 
 Cards render six at a time. Only rendered cards load their content, and the next
 six render as the end of the list comes within a screen of view; Show More Files
@@ -186,7 +196,7 @@ Each image card keeps its own view: **Focus Before Image** or **Focus After
 Image** shows one side in that card, **Exit Focus** brings both back, and
 Ctrl or Cmd with the wheel zooms that card's images. The other image modes and
 region comments stay with the one-file view, which a click on the file in the
-list opens. Comments and Find across cards are planned (`GB2-YWRTNW`).
+list opens. Find across cards is planned (`GB2-K06SPH`).
 
 ## Changed-file actions
 

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show threads under their lines in multi-file comparison cards, and comment on a card's line by clicking it or with the line cursor (GB2-N7C83S).
+- Keep every key press while moving the diff line cursor quickly (GB2-N7C83S).
 - List Antigravity's models from the native `agy models`, falling back to the bundled list (GB2-8N4SEA).
 - Keep the newest AI Tools and Code Guidance change when the page is left or reloaded mid-save (GB2-WJ48JJ).
 - Hide Backup AI Providers in AI Tools when no other provider could be added (GB2-F92J49).

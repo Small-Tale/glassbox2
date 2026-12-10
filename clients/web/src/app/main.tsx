@@ -63,6 +63,7 @@ import { createSymbolOutline } from '../components/review/symbol-outline.js';
 import { SymbolOutlineDialog, wireSymbolOutline } from '../components/review/symbol-outline-dialog.js';
 import { createComparisonToolbar } from './comparison-toolbar.js';
 import { createComparisonView } from './comparison-view.js';
+import { createDiscussionTarget } from './discussion-target.js';
 import { createSettingsRuntime } from './settings.js';
 
 const root = document.getElementById('app');
@@ -113,6 +114,7 @@ void effect(() => {
   }
 });
 const discussion = createDiscussionState(source);
+const discussionTarget = createDiscussionTarget(source, diff, cards, discussion);
 const savedReviews = createSavedReviewState();
 const savedReviewId = 'glassbox-saved-reviews';
 const changedPaths = () => new Set(source.review.value?.files.map(({ path }) => path));
@@ -263,9 +265,15 @@ mount(root, () => {
           ) : (
             <DiscussionInspector
               state={discussion}
-              // GB2-NXF851: with several files shown, no one file is the comment target.
-              path={files > 1 ? undefined : (file?.path ?? discussion.staleFile.value?.path)}
-              revision={files <= 1 && result?.kind === 'text' ? result.revision : undefined}
+              // GB2-N7C83S: with several files shown, the text card the discussion follows is the target.
+              path={files > 1 ? discussionTarget.cardPath() : (file?.path ?? discussion.staleFile.value?.path)}
+              revision={
+                files > 1
+                  ? cards.textRevision(discussionTarget.cardPath() ?? '')
+                  : result?.kind === 'text'
+                    ? result.revision
+                    : undefined
+              }
               mediaRevisions={
                 files <= 1 && result?.kind === 'media'
                   ? { before: result.before?.revision, after: result.after?.revision }
@@ -416,13 +424,7 @@ void wireShareMenu(
 void wireDiscussion(
   root,
   discussion,
-  (side, line) => {
-    const index = source.selected.value;
-    const file = index === undefined ? undefined : source.review.value?.files[index];
-    const content = diff.result.value;
-    if (file === undefined || content?.kind !== 'text') return undefined;
-    return { side, path: file.path, revision: content.revision, target: { kind: 'line', start: line, end: line } };
-  },
+  discussionTarget.anchorFor,
   () => {
     workbench.inspector.collapsed.value = false;
   },

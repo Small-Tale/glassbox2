@@ -187,7 +187,24 @@ export function createSelectedFiles(
     return rows;
   }
 
-  return { contents, shown, more, watch: watching, content, media, rowWindow, targets: () => cardTargets(state) };
+  /** GB2-N7C83S: the revision of a shown text card's file, which a comment on its line is anchored to. */
+  function textRevision(path: string) {
+    const target = cardTargets(state).find(({ file }) => file.path === path);
+    const loaded = target === undefined ? undefined : content(target);
+    return loaded?.kind === 'text' ? loaded.revision : undefined;
+  }
+
+  return {
+    contents,
+    shown,
+    more,
+    watch: watching,
+    content,
+    media,
+    rowWindow,
+    textRevision,
+    targets: () => cardTargets(state),
+  };
 }
 
 export type SelectedFilesState = ReturnType<typeof createSelectedFiles>;

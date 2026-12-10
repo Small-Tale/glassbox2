@@ -519,3 +519,88 @@ test('GB2-1VSZDE a failed save never shows Saved and an explicit save does', asy
     state.stop();
   }
 });
+
+test('GB2-N7C83S a card file becomes the discussion target, its threads are cached, and drafts are kept', async () => {
+  const files = [
+    { path: 'a.ts', previous_path: null, status: 'modified' },
+    { path: 'b.ts', previous_path: null, status: 'modified' },
+    { path: 'c.ts', previous_path: null, status: 'modified' },
+  ];
+  const review = { ...comparison, files };
+  const source = createReviewSourceState(review, () => Promise.resolve(review));
+  const onFile = (id, file) => ({ ...thread(id, `On ${file}`), anchor: { ...anchor, path: file } });
+  const saved = { 'a.ts': [onFile(1, 'a.ts')], 'b.ts': [onFile(2, 'b.ts')], 'c.ts': [] };
+  const late = Promise.withResolvers();
+  let holdC = false;
+  const reads = [];
+  const state = createDiscussionState(source, async (selection, operation) => {
+    if (operation === undefined) reads.push(selection.path);
+    if (operation?.kind === 'create') {
+      saved[selection.path] = [...saved[selection.path], onFile(9, selection.path)];
+      return saved[selection.path];
+    }
+    if (holdC && selection.path === 'c.ts') await late.promise;
+    return saved[selection.path];
+  });
+  try {
+    await source.open({ kind: 'paths', before: '/before', after: '/after' });
+    source.selected.value = 0;
+    await setTimeout(0);
+    assert.equal(state.currentPath(), 'a.ts');
+    // Card files load once each; the current file's threads come with its own load.
+    await state.loadFiles(['a.ts', 'b.ts']);
+    await state.loadFiles(['a.ts', 'b.ts']);
+    assert.deepEqual(reads, ['a.ts', 'b.ts']);
+    assert.deepEqual([...state.fileThreads.value.keys()].sort(), ['a.ts', 'b.ts']);
+
+    // Targeting another file loads it as the current one; the selection is untouched.
+    assert.equal(await state.targetFile('b.ts'), true);
+    assert.equal(state.currentPath(), 'b.ts');
+    assert.equal(source.selected.value, 0);
+    await state.showThread(2);
+    assert.equal(state.threadId.value, 2);
+    // Opening a thread on another file targets that file first.
+    await state.showThread(1, 'a.ts');
+    assert.equal(state.currentPath(), 'a.ts');
+    assert.equal(state.threadId.value, 1);
+    assert.equal(await state.targetFile('a.ts'), true, 'the current file needs no load');
+
+    // A saved comment refreshes that file's cached threads.
+    await state.showAdd(anchor);
+    state.edit('New note');
+    await state.submitComment();
+    assert.deepEqual(
+      state.fileThreads.value.get('a.ts').map(({ id }) => id),
+      [1, 9],
+    );
+
+    // An unsaved new comment with text keeps the discussion on its file (GB2-1AFY7W).
+    await state.showAdd(anchor);
+    state.edit('Unsaved');
+    assert.equal(await state.targetFile('b.ts'), false);
+    assert.equal(state.currentPath(), 'a.ts');
+    assert.equal(state.text.value, 'Unsaved');
+    state.resetEditor();
+
+    // A target replaced while it loads answers false for the earlier one.
+    holdC = true;
+    const toC = state.targetFile('c.ts');
+    await setTimeout(0);
+    assert.equal(state.currentPath(), 'c.ts', 'c.ts is loading');
+    state.target.value = 'b.ts';
+    late.resolve();
+    assert.equal(await toC, false);
+    assert.equal(state.currentPath(), 'b.ts');
+
+    // Clearing the target follows the selection again; a new source forgets the cache.
+    state.target.value = null;
+    await setTimeout(0);
+    assert.equal(state.currentPath(), 'a.ts');
+    await source.open({ kind: 'paths', before: '/other-before', after: '/other-after' });
+    await setTimeout(0);
+    assert.equal(state.target.value, null);
+    assert.equal(state.fileThreads.value.has('b.ts'), false);
+  } finally {
+    state.stop();
+  }
+});

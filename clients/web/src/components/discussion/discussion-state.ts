@@ -156,6 +156,15 @@ export function createDiscussionState(
   const pending = signal(false);
   const error = signal('');
   const staleFile = signal<{ source: ReviewSource; path: string } | null>(null);
+  /**
+   * GB2-N7C83S: the file of the review that a multi-file card pointed the discussion at, in place of the selected
+   * file; null follows the selection.
+   */
+  const target = signal<string | null>(null);
+  /** GB2-N7C83S: each card file's threads, refreshed whenever that file's discussion loads or saves. */
+  const fileThreads = signal<ReadonlyMap<string, Thread[]>>(new Map());
+  // Settles when the current file's first load finishes, whatever its outcome.
+  let loaded: Promise<void> = Promise.resolve();
   /** The open Move Comment form: where the active thread would go (HS2-TGAGQ4). */
   const moving = signal<{ side: Side; line: string } | null>(null);
   /** The image-region thread whose region is being redrawn on the image (HS2-9MZ32M). */
@@ -181,6 +190,13 @@ export function createDiscussionState(
   // Autosave trails the last edit by 350 ms (HS2-9RWAAQ); resets and explicit saves cancel it.
   const autosave = debounce(() => void saveEdit(), 350);
   let writing: { selection: Selection; done: Promise<Thread[]> } | undefined;
+
+  /** Records `items` as the threads of `selection`'s file, for the cards. */
+  function remember(selection: Selection, items: Thread[]) {
+    const next = new Map(fileThreads.peek());
+    next.set(selection.path, items);
+    fileThreads.value = next;
+  }
 
   function activeThread() {
     return threads.value.find(({ id }) => id === threadId.value);
@@ -241,10 +257,26 @@ export function createDiscussionState(
     error.value = '';
   }
 
+  // GB2-N7C83S: another review or source forgets the card files' threads and the targeted file.
+  let cachedSource: ReviewSource | null = null;
+  const stopSourceCache = effect(() => {
+    const active = source.activeSource.value;
+    const review = source.review.value;
+    if (active === cachedSource && review !== null) return;
+    cachedSource = active;
+    batch(() => {
+      fileThreads.value = new Map();
+      target.value = null;
+    });
+  });
+
   const stopLoading = effect(() => {
     const active = source.activeSource.value;
-    const index = source.selected.value;
-    const file = index === undefined ? undefined : source.review.value?.files[index];
+    const files = source.review.value?.files;
+    const targeted = target.value;
+    const targetIndex = targeted === null ? -1 : (files?.findIndex(({ path }) => path === targeted) ?? -1);
+    const index = targetIndex >= 0 ? targetIndex : source.selected.value;
+    const file = index === undefined ? undefined : files?.[index];
     const stale = staleFile.value;
     const selection =
       active === null
@@ -261,10 +293,12 @@ export function createDiscussionState(
     if (selection === null) return;
     const controller = new AbortController();
     pending.value = true;
-    void load(selection, undefined, controller.signal)
+    loaded = load(selection, undefined, controller.signal)
       .then(
         (items) => {
-          if (!controller.signal.aborted) threads.value = items;
+          if (controller.signal.aborted) return;
+          threads.value = items;
+          remember(selection, items);
         },
         (failure: unknown) => {
           if (!controller.signal.aborted) error.value = String(failure);
@@ -362,6 +396,7 @@ export function createDiscussionState(
 
   function stop() {
     clearSaved();
+    stopSourceCache();
     stopLoading();
     stopPreviews();
     clearAttachmentPreviews();
@@ -417,6 +452,7 @@ export function createDiscussionState(
       const done = load(selection, operation);
       writing = { selection, done };
       const items = await done;
+      remember(selection, items);
       if (selection !== current) return false;
       threads.value = items;
       showSaved();
@@ -438,7 +474,10 @@ export function createDiscussionState(
     try {
       if (writing?.selection === selection) await writing.done;
       const items = await load(selection);
-      if (selection === current && sequence === refreshSequence) threads.value = items;
+      if (selection === current && sequence === refreshSequence) {
+        threads.value = items;
+        remember(selection, items);
+      }
     } catch (failure) {
       if (selection === current && sequence === refreshSequence) error.value = String(failure);
     }
@@ -480,7 +519,44 @@ export function createDiscussionState(
     return await apply({ kind: 'edit', message: { kind: 'opening' }, markdown });
   }
 
-  async function showThread(id: number) {
+  /**
+   * GB2-N7C83S: point the discussion at `path`, a file of the review shown as a card, once any edit is saved; answers
+   * whether the discussion now holds that file's threads. An unsaved new comment with text keeps the discussion where
+   * it is (GB2-1AFY7W).
+   */
+  async function targetFile(path: string) {
+    if (current?.path === path) return true;
+    if (adding.peek() !== null && text.peek().trim() !== '') return false;
+    if (!(await saveEdit())) return false;
+    target.value = path;
+    const selection = current;
+    await loaded;
+    return selection?.path === path && selection === current;
+  }
+
+  /** GB2-N7C83S: loads the threads of card files not yet known; the current file's come with its own load. */
+  async function loadFiles(paths: readonly string[]) {
+    const active = source.activeSource.peek();
+    if (active === null) return;
+    const known = fileThreads.peek();
+    await Promise.all(
+      paths
+        .filter((path) => !known.has(path) && path !== current?.path)
+        .map(async (path) => {
+          try {
+            const items = await load({ source: active, path });
+            if (source.activeSource.peek() === active && !fileThreads.peek().has(path)) {
+              remember({ source: active, path }, items);
+            }
+          } catch {
+            // A card whose threads cannot load shows none; opening it in the discussion reports the error.
+          }
+        }),
+    );
+  }
+
+  async function showThread(id: number, path?: string) {
+    if (path !== undefined && !(await targetFile(path))) return;
     if (!(await saveEdit())) return;
     const thread = threads.value.find((item) => item.id === id);
     if (thread === undefined) return;
@@ -646,6 +722,11 @@ export function createDiscussionState(
   return {
     openSourceLink,
     staleFile,
+    target,
+    targetFile,
+    fileThreads,
+    loadFiles,
+    currentPath: () => current?.path,
     threads,
     threadId,
     adding,

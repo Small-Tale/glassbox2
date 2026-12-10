@@ -1,6 +1,7 @@
 import { Button } from '@kerfjs/ui/button';
 import { EmptyState } from '@kerfjs/ui/empty-state';
 import { LucideIcon } from '@kerfjs/ui/lucide-icon';
+import { effect } from 'kerfjs';
 import { GitCompareArrows } from 'lucide';
 
 import type { AnalysisState } from '../components/analysis/analysis-state.js';
@@ -13,6 +14,7 @@ import type { selectedDiff } from '../components/diff/selected-diff.js';
 import { TextDiff, type TextDiffState, wireContextExpander, wireDiffWindow } from '../components/diff/text-diff.js';
 import type { createDiscussionState } from '../components/discussion/discussion-state.js';
 import { LineDiscussion } from '../components/discussion/line-discussion.js';
+import { rowThreads, threadsByLine } from '../components/discussion/line-threads.js';
 import {
   type Definition,
   includesDefinition,
@@ -59,7 +61,18 @@ export function createComparisonView({
     const files = cards.targets().length;
     if (files > 1) {
       return {
-        comparison: <SelectedFilesView id={cardsId} cards={cards} text={textDiff} />,
+        comparison: (
+          <SelectedFilesView
+            id={cardsId}
+            cards={cards}
+            text={textDiff}
+            discussion={{
+              threads: discussion.fileThreads.value,
+              active: discussion.threadId.value,
+              highlightRisk: analysis.modes.risk.enabled.value,
+            }}
+          />
+        ),
         toolbarContent: { kind: 'files' } as ComparisonToolbarContent,
         snapshot: false,
         files,
@@ -80,14 +93,7 @@ export function createComparisonView({
             ({ anchor }) => anchor.path === file?.path && anchor.revision === result.revision,
           )
         : [];
-    const threadMap = new Map<string, typeof threads>();
-    for (const thread of threads) {
-      if (thread.anchor.target.kind !== 'line') continue;
-      const key = `${thread.anchor.side}:${thread.anchor.target.start}`;
-      const existing = threadMap.get(key);
-      if (existing === undefined) threadMap.set(key, [thread]);
-      else existing.push(thread);
-    }
+    const threadMap = threadsByLine(threads);
     let comparison = (
       <EmptyState
         title={review === null ? 'No Review Open' : 'No File Selected'}
@@ -137,7 +143,7 @@ export function createComparisonView({
                 comments
                 rowContent={(before, after) => (
                   <LineDiscussion
-                    threads={[...(threadMap.get(`before:${before}`) ?? []), ...(threadMap.get(`after:${after}`) ?? [])]}
+                    threads={rowThreads(threadMap, before, after)}
                     active={discussion.threadId.value}
                     highlightRisk={analysis.modes.risk.enabled.value}
                   />
@@ -215,7 +221,15 @@ export function createComparisonView({
     const selectedFiles = wireSelectedFilesView(root, cardsId, cards, textDiff);
     const lineCursor = wireLineCursor(root, textDiff);
     const stopCards = cards.watch();
+    // GB2-N7C83S: every card shows its file's threads, and a targeted file that leaves the cards is let go.
+    const stopThreads = effect(() => {
+      const paths = cards.targets().map(({ file }) => file.path);
+      const targeted = discussion.target.value;
+      if (targeted !== null && !paths.includes(targeted)) discussion.target.value = null;
+      void discussion.loadFiles(paths);
+    });
     return () => {
+      stopThreads();
       lineCursor();
       stopCards();
       selectedFiles();

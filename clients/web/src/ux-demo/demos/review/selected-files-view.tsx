@@ -3,6 +3,7 @@ import { Pane } from '@kerfjs/ui/pane';
 
 import { createTextDiffState } from '../../../components/diff/text-diff.js';
 import type { FileContent } from '../../../components/diff/text-diff-model.js';
+import type { Thread } from '../../../components/discussion/discussion-state.js';
 import { createReviewSourceState, type ReviewFiles } from '../../../components/review/review-source.js';
 import { createSelectedFiles } from '../../../components/review/selected-files.js';
 import { SelectedFilesView, wireSelectedFilesView } from '../../../components/review/selected-files-view.js';
@@ -34,6 +35,19 @@ const textChange = (name: string): FileContent => ({
     },
   ],
 });
+// GB2-N7C83S: a synthetic thread under a card's changed line, as the cards show them.
+const cardThread = (id: number, path: string, author: string, markdown: string): Thread => ({
+  id,
+  revision: 1,
+  anchor: { path, side: 'after', revision: path, target: { kind: 'line', start: 2, end: 2 } },
+  origin: { kind: 'reviewer', category: 'note' },
+  opening: { author, markdown, attachments: [] },
+  replies: [],
+});
+const cardThreads = new Map([
+  ['src/bundle.ts', [cardThread(1, 'src/bundle.ts', 'Reviewer', 'Check the new limit against the importer.')]],
+  ['src/settings.ts', [cardThread(2, 'src/settings.ts', 'You', 'The rename keeps the old import path working.')]],
+]);
 const mixed: ReviewFiles = {
   identity: 'Fieldnotes',
   branch: 'feature/review-bundles',
@@ -139,7 +153,12 @@ export function SelectedFilesViewDemo() {
     <CatalogExampleStack label="Selected Files" rootAttributes={{ 'data-demo': 'selected-files-view' }}>
       <CatalogExample label="Several File Kinds" viewport={{ height: 'tall' }}>
         <Pane appearance="sunken">
-          <SelectedFilesView id={mixedId} cards={mixedCards} text={text} />
+          <SelectedFilesView
+            id={mixedId}
+            cards={mixedCards}
+            text={text}
+            discussion={{ threads: cardThreads, active: null, highlightRisk: false }}
+          />
         </Pane>
         {resetDemo(mixedId)}
       </CatalogExample>

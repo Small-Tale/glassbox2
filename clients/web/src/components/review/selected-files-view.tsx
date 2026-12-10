@@ -5,6 +5,9 @@ import { delegate, effect } from 'kerfjs';
 
 import { MediaDiff, wireMediaDiff } from '../diff/media-diff.js';
 import { TextDiff, type TextDiffState, wireContextExpander, wireDiffWindow } from '../diff/text-diff.js';
+import type { Thread } from '../discussion/discussion-state.js';
+import { LineDiscussion } from '../discussion/line-discussion.js';
+import { rowThreads, threadsByLine } from '../discussion/line-threads.js';
 import type { ReviewFile } from './review-source.js';
 import { CARD_ROWS, type CardContent, type CardTarget, type SelectedFilesState } from './selected-files.ts';
 
@@ -21,7 +24,17 @@ const statusLabels: Record<ReviewFile['status'], string> = {
 /** The id of one image card's preview, which its wiring listens for (GB2-JP199Z). */
 export const cardMediaId = (id: string, index: number) => `${id}-media-${index}`;
 
-function body(id: string, target: CardTarget, content: CardContent, text: TextDiffState, cards: SelectedFilesState) {
+/** GB2-N7C83S: each card file's threads, the open thread, and whether risk threads stand out. */
+export type CardDiscussion = { threads: ReadonlyMap<string, Thread[]>; active: number | null; highlightRisk: boolean };
+
+function body(
+  id: string,
+  target: CardTarget,
+  content: CardContent,
+  text: TextDiffState,
+  cards: SelectedFilesState,
+  discussion: CardDiscussion | undefined,
+) {
   switch (content.kind) {
     case 'loading':
       return (
@@ -44,13 +57,26 @@ function body(id: string, target: CardTarget, content: CardContent, text: TextDi
     case 'text': {
       if (content.hunks.length === 0) return <Text flush>No text changes.</Text>;
       // Layout and wrap follow the comparison's settings. A long card renders the rows near the viewport, as the
-      // one-file diff does (GB2-2N5PPJ).
+      // one-file diff does (GB2-2N5PPJ). Its lines take comments and show their threads (GB2-N7C83S).
+      const lines = threadsByLine(discussion?.threads.get(target.file.path) ?? []);
       return (
         <TextDiff
           hunks={content.hunks}
           path={target.file.path}
           state={{ ...text, window: cards.rowWindow(target) }}
           virtualizeAt={CARD_ROWS}
+          comments={discussion !== undefined}
+          rowContent={
+            discussion === undefined
+              ? undefined
+              : (before, after) => (
+                  <LineDiscussion
+                    threads={rowThreads(lines, before, after)}
+                    active={discussion.active}
+                    highlightRisk={discussion.highlightRisk}
+                  />
+                )
+          }
         />
       );
     }
@@ -61,7 +87,18 @@ function body(id: string, target: CardTarget, content: CardContent, text: TextDi
  * GB2-NXF851: every selected file's diff as a card, in the order of the Changed Files list. Later cards render as the
  * reader approaches them.
  */
-export function SelectedFilesView({ id, cards, text }: { id: string; cards: SelectedFilesState; text: TextDiffState }) {
+export function SelectedFilesView({
+  id,
+  cards,
+  text,
+  discussion,
+}: {
+  id: string;
+  cards: SelectedFilesState;
+  text: TextDiffState;
+  /** Shows each file's threads under their lines and lets a line start a comment; absent, cards are read-only. */
+  discussion?: CardDiscussion;
+}) {
   const targets = cards.targets();
   const shown = targets.slice(0, cards.shown.value);
   return (
@@ -85,7 +122,7 @@ export function SelectedFilesView({ id, cards, text }: { id: string; cards: Sele
             <Text tone="quiet" size="compact" flush>
               {status}
             </Text>
-            {body(id, target, cards.content(target), text, cards)}
+            {body(id, target, cards.content(target), text, cards, discussion)}
           </ContentItem>
         );
       })}

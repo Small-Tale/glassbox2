@@ -9,6 +9,8 @@ export const LINE_COMMENT_EVENT = 'glassbox-line-comment';
 export type LineSide = 'before' | 'after';
 export type LineCursor = { path: string; side: LineSide; line: number };
 export type LineCommentDetail = { side: LineSide; line: number };
+/** The line to comment on and the path of the diff it is in, which a multi-file card names (GB2-N7C83S). */
+export type LineCommentEvent = LineCommentDetail & { path?: string };
 
 /** How far a press may travel and still count as a click rather than a drag. */
 export const CLICK_SLOP = 4;
@@ -88,17 +90,30 @@ export function wireLineCursor(root: HTMLElement, state: TextDiffState) {
   document.addEventListener('pointerup', release, { signal });
   document.addEventListener('pointercancel', release, { signal });
 
-  const comment = (diff: HTMLElement, detail: LineCommentDetail) => {
-    diff.dispatchEvent(new CustomEvent<LineCommentDetail>(LINE_COMMENT_EVENT, { bubbles: true, detail }));
+  const comment = (diff: HTMLElement, line: LineCommentDetail) => {
+    const detail: LineCommentEvent = { ...line, path: diff.dataset.lineCursor };
+    diff.dispatchEvent(new CustomEvent<LineCommentEvent>(LINE_COMMENT_EVENT, { bubbles: true, detail }));
   };
   const focusCursor = (diff: HTMLElement) => {
-    requestAnimationFrame(() => {
-      const current = diff.isConnected ? diff : root.querySelector<HTMLElement>(COMMENTABLE);
+    const move = () => {
+      // A re-rendered diff is found again by its path, so the cursor stays in its own card (GB2-N7C83S).
+      const path = diff.dataset.lineCursor ?? '';
+      const current = diff.isConnected
+        ? diff
+        : root.querySelector<HTMLElement>(`${COMMENTABLE}[data-line-cursor="${CSS.escape(path)}"]`);
       const cell = current?.querySelector<HTMLElement>('.diff-cell[data-cursor]');
-      if (cell === null || cell === undefined) return;
+      const focused = document.activeElement;
+      // Focus that moved elsewhere in the meantime, such as with Tab, stays where it went.
+      const free = focused === null || focused === document.body || current?.contains(focused) === true;
+      if (cell === null || cell === undefined || cell === focused || !free) return;
       cell.focus({ preventScroll: true });
       cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
+    };
+    // The old cursor cell leaves the Tab order as the cursor moves, which drops focus. Focus the new cell at once,
+    // so a key pressed straight after is not lost (GB2-N7C83S); a row the long-diff window has yet to render is
+    // focused on the next frame.
+    move();
+    requestAnimationFrame(move);
   };
   const place = (diff: HTMLElement, cell: HTMLElement, focus: boolean) => {
     const line = lineOf(cell.dataset);

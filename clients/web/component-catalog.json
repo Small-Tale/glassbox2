@@ -763,7 +763,8 @@
         "media-diff-view",
         "text",
         "button",
-        "text-diff-view"
+        "text-diff-view",
+        "line-discussion"
       ],
       "source": "src/components/review/selected-files-view.tsx",
       "demoSource": "src/ux-demo/demos/review/selected-files-view.tsx",
