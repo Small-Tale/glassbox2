@@ -135,7 +135,15 @@ fn exchange(
     );
     connection.write_all(request.as_bytes()).unwrap();
     let mut response = String::new();
-    connection.read_to_string(&mut response).unwrap();
+    let started = std::time::Instant::now();
+    // GB2-QDG7HK: a response that never arrives names its request, so a CI recurrence shows which one stalls.
+    if let Err(error) = connection.read_to_string(&mut response) {
+        panic!(
+            "{method} {path} had no complete response after {:?} (read timeout {timeout:?}): {error}; received {:?}",
+            started.elapsed(),
+            response.chars().take(200).collect::<String>()
+        );
+    }
     response
 }
 
