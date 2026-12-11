@@ -1,4 +1,20 @@
-# Diagram renderers
+# Content renderer plugins
+
+## Planned file preview support
+
+The scope decision in `GB2-SFTETH` covers any associated file type, including
+UTF-8 text and binary files. A renderer plugin can turn a file into an image
+preview (SVG or a supported raster format) or an isolated HTML preview. Glassbox
+will associate each file type with one installed renderer plugin. A person can
+choose a different plugin by replacing that association.
+
+`GB2-0QZ09Y` tracks file-type matching, the versioned file input contract, image
+outputs, and resource limits. `GB2-T6MTGV` tracks the HTML preview contract and
+its isolation from the Workbench. `GB2-EP9QE5` tracks the Plugins settings design
+for installing plugins and associating file types, and `GB2-PV6GH4` tracks how
+that page presents built-in format handling.
+
+## Shipped diagram rendering
 
 Glassbox recognizes Graphviz (`.dot`, `.gv`), Mermaid (`.mmd`, `.mermaid`),
 and PlantUML (`.puml`, `.plantuml`). They open as source comparisons. Render
@@ -12,7 +28,7 @@ the original UTF-8 source is shown directly. Diagram visuals use image
 elements with opaque data URLs. The app does not insert renderer markup
 into the workbench document.
 
-## Renderer readiness
+### Renderer readiness
 
 Choose **Plugins** (the plug icon beside Review Storage) to see what the host can render with
 (`HS2-Q9TXER`). The dialog reports the renderer, then each format.
@@ -26,7 +42,7 @@ On macOS, Glassbox offers optional Homebrew commands for Graphviz and Mermaid
 when Homebrew is in a standard installation location (`GB2-W6XE14`). Copy a
 command to run it yourself.
 
-### Choosing paths
+#### Choosing paths
 
 Each path has a field in Plugins (`GB2-8YY3TM`): **Renderer Path**, and, while the local adapter is in
 use, one field per tool (the Graphviz dot executable, the Mermaid CLI executable, the Java executable and
@@ -65,7 +81,7 @@ trust stay with whoever starts the host. Readiness means the configured file exi
 render failure still falls back to source and is reported where it happens. The host serves the report at
 `GET /api/v1/settings/renderers`.
 
-## External renderer contract
+### External renderer contract
 
 Enter the absolute path of a trusted executable in **Renderer Path**, or set
 `GLASSBOX_CONTENT_RENDERER` to it before starting the Glassbox host. The executable runs with the host user's
@@ -102,7 +118,7 @@ Run the real-host regression with
 The test compiles a renderer fixture and exercises all three formats and the
 attachment fallback.
 
-## Local adapter
+### Local adapter
 
 Build the optional adapter with
 `cargo build --locked -p glassbox-render-local`. Enter the resulting executable in
@@ -142,7 +158,7 @@ The **Local diagram tools** workflow runs that smoke test on macOS, Linux,
 and Windows with installed engines. The regular CI runs the adapter
 fixtures on all three platforms.
 
-## Built-in Graphviz evaluation
+### Built-in Graphviz evaluation
 
 GB2-JQE7NC compared native Graphviz with two WebAssembly packages. A local
 macOS run tested one synthetic DOT graph with a cluster, an HTML-style node
@@ -181,7 +197,7 @@ paths retain priority. Signed installed-artifact checks remain in
 - [Viz.js API and Graphviz configuration](https://viz-js.com/api/)
 - [HPCC Graphviz package](https://github.com/hpcc-systems/hpcc-js-wasm/tree/main/packages/graphviz)
 
-## Built-in Mermaid evaluation
+### Built-in Mermaid evaluation
 
 GB2-MR6SYM compared the official Mermaid JavaScript library with the Mermaid
 CLI on macOS. The experiment used an ordinary flowchart with a labeled
@@ -207,7 +223,7 @@ A controlled 225 ms task delayed the parent’s 35 ms timer to at least
 and could not render in a dedicated Worker. The maintainer selected Merman
 instead, an independent implementation of Mermaid syntax.
 
-## Built-in Mermaid rendering
+### Built-in Mermaid rendering
 
 The Workbench bundles Merman's render-only WASM and lazily loads it in a
 dedicated module Worker. Both comparison sides and attachment previews
