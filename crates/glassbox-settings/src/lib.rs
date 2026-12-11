@@ -1,5 +1,7 @@
 //! File-backed Glassbox application preferences shared by local clients.
 
+mod renderer_registry;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
@@ -8,6 +10,7 @@ use std::path::PathBuf;
 
 use fs2::FileExt;
 use glassbox_model::ApplicationSettings;
+pub use renderer_registry::{RendererFileType, RendererRegistration, RendererRegistry};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tempfile::NamedTempFile;
@@ -115,6 +118,7 @@ pub enum SettingsError {
     Io(io::Error),
     Json(serde_json::Error),
     UnsupportedVersion(u32),
+    InvalidRendererPreference(&'static str),
 }
 
 impl fmt::Display for SettingsError {
@@ -126,6 +130,7 @@ impl fmt::Display for SettingsError {
             Self::UnsupportedVersion(version) => {
                 write!(formatter, "Unsupported Glassbox settings version {version}")
             }
+            Self::InvalidRendererPreference(message) => formatter.write_str(message),
         }
     }
 }
@@ -135,7 +140,9 @@ impl std::error::Error for SettingsError {
         match self {
             Self::Io(error) => Some(error),
             Self::Json(error) => Some(error),
-            Self::MissingHome | Self::UnsupportedVersion(_) => None,
+            Self::MissingHome
+            | Self::UnsupportedVersion(_)
+            | Self::InvalidRendererPreference(_) => None,
         }
     }
 }

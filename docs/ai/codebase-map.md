@@ -17,6 +17,7 @@
 - `crates/glassbox-server` owns the shared loopback HTTP host, frontend hosting, review source endpoints, optional diagram rendering and analysis jobs, and real-process tests.
 - `clients/web/src-tauri` owns the native window and embedded host lifecycle.
 - `crates/glassbox-settings` owns versioned per-user JSON settings and atomic file replacement.
+- `crates/glassbox-settings/src/renderer_registry.rs` stores renderer registrations and exact extension or MIME associations under the settings lock (`GB2-XGGPBT`). It keeps the legacy diagram tool paths in their existing settings field. The registered renderer runtime is tracked in `GB2-0QZ09Y`.
 - `crates/glassbox-comparison` owns Git and direct path comparisons, selected-file text/media data, and real-repository and filesystem fixtures.
 - `crates/glassbox-server/src/review_files.rs` validates selections against a fresh Git file list from `review_git_roster`. It looks up the branch name for the file-list response and prepares only the selected file's contents for the file response (`GB2-GPZFM8`).
 - `clients/web/src/app` contains the web app entry point and Settings runtime. `clients/web/src/components` groups shared Kerf components by feature.

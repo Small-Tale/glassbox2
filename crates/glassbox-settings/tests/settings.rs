@@ -1,13 +1,175 @@
 use std::fs;
+use std::path::Path;
 use std::sync::Barrier;
 use std::thread;
 
 use glassbox_model::{Appearance, ApplicationSettings};
 use glassbox_settings::{
-    AnalysisPreferences, GuidanceTopic, ProviderDefaults, SettingsError, SettingsStore,
+    AnalysisPreferences, GuidanceTopic, ProviderDefaults, RendererFileType, RendererRegistration,
+    SettingsError, SettingsStore,
 };
 use serde_json::Value;
 use tempfile::tempdir;
+
+fn renderer(directory: &Path, name: &str) -> RendererRegistration {
+    RendererRegistration {
+        name: name.to_owned(),
+        executable: directory.join(name),
+    }
+}
+
+#[test]
+fn renderer_registry_reopens_with_normalized_associations_and_legacy_paths() {
+    let directory = tempdir().unwrap();
+    let path = directory.path();
+    let store = SettingsStore::in_directory(path);
+    let legacy = path.join("legacy-renderer");
+    store.set_plugin_path("renderer", legacy.to_str()).unwrap();
+    assert!(
+        store
+            .load_renderer_registry()
+            .unwrap()
+            .registrations()
+            .is_empty()
+    );
+
+    let specific = renderer(path, "Document Preview");
+    let generic = renderer(path, "Generic Preview");
+    store
+        .set_renderer_registration("document", Some(specific.clone()))
+        .unwrap();
+    store
+        .set_renderer_registration("generic", Some(generic.clone()))
+        .unwrap();
+    let extension: RendererFileType = " .PSD ".parse().unwrap();
+    assert_eq!(extension.as_str(), ".psd");
+    store
+        .set_renderer_association(extension.clone(), Some("document"))
+        .unwrap();
+    store
+        .set_renderer_association(
+            "IMAGE/vnd.adobe.photoshop".parse().unwrap(),
+            Some("generic"),
+        )
+        .unwrap();
+
+    let reopened = SettingsStore::in_directory(path);
+    let registry = reopened.load_renderer_registry().unwrap();
+    let mime = Some("image/vnd.adobe.photoshop");
+    assert_eq!(
+        registry.renderer_for(Path::new("review.PsD"), mime),
+        Some(&specific)
+    );
+    assert_eq!(
+        registry.renderer_for(Path::new("preview"), mime),
+        Some(&generic)
+    );
+    assert_eq!(
+        registry.renderer_for(Path::new("preview"), Some(".psd")),
+        None
+    );
+    assert_eq!(
+        registry.renderer_for(Path::new("unassigned.txt"), None),
+        None
+    );
+    assert_eq!(
+        reopened.load_plugin_paths().unwrap()["renderer"],
+        legacy.to_str().unwrap()
+    );
+
+    reopened
+        .set_renderer_association(".psD".parse().unwrap(), Some("generic"))
+        .unwrap();
+    let registry = reopened.load_renderer_registry().unwrap();
+    assert_eq!(registry.associations().len(), 2);
+    assert_eq!(
+        registry.renderer_for(Path::new("review.psd"), mime),
+        Some(&generic)
+    );
+    reopened.set_renderer_association(extension, None).unwrap();
+    assert_eq!(
+        reopened
+            .load_renderer_registry()
+            .unwrap()
+            .renderer_for(Path::new("review.psd"), None),
+        None
+    );
+    reopened.set_renderer_registration("generic", None).unwrap();
+    let registry = reopened.load_renderer_registry().unwrap();
+    assert_eq!(registry.registrations().len(), 1);
+    assert!(registry.associations().is_empty());
+}
+
+#[test]
+fn invalid_renderer_edits_preserve_existing_associations() {
+    let directory = tempdir().unwrap();
+    let store = SettingsStore::in_directory(directory.path());
+    let registration = renderer(directory.path(), "Preview");
+    store
+        .set_renderer_registration("valid", Some(registration))
+        .unwrap();
+    let extension: RendererFileType = ".svg".parse().unwrap();
+    store
+        .set_renderer_association(extension.clone(), Some("valid"))
+        .unwrap();
+    let before = store.load_renderer_registry().unwrap();
+    for selector in [
+        "",
+        ".",
+        "svg",
+        "../svg",
+        ".tar.gz",
+        "image/*",
+        "image/png; q=1",
+    ] {
+        assert!(selector.parse::<RendererFileType>().is_err(), "{selector}");
+    }
+    assert!(
+        store
+            .set_renderer_registration("valid", Some(renderer(Path::new("tools"), "invalid")))
+            .is_err()
+    );
+    assert!(
+        store
+            .set_renderer_registration("path/segments", None)
+            .is_err()
+    );
+    assert!(
+        store
+            .set_renderer_association(extension, Some("missing"))
+            .is_err()
+    );
+    assert_eq!(store.load_renderer_registry().unwrap(), before);
+}
+
+#[test]
+fn concurrent_renderer_and_legacy_path_writes_coexist() {
+    let directory = tempdir().unwrap();
+    let path = directory.path();
+    let store = SettingsStore::in_directory(path);
+    store
+        .set_renderer_registration("preview", Some(renderer(path, "Preview")))
+        .unwrap();
+    let barrier = Barrier::new(3);
+    thread::scope(|scope| {
+        for extension in [".psd", ".d2"] {
+            let barrier = &barrier;
+            scope.spawn(move || {
+                barrier.wait();
+                SettingsStore::in_directory(path)
+                    .set_renderer_association(extension.parse().unwrap(), Some("preview"))
+                    .unwrap();
+            });
+        }
+        barrier.wait();
+        store
+            .set_plugin_path("graphviz", path.join("graphviz").to_str())
+            .unwrap();
+    });
+    let registry = store.load_renderer_registry().unwrap();
+    assert_eq!(registry.associations().len(), 2);
+    assert!(store.load_plugin_paths().unwrap().contains_key("graphviz"));
+}
 
 #[test]
 fn an_absent_file_defaults_to_system_and_the_next_client_reads_an_override() {
