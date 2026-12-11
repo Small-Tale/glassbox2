@@ -1,8 +1,15 @@
 import { Button } from '@kerfjs/ui/button';
 import { ContentItem } from '@kerfjs/ui/content-item';
+import { LucideIcon } from '@kerfjs/ui/lucide-icon';
+import { Row } from '@kerfjs/ui/row';
+import { StateBanner } from '@kerfjs/ui/state-banner';
 import { Text } from '@kerfjs/ui/text';
+import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
 import { delegate, effect } from 'kerfjs';
+import { Code, Workflow } from 'lucide';
 
+import { AnalysisContext } from '../analysis/analysis-context.js';
+import type { AnalysisState } from '../analysis/analysis-state.js';
 import type { FindResult } from '../diff/diff-find.js';
 import { wireDiffWindow } from '../diff/diff-window-wiring.js';
 import { MediaDiff, wireMediaDiff } from '../diff/media-diff.js';
@@ -58,6 +65,12 @@ function body(
     case 'media':
       return <MediaDiff id={cardMediaId(id, target.index)} images={content} state={cards.media(target)} flush />;
     case 'text': {
+      const preview = cards.diagram(target);
+      if (preview?.kind === 'ready' && preview.shown) {
+        return (
+          <MediaDiff id={cardMediaId(id, target.index)} images={preview.images} state={cards.media(target)} flush />
+        );
+      }
       if (content.hunks.length === 0) return <Text flush>No text changes.</Text>;
       // Layout and wrap follow the comparison's settings. A long card renders the rows near the viewport, as the
       // one-file diff does (GB2-2N5PPJ). Its lines take comments and show their threads (GB2-N7C83S).
@@ -98,6 +111,7 @@ export function SelectedFilesView({
   text,
   discussion,
   find,
+  analysis,
 }: {
   id: string;
   cards: SelectedFilesState;
@@ -106,6 +120,7 @@ export function SelectedFilesView({
   discussion?: CardDiscussion;
   /** GB2-K06SPH: each card's Find matches, keyed by path. */
   find?: ReadonlyMap<string, FindResult>;
+  analysis?: AnalysisState;
 }) {
   const targets = cards.targets();
   const shown = targets.slice(0, cards.shown.value);
@@ -113,6 +128,11 @@ export function SelectedFilesView({
     <div class="selected-files-view" id={id} aria-label={`${targets.length} Selected Files`} role="region">
       {shown.map((target) => {
         const { file } = target;
+        const content = cards.content(target);
+        const preview = cards.diagram(target);
+        const hasDiagram = content.kind === 'text' && content.diagram === true;
+        const diagramShown = preview?.kind === 'ready' && preview.shown;
+        const diagramLabel = diagramShown ? 'Show Diagram Source' : 'Render Diagram';
         const status =
           file.previous_path === null
             ? statusLabels[file.status]
@@ -124,13 +144,49 @@ export function SelectedFilesView({
             ariaLabel={file.path}
             rootAttributes={{ 'data-selected-file': String(target.index) }}
           >
-            <Text variant="h2" size="medium" weight="strong" flush wrap="truncate" truncate="middle">
-              {file.path}
-            </Text>
+            <Row hAlign="space-between" vAlign="middle" wrap={false}>
+              <Text variant="h2" size="medium" weight="strong" flush wrap="truncate" truncate="middle">
+                {file.path}
+              </Text>
+              {hasDiagram ? (
+                <ToolbarControlGroup label="Diagram View" content="icon">
+                  <ToolbarButton
+                    action={`${id}:diagram`}
+                    disabled={preview?.kind === 'pending'}
+                    pressed={diagramShown}
+                    ariaLabel={diagramLabel}
+                    title={preview?.kind === 'pending' ? 'Rendering diagram…' : diagramLabel}
+                    icon={
+                      diagramShown ? (
+                        <LucideIcon icon={Code} name="code" />
+                      ) : (
+                        <LucideIcon icon={Workflow} name="workflow" />
+                      )
+                    }
+                  />
+                </ToolbarControlGroup>
+              ) : null}
+            </Row>
             <Text tone="quiet" size="compact" flush>
               {status}
             </Text>
-            {body(id, target, cards.content(target), text, cards, discussion, find?.get(file.path))}
+            {analysis !== undefined && content.kind === 'text' ? (
+              <AnalysisContext
+                id={`${id}:guidance`}
+                state={analysis}
+                selection={{ path: file.path, revision: content.revision }}
+                cardStep={cards.guidanceStep(target)}
+              />
+            ) : null}
+            {preview?.kind === 'pending' ? (
+              <Text role="status" flush>
+                Rendering diagram…
+              </Text>
+            ) : null}
+            {preview?.kind === 'unavailable' ? (
+              <StateBanner tone="warning" title="Diagram Preview Unavailable" />
+            ) : null}
+            {body(id, target, content, text, cards, discussion, find?.get(file.path))}
           </ContentItem>
         );
       })}
@@ -185,7 +241,8 @@ export function wireSelectedFilesView(root: HTMLElement, id: string, cards: Sele
     const live = new Set<string>();
     for (const target of cards.targets()) {
       const content = cards.content(target);
-      if (content.kind !== 'media') continue;
+      const preview = cards.diagram(target);
+      if (content.kind !== 'media' && !(preview?.kind === 'ready' && preview.shown)) continue;
       const mediaId = cardMediaId(id, target.index);
       live.add(mediaId);
       if (!media.has(mediaId)) media.set(mediaId, wireMediaDiff(root, mediaId, cards.media(target)));
@@ -232,6 +289,16 @@ export function wireSelectedFilesView(root: HTMLElement, id: string, cards: Sele
   const stopMore = delegate(root, 'click', `[data-action="${id}:more"]`, () => {
     cards.more();
   });
+  const stopCardActions = delegate(root, 'click', `#${CSS.escape(id)} button[data-action]`, (event, button) => {
+    const action = button.getAttribute('data-action');
+    if (action !== `${id}:diagram` && action !== `${id}:guidance:next` && action !== `${id}:guidance:previous`) return;
+    const index = button.closest<HTMLElement>('[data-selected-file]')?.dataset.selectedFile;
+    const target = cards.targets().find((card) => String(card.index) === index);
+    if (target === undefined) return;
+    event.preventDefault();
+    if (action === `${id}:diagram`) void cards.toggleDiagram(target);
+    else cards.moveGuidanceStep(target, action === `${id}:guidance:next` ? 1 : -1);
+  });
   return () => {
     if (frame !== 0) cancelAnimationFrame(frame);
     stopEffect();
@@ -240,6 +307,7 @@ export function wireSelectedFilesView(root: HTMLElement, id: string, cards: Sele
     observer?.disconnect();
     stopContext();
     stopMore();
+    stopCardActions();
     stopRows();
     for (const { stop } of rows.values()) stop();
   };

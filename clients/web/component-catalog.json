@@ -759,12 +759,17 @@
       ],
       "publicTokens": [],
       "uses": [
+        "analysis-context",
         "content-item",
         "media-diff-view",
         "text",
         "button",
         "text-diff-view",
-        "line-discussion"
+        "line-discussion",
+        "lucide-icon",
+        "row",
+        "state-banner",
+        "toolbar-control-group"
       ],
       "source": "src/components/review/selected-files-view.tsx",
       "demoSource": "src/ux-demo/demos/review/selected-files-view.tsx",

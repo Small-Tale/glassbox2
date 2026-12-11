@@ -1,6 +1,7 @@
 import { CatalogExample, CatalogExampleStack } from '@kerfjs/ui/catalog';
 import { Pane } from '@kerfjs/ui/pane';
 
+import { createAnalysisState } from '../../../components/analysis/analysis-state.js';
 import { createTextDiffState } from '../../../components/diff/text-diff.js';
 import type { FileContent } from '../../../components/diff/text-diff-model.js';
 import type { Thread } from '../../../components/discussion/discussion-state.js';
@@ -17,7 +18,7 @@ const line = (kind: 'context' | 'added' | 'removed', number: number, text: strin
   text,
   ends_with_newline: true,
 });
-const textChange = (name: string): FileContent => ({
+const textChange = (name: string): Extract<FileContent, { kind: 'text' }> => ({
   kind: 'text',
   revision: name,
   hunks: [
@@ -163,6 +164,64 @@ const resetDeclared = () => {
 };
 const resetLoading = selectAll(loadingState, pair.files.length);
 const resetError = selectAll(errorState, pair.files.length);
+const toolsId = 'demo-selected-files-tools';
+const diagramPath = 'docs/flows/source-to-workbench-state-and-preview.dot';
+const toolsFiles: ReviewFiles = {
+  ...pair,
+  files: [{ path: diagramPath, previous_path: null, status: 'modified' }, ...pair.files],
+};
+const toolsState = createReviewSourceState(toolsFiles, () => Promise.resolve(toolsFiles));
+const toolsCards = createSelectedFiles(
+  toolsState,
+  ({ path }) => Promise.resolve({ ...textChange(path), diagram: path === diagramPath }),
+  image,
+  async (selection, _revision, abort) => {
+    const metadata = { content_type: 'image/svg+xml', size: 0, revision: diagramPath };
+    const [before, after] = await Promise.all([
+      image(selection, 'before', metadata, abort),
+      image(selection, 'after', metadata, abort),
+    ]);
+    return { before, after };
+  },
+);
+const toolsAnalysis = createAnalysisState(() => undefined);
+const resetTools = () => {
+  selectAll(toolsState, toolsFiles.files.length)();
+  toolsCards.resetCardTools();
+  toolsAnalysis.modes.risk.enabled.value = true;
+  toolsAnalysis.modes.risk.status.value = {
+    id: 1,
+    status: 'complete',
+    result: {
+      files: [
+        { path: diagramPath, revision: diagramPath, analysis: { kind: 'risk', rationale: 'Check the changed route.' } },
+      ],
+      skipped: [],
+    },
+  };
+  toolsAnalysis.modes.guidance.enabled.value = true;
+  toolsAnalysis.modes.guidance.status.value = {
+    id: 2,
+    status: 'complete',
+    result: {
+      files: [
+        {
+          path: diagramPath,
+          revision: diagramPath,
+          analysis: {
+            kind: 'guidance',
+            overview: 'Review the routes.',
+            steps: [
+              { side: 'after', line: 2, text: 'Follow the primary route.' },
+              { side: 'after', line: 3, text: 'Check the alternate route.' },
+            ],
+          },
+        },
+      ],
+      skipped: [],
+    },
+  };
+};
 
 export function SelectedFilesViewDemo() {
   return (
@@ -194,6 +253,12 @@ export function SelectedFilesViewDemo() {
         </Pane>
         {resetDemo(declaredId)}
       </CatalogExample>
+      <CatalogExample label="Analysis and Diagram Tools" viewport={{ height: 'tall' }}>
+        <Pane appearance="sunken">
+          <SelectedFilesView id={toolsId} cards={toolsCards} text={text} analysis={toolsAnalysis} />
+        </Pane>
+        {resetDemo(toolsId)}
+      </CatalogExample>
       <CatalogExample label="A Long File" viewport={{ height: 'medium' }}>
         <Pane appearance="sunken" fill>
           <SelectedFilesView id={longId} cards={longCards} text={text} />
@@ -224,6 +289,9 @@ export function wireSelectedFilesViewDemo(root: HTMLElement) {
     loadingCards.watch(),
     errorCards.watch(),
     declaredCards.watch(),
+    toolsCards.watch(),
+    wireSelectedFilesView(root, toolsId, toolsCards, text),
+    wireDemoAction(root, `${toolsId}:reset`, resetTools),
     wireSelectedFilesView(root, declaredId, declaredCards, text),
     wireDemoAction(root, `${declaredId}:reset`, resetDeclared),
     wireSelectedFilesView(root, loadingId, loadingCards, text),
@@ -231,6 +299,7 @@ export function wireSelectedFilesViewDemo(root: HTMLElement) {
   ];
   void loadingState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetLoading);
   void declaredState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetDeclared);
+  void toolsState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetTools);
   void errorState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetError);
   void longState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetLong);
   void mixedState.open({ kind: 'paths', before: 'before', after: 'after' }).then(resetMixed);

@@ -27,6 +27,13 @@ a differ. The v2 content layer gives the next layer names and input bytes.
 Renderers retain responsibility for time limits and safe, inert display.
 Ground-truth image comparison is retired.
 
+When several changed files are selected, Risk Analysis and Code Guidance still
+run for the comparison. The results for a file appear above its diff, and each
+card can step through its own guidance. AI line notes remain under the relevant
+lines. A diagram card has its own **Render Diagram** control. **Show Diagram
+Source** returns that card to the text diff. A render failure keeps its source
+visible (`GB2-8S4R03`).
+
 ## Text viewer
 
 The center panel renders selected text files as side-by-side or inline

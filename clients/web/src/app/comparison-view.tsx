@@ -77,6 +77,7 @@ export function createComparisonView({
             id={cardsId}
             cards={cards}
             text={textDiff}
+            analysis={analysis}
             find={found.cards}
             discussion={{
               threads: discussion.fileThreads.value,

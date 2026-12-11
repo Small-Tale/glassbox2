@@ -3718,6 +3718,63 @@ test('diagram source toggle keeps adjacent review modes unchanged', { timeout: 6
   );
 });
 
+test('GB2-8S4R03 cards show analysis and render diagrams independently', { timeout: 90_000 }, async () => {
+  await withWorkbench(
+    async (page, url, { repo }, settings) => {
+      await mkdir(settings, { recursive: true });
+      await writeFile(
+        join(settings, 'settings.json'),
+        JSON.stringify({ version: 1, appearance: 'system', analysis: { provider: 'desktop', model: 'fixture' } }),
+      );
+      await page.goto(url);
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+      await button('Open Comparison').click();
+      const row = (name) => page.getByRole('treeitem', { name });
+      await row(/bundle\.ts/u).click();
+      await row(/flow\.dot/u).click({ modifiers: ['ControlOrMeta'] });
+      await row(/long\.txt/u).click({ modifiers: ['ControlOrMeta'] });
+      const bundle = page.getByRole('region', { name: 'bundle.ts', exact: true });
+      const diagram = page.getByRole('region', { name: 'flow.dot', exact: true });
+      const other = page.getByRole('region', { name: 'long.txt', exact: true });
+      const render = diagram.getByRole('button', { name: 'Render Diagram', exact: true });
+      await render.waitFor();
+      assert.equal(await bundle.getByRole('button', { name: 'Render Diagram', exact: true }).count(), 0);
+
+      await completeAnalysis(page, 'risk', () => button('Risk Analysis').click());
+      await bundle.getByText('Risk Analysis · Check the changed behavior.', { exact: true }).waitFor();
+      await completeAnalysis(page, 'guidance', () => button('Code Guidance').click());
+      const firstStep = 'Line 1 · Read the new value.';
+      await bundle.getByText(firstStep, { exact: true }).waitFor();
+      await other.getByText(firstStep, { exact: true }).waitFor();
+      await other.getByRole('button', { name: 'Next Guidance Step', exact: true }).click();
+      await other.getByText('Line 2 · Check the following line.', { exact: true }).waitFor();
+      await bundle.getByText(firstStep, { exact: true }).waitFor();
+      await other.getByRole('button', { name: 'Previous Guidance Step', exact: true }).click();
+      await other.getByText(firstStep, { exact: true }).waitFor();
+
+      await render.click();
+      const image = diagram.locator('img[data-media-side="after"]');
+      await image.waitFor();
+      assert(await image.evaluate((element) => element.decode().then(() => element.naturalWidth > 0)));
+      await bundle.locator('.text-diff').waitFor();
+      for (const width of [1440, 940, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const source = diagram.getByRole('button', { name: 'Show Diagram Source', exact: true });
+        const control = await source.boundingBox();
+        assert(control !== null && control.width > 0 && control.x >= 0 && control.x + control.width <= width);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await capture(page, `GB2-8S4R03-diagram-${width}`);
+      }
+      await diagram.getByRole('button', { name: 'Show Diagram Source', exact: true }).click();
+      await diagram.locator('.text-diff').waitFor();
+      assert.equal(await image.count(), 0);
+      await capture(page, 'GB2-8S4R03-analysis-1440');
+    },
+    { provider: true, renderer: true },
+  );
+});
+
 test(
   'changed-file history restores scroll and discards forward visits when branching',
   { timeout: 60_000 },

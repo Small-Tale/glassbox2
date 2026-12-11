@@ -1,6 +1,7 @@
 # Requirements summary
 
 - [Content renderer plugins](../content-plugins.md#planned-file-preview-support) are planned for text and binary files, with image and isolated HTML previews and one selected plugin per file type (`GB2-SFTETH`). The shipped renderer contract covers diagram sources.
+- [Multi-file comparison cards](../comparison-content.md) show risk and guidance results above the matching diff and can render individual diagram cards (`GB2-8S4R03`).
 - [Core and local service](../core.md) is partly built. It provides the shared Rust workspace and real loopback readiness endpoint. The parity map identifies the v1 sources and linked product work.
 - [Web and Tauri host](../hosting.md) serves the built web client and catalog from one local HTTP origin. The desktop shell embeds the same host. Both clients can open review sources through the shared host.
 - The [local rebuild commands](../hosting.md#local-rebuild-and-launch) install the browser launcher for a debug or release build. A bare `glassbox-cli` opens the unstaged Git diff inside a checkout and opens the source picker outside Git (`GB2-NVSFAP`, `GB2-90EZYR`). Passing two commits from a Git checkout opens their range in the Workbench (`GB2-EVPW1F`). Launches reuse the build's loopback host. Both rebuild profiles run Rust directly if the configured `sccache` cannot run the compiler (`GB2-5T4RVM`).

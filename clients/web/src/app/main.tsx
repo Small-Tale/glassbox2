@@ -247,7 +247,9 @@ mount(root, () => {
         comparisonToolbarEnd={inSettings ? undefined : toolbar.end}
         comparisonNavigation={inSettings ? undefined : navigation}
         comparisonHeader={
-          selected === undefined ? undefined : <AnalysisContext id={analysisId} state={analysis} selection={selected} />
+          selected === undefined && files <= 1 ? undefined : (
+            <AnalysisContext id={analysisId} state={analysis} selection={selected} />
+          )
         }
         footerStatus={
           definitions.status.value !== '' ? (

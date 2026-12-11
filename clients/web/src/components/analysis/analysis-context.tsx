@@ -28,23 +28,33 @@ function statusText(state: AnalysisState, mode: Mode): string {
   return '';
 }
 
-function guidanceFor(state: AnalysisState, selection: Selection) {
-  const model = state.modes.guidance;
+function resultFor(state: AnalysisState, mode: Mode, selection: Selection) {
+  const model = state.modes[mode];
   if (!model.enabled.value) return undefined;
   const status = model.status.value;
   if (status?.status !== 'complete' && status?.status !== 'partial') return undefined;
-  const candidate = status.result.files.find(
-    ({ path, revision }) => path === selection.path && revision === selection.revision,
-  );
-  return candidate?.analysis.kind === 'guidance' ? candidate.analysis : undefined;
+  return status.result.files.find(({ path, revision }) => path === selection.path && revision === selection.revision)
+    ?.analysis;
 }
 
-export function AnalysisContext({ id, state, selection }: { id: string; state: AnalysisState; selection: Selection }) {
-  const riskStatus = statusText(state, 'risk');
-  const guidanceStatus = statusText(state, 'guidance');
-  const guide = guidanceFor(state, selection);
-  if (riskStatus === '' && guidanceStatus === '' && guide === undefined) return null;
-  const index = Math.min(state.stepIndex.value, Math.max(0, (guide?.steps.length ?? 0) - 1));
+export function AnalysisContext({
+  id,
+  state,
+  selection,
+  cardStep,
+}: {
+  id: string;
+  state: AnalysisState;
+  selection?: Selection;
+  cardStep?: number;
+}) {
+  const riskStatus = cardStep === undefined ? statusText(state, 'risk') : '';
+  const guidanceStatus = cardStep === undefined ? statusText(state, 'guidance') : '';
+  const risk = cardStep === undefined || selection === undefined ? undefined : resultFor(state, 'risk', selection);
+  const guidance = selection === undefined ? undefined : resultFor(state, 'guidance', selection);
+  const guide = guidance?.kind === 'guidance' ? guidance : undefined;
+  if (riskStatus === '' && guidanceStatus === '' && guide === undefined && risk?.kind !== 'risk') return null;
+  const index = Math.min(cardStep ?? state.stepIndex.value, Math.max(0, (guide?.steps.length ?? 0) - 1));
   const step = guide?.steps[index];
   return (
     <div class="analysis-context">
@@ -58,6 +68,7 @@ export function AnalysisContext({ id, state, selection }: { id: string; state: A
           {`${labels.guidance} · ${guidanceStatus}`}
         </Text>
       )}
+      {risk?.kind === 'risk' ? <Text flush>{`${labels.risk} · ${risk.rationale}`}</Text> : null}
       {guide === undefined ? null : (
         <div class="analysis-context__guide">
           <Badge size="compact" tone="info">

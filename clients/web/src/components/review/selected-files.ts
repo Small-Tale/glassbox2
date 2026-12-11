@@ -1,7 +1,7 @@
 import { effect, signal } from 'kerfjs';
 
 import { createMediaDiffState, type MediaDiffState } from '../diff/media-diff-state.ts';
-import { fetchContent, fetchMediaImage, type MediaImage } from '../diff/selected-diff.ts';
+import { fetchContent, fetchDiagram, fetchMediaImage, type MediaImage } from '../diff/selected-diff.ts';
 import type { TextDiffState } from '../diff/text-diff.js';
 import type { FileContent, MediaSides } from '../diff/text-diff-model.js';
 import type { Definition } from './definition-navigation.js';
@@ -40,6 +40,8 @@ export function cardTargets(state: ReviewSourceState): CardTarget[] {
 type Selection = { source: ReviewSource; index: number; path: string };
 type Load = (selection: Selection, abort: AbortSignal) => Promise<FileContent>;
 type LoadImage = typeof fetchMediaImage;
+type CardDiagram =
+  { kind: 'pending' | 'unavailable' } | { kind: 'ready'; images: MediaSides<MediaImage>; shown: boolean };
 
 /** The `blob:` URLs an image card holds, which are revoked when the card's content is dropped. */
 function blobUrls(content: CardContent): string[] {
@@ -51,8 +53,11 @@ export function createSelectedFiles(
   state: ReviewSourceState,
   load: Load = fetchContent,
   loadImage: LoadImage = fetchMediaImage,
+  loadDiagram = fetchDiagram,
 ) {
   const contents = signal<ReadonlyMap<string, CardContent>>(new Map());
+  const diagrams = signal<ReadonlyMap<string, CardDiagram>>(new Map());
+  const guidanceSteps = signal<ReadonlyMap<string, number>>(new Map());
   // Each image card keeps its own view (Focus and zoom), created when its preview first shows (GB2-JP199Z).
   const mediaStates = new Map<string, MediaDiffState>();
   // Each long card keeps its own window of rendered rows (GB2-2N5PPJ).
@@ -123,6 +128,11 @@ export function createSelectedFiles(
     loadShown();
   }
 
+  function resetCardTools() {
+    diagrams.value = new Map();
+    guidanceSteps.value = new Map();
+  }
+
   /** Start over when the comparison or the set of files changes; content already loaded for the comparison is kept. */
   function watch() {
     return effect(() => {
@@ -134,6 +144,7 @@ export function createSelectedFiles(
       key = next;
       controller.abort();
       controller = new AbortController();
+      resetCardTools();
       shown.value = FIRST_CARDS;
       declaration.value = null;
       // Loads that were stopped are dropped so they start again when needed.
@@ -161,6 +172,7 @@ export function createSelectedFiles(
       controller.abort();
       for (const [id, content] of contents.peek()) drop(id, content);
       contents.value = new Map();
+      resetCardTools();
       declaration.value = null;
       key = '';
     };
@@ -179,6 +191,40 @@ export function createSelectedFiles(
 
   function content(target: CardTarget): CardContent {
     return contents.value.get(cardKey(target)) ?? { kind: 'loading' };
+  }
+
+  function diagram(target: CardTarget) {
+    return diagrams.value.get(cardKey(target));
+  }
+
+  async function toggleDiagram(target: CardTarget) {
+    const source = state.activeSource.peek();
+    const file = content(target);
+    if (source === null || file.kind !== 'text' || file.diagram !== true) return;
+    const id = cardKey(target);
+    const previous = diagrams.peek().get(id);
+    const set = (preview: CardDiagram) => (diagrams.value = new Map(diagrams.peek()).set(id, preview));
+    if (previous?.kind === 'ready') {
+      set({ ...previous, shown: !previous.shown });
+      return;
+    }
+    if (previous?.kind === 'pending') return;
+    const { signal: abort } = controller;
+    const pending = { kind: 'pending' } as const;
+    const isCurrent = () => !abort.aborted && diagrams.peek().get(id) === pending;
+    set(pending);
+    try {
+      const images = await loadDiagram({ source, index: target.index, path: target.file.path }, file.revision, abort);
+      if (isCurrent()) set({ kind: 'ready', images, shown: true });
+    } catch {
+      if (isCurrent()) set({ kind: 'unavailable' });
+    }
+  }
+
+  function moveGuidanceStep(target: CardTarget, offset: number) {
+    const id = cardKey(target);
+    const index = guidanceSteps.peek().get(id) ?? 0;
+    guidanceSteps.value = new Map(guidanceSteps.peek()).set(id, Math.max(0, index + offset));
   }
 
   /** The rows one card's diff renders, kept while the card's content is. */
@@ -205,6 +251,8 @@ export function createSelectedFiles(
       .slice(0, shown.value)
       .flatMap((target) => {
         const loaded = content(target);
+        const preview = diagram(target);
+        if (preview?.kind === 'ready' && preview.shown) return [];
         return loaded.kind === 'text' ? [{ path: target.file.path, hunks: loaded.hunks }] : [];
       });
   }
@@ -217,6 +265,11 @@ export function createSelectedFiles(
     more,
     watch: watching,
     content,
+    diagram,
+    toggleDiagram,
+    guidanceStep: (target: CardTarget) => guidanceSteps.value.get(cardKey(target)) ?? 0,
+    moveGuidanceStep,
+    resetCardTools,
     media,
     rowWindow,
     textRevision,

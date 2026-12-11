@@ -13,7 +13,7 @@ const files = Array.from({ length: 15 }, (_, index) => ({
   status: 'modified',
 }));
 
-async function fixture(load, loadImage) {
+async function fixture(load, loadImage, loadDiagram) {
   const state = createReviewSourceState(undefined, async () => ({
     identity: 'work',
     branch: null,
@@ -21,7 +21,7 @@ async function fixture(load, loadImage) {
     files,
   }));
   await state.open({ kind: 'paths', before: '/a', after: '/b' });
-  const cards = createSelectedFiles(state, load, loadImage);
+  const cards = createSelectedFiles(state, load, loadImage, loadDiagram);
   const stop = cards.watch();
   return { state, cards, stop };
 }
@@ -44,6 +44,53 @@ const hunk = (count, kind = 'added') => ({
   after_start: 1,
   after_count: kind === 'removed' ? 0 : count,
   lines: Array.from({ length: count }, (_, n) => line(kind, n + 1)),
+});
+
+test('GB2-8S4R03 card diagram requests are independent, retryable, and discarded on reset', async () => {
+  const requests = [];
+  const loadDiagram = (selection, revision, abort) =>
+    new Promise((resolve, reject) => requests.push({ selection, revision, abort, resolve, reject }));
+  const { state, cards, stop } = await fixture(
+    async ({ path, index }) => ({ kind: 'text', revision: path, hunks: [], diagram: index < 2 }),
+    undefined,
+    loadDiagram,
+  );
+  try {
+    select(state, [0, 1, 2]);
+    await turn();
+    const [first, second, unsupported] = cards.targets();
+    await cards.toggleDiagram(unsupported);
+    const initial = cards.toggleDiagram(first);
+    await cards.toggleDiagram(first);
+    const parallel = cards.toggleDiagram(second);
+    assert.deepEqual(
+      requests.map(({ revision }) => revision),
+      [first.file.path, second.file.path],
+    );
+    assert.equal(cards.diagram(first).kind, 'pending');
+    requests[0].reject(new Error('Renderer unavailable'));
+    await initial;
+    assert.equal(cards.diagram(first).kind, 'unavailable');
+    const images = { before: null, after: { url: 'data:image/svg+xml,svg' } };
+    requests[1].resolve(images);
+    await parallel;
+    assert.deepEqual(cards.diagram(second), { kind: 'ready', images, shown: true });
+    assert.deepEqual(
+      cards.textCards().map(({ path }) => path),
+      [first.file.path, unsupported.file.path],
+    );
+    await cards.toggleDiagram(second);
+    assert.equal(cards.diagram(second).shown, false);
+    const pending = cards.toggleDiagram(first);
+    select(state, [1, 2]);
+    assert.equal(requests[2].abort.aborted, true);
+    requests[2].resolve(images);
+    await pending;
+    assert.equal(cards.diagram(first), undefined);
+    assert.equal(cards.diagram(second), undefined);
+  } finally {
+    stop();
+  }
 });
 
 test('GB2-NXF851 cards cover several selected files and none for one', async () => {

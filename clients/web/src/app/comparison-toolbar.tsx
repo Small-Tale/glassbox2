@@ -134,6 +134,8 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
         `${text.id}:wrap`,
         `${find.id}:open`,
         `${outlineId}:open`,
+        `${analysis.id}:risk`,
+        `${analysis.id}:guidance`,
       ];
       return {
         controls: (
@@ -145,7 +147,21 @@ export function createComparisonToolbar({ text, media, find, analysis, outlineId
               disabledReason={disabledReason}
               settingsActive={settingsActive}
             />
-            <ComparisonToolsMenu id={toolsId} tools={tools.filter(({ action }) => shared.includes(action))} />
+            <ComparisonToolsMenu
+              id={toolsId}
+              tools={tools
+                .filter(({ action }) => shared.includes(action))
+                .map((tool) => {
+                  if (!tool.action.startsWith(`${analysis.id}:`) || disabledReason === undefined) return tool;
+                  return { ...tool, checked: false, disabled: true, disabledReason };
+                })}
+            />
+            <AnalysisControls
+              id={analysis.id}
+              state={analysis.state}
+              disabledReason={disabledReason}
+              showSelection={!settingsActive}
+            />
           </>
         ),
         end: (

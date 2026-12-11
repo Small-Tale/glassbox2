@@ -137,7 +137,19 @@
       "selection": {
         "useWhen": ["Show the diffs of several selected changed files together (GB2-NXF851)."],
         "avoidWhen": ["Show one file with its full comparison tools."],
-        "uses": ["content-item", "media-diff-view", "text", "button", "text-diff-view", "line-discussion"],
+        "uses": [
+          "analysis-context",
+          "content-item",
+          "media-diff-view",
+          "text",
+          "button",
+          "text-diff-view",
+          "line-discussion",
+          "lucide-icon",
+          "row",
+          "state-banner",
+          "toolbar-control-group"
+        ],
         "demoSource": "src/ux-demo/demos/review/selected-files-view.tsx",
         "documentation": "src/components/review/README.md"
       }
