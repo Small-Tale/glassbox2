@@ -54,6 +54,7 @@ import { wireAnalysisSettingsDialogDemo } from './demos/settings/analysis-settin
 import { wireAppearanceChoicesDemo } from './demos/settings/appearance-choices.js';
 import { wireAppearanceMenuDemo } from './demos/settings/appearance-menu.js';
 import { wireCodeGuidanceSettingsDemo } from './demos/settings/code-guidance-settings.js';
+import { wirePluginRegistrySettingsDemo } from './demos/settings/plugin-registry-settings.js';
 import { wireRendererActionDemo } from './demos/settings/renderer-action.js';
 import { wireRendererDialogDemo } from './demos/settings/renderer-dialog.js';
 import { wireRendererStatusDemo } from './demos/settings/renderer-status.js';
@@ -214,6 +215,7 @@ const demoWiring: Partial<Record<DemoId, (element: HTMLElement) => () => void>> 
   'media-diff-view': wireMediaDiffViewDemo,
   'analysis-toolbar': wireAnalysisToolbarDemo,
   'discussion-inspector': wireDiscussionInspectorDemo,
+  'plugin-registry-settings': wirePluginRegistrySettingsDemo,
   'share-feedback-menu': wireShareFeedbackMenuDemo,
   'diff-find-field': wireDiffFindFieldDemo,
 };

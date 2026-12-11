@@ -516,6 +516,48 @@
       "documentation": "src/components/diff/README.md"
     },
     {
+      "id": "plugin-registry-settings",
+      "name": "Installed Plugins and File Type Associations",
+      "kind": "component",
+      "purpose": "Manage local renderer registrations and explicit file type associations.",
+      "useWhen": [
+        "Install a local renderer or manage explicit file associations."
+      ],
+      "avoidWhen": [
+        "List built-in viewers."
+      ],
+      "publicClasses": [
+        "plugin-registry-settings"
+      ],
+      "publicTokens": [],
+      "uses": [
+        "button",
+        "surface-scaffold",
+        "empty-state",
+        "form",
+        "list",
+        "list-action-row",
+        "list-header",
+        "list-item",
+        "lucide-icon",
+        "renderer-dialog",
+        "row",
+        "select",
+        "state-banner",
+        "text",
+        "text-field",
+        "toolbar-control-group"
+      ],
+      "source": "src/components/settings/plugin-registry-settings.tsx",
+      "demoSource": "src/ux-demo/demos/settings/plugin-registry-settings.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "../../docs/content-plugins.md"
+    },
+    {
       "id": "registered-preview",
       "name": "Registered Renderer Preview",
       "kind": "component",

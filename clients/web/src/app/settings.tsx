@@ -15,7 +15,11 @@ import { createAnalysisSettingsState } from '../components/settings/analysis-set
 import { AppearanceChoices, wireAppearanceChoices } from '../components/settings/appearance-choices.js';
 import { createAppearanceState } from '../components/settings/appearance-state.js';
 import { CodeGuidanceSettings } from '../components/settings/code-guidance-settings.js';
-import { renderRendererSettingsSection, wireRendererDialog } from '../components/settings/renderer-dialog.js';
+import {
+  renderPluginRegistrySection,
+  wirePluginRegistrySettings,
+} from '../components/settings/plugin-registry-settings.js';
+import { createPluginRegistryState } from '../components/settings/plugin-registry-state.js';
 import { createRendererState } from '../components/settings/renderer-state.js';
 import {
   renderSettingsModeButton,
@@ -37,6 +41,7 @@ export function createSettingsRuntime(
   const settingsView = createSettingsViewState(inspector);
   const rendererId = 'glassbox-renderers';
   const renderers = createRendererState();
+  const registry = createPluginRegistryState();
   const storageId = 'glassbox-storage';
   const storageConfirmationId = 'glassbox-storage-confirmation';
   const storage = createStorageState();
@@ -71,7 +76,7 @@ export function createSettingsRuntime(
       case 'guidance':
         return { content: <CodeGuidanceSettings id={analysisSettingsId} state={analysisSettings} /> };
       case 'renderers':
-        return renderRendererSettingsSection(rendererId, renderers);
+        return renderPluginRegistrySection(rendererId, registry, renderers);
       case 'storage':
         return renderStorageSettingsSection(storageId, storage, 'settings');
     }
@@ -96,7 +101,10 @@ export function createSettingsRuntime(
     (category) => {
       if (category === 'ai') void analysisSettings.refresh();
       if (category === 'guidance') void analysisSettings.refresh(false);
-      if (category === 'renderers') void renderers.refresh();
+      if (category === 'renderers') {
+        void registry.refresh();
+        void renderers.refresh();
+      }
       if (category === 'storage') {
         storage.confirm(null);
         void storage.refresh(true);
@@ -110,7 +118,10 @@ export function createSettingsRuntime(
     (value) => void appearance.choose(value),
   );
   const stopAnalysis = wireAnalysisSettingsDialog(root, analysisSettingsId, analysisSettings);
-  const stopRenderers = wireRendererDialog(root, rendererId, renderers);
+  const stopRegistry = wirePluginRegistrySettings(root, rendererId, registry, renderers);
+  const stopRegistryDraft = effect(() => {
+    if (!settingsView.active.value || settingsView.category.value !== 'renderers') registry.close();
+  });
   const stopStorage = wireStorageDialog(root, storageId, storage, storageConfirmationId);
   void appearance.load();
 
@@ -151,7 +162,8 @@ export function createSettingsRuntime(
       stopConfirmation();
       settingsNavigation.dispose();
       stopAnalysis();
-      stopRenderers();
+      stopRegistryDraft();
+      stopRegistry();
       stopStorage();
     },
   };

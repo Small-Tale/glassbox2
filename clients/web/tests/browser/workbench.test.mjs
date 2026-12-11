@@ -5704,6 +5704,86 @@ test(
   },
 );
 
+test(
+  'GB2-EP9QE5 GB2-PV6GH4 Plugins lists local registrations and explicit associations only',
+  { timeout: 90_000 },
+  async () => {
+    await withWorkbench(async (page, url) => {
+      await page.goto(url);
+      await cancelInitialSource(page);
+      const settings = await openSetting(page, 'Plugins');
+      await settings.getByText('No Plugins Installed', { exact: true }).waitFor();
+      assert.equal(await settings.getByText('Built In', { exact: true }).count(), 0);
+      assert.equal(await settings.getByText('Diagram Formats', { exact: true }).count(), 0);
+      const launch = (name) => settings.getByRole('button', { name, exact: true }).click();
+      const dialog = (name) => page.getByRole('dialog', { name, exact: true });
+      for (const [name, executable] of [
+        [
+          'Drawing Fixture',
+          join(process.platform === 'win32' ? 'C:\\fixtures' : '/fixtures', 'graphics', 'drawing-renderer'),
+        ],
+        [
+          'Report Fixture',
+          join(process.platform === 'win32' ? 'C:\\fixtures' : '/fixtures', 'reports', 'report-renderer'),
+        ],
+      ]) {
+        await launch('Install Plugin…');
+        const install = dialog('Install Plugin');
+        await install.getByRole('textbox', { name: 'Plugin Name', exact: true }).fill(name);
+        const path = install.getByRole('textbox', { name: 'Executable Path', exact: true });
+        await path.fill(executable);
+        await path.press('Enter');
+        await install.waitFor({ state: 'detached' });
+        await settings.getByText(name, { exact: true }).waitFor();
+      }
+      await launch('Associate File Type…');
+      const associate = dialog('Associate File Type');
+      await associate.getByRole('textbox', { name: 'File Extension or MIME Type', exact: true }).fill('.drawing');
+      await associate.getByRole('button', { name: 'Associate', exact: true }).click();
+      await associate.waitFor({ state: 'detached' });
+      await capture(page, 'GB2-PV6GH4-plugins-with-association-1440');
+      await page.setViewportSize({ width: 2048, height: 1128 });
+      await capture(page, 'GB2-PV6GH4-plugins-with-association-2048');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await capture(page, 'GB2-PV6GH4-plugins-dark-2048');
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const association = settings.getByRole('button', { name: /\.drawing/u });
+      await association.click();
+      const edit = dialog('Edit File Type Association');
+      await edit.getByText('Currently associated with Drawing Fixture.', { exact: true }).waitFor();
+      for (const width of [1440, 940, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const rect = await edit.boundingBox();
+        assert(rect !== null && rect.width > 0 && rect.x >= 0 && rect.x + rect.width <= width);
+        await capture(page, `GB2-EP9QE5-associate-${width}`);
+      }
+      await edit.getByRole('combobox', { name: 'Plugin', exact: true }).click();
+      await page.getByRole('option', { name: 'Report Fixture', exact: true }).click();
+      await edit.getByRole('button', { name: 'Associate', exact: true }).click();
+      await edit.waitFor({ state: 'detached' });
+      await association.click();
+      await edit.getByText('Currently associated with Report Fixture.', { exact: true }).waitFor();
+      await edit.getByRole('button', { name: 'Clear Association', exact: true }).click();
+      await settings.getByText('No File Type Associations', { exact: true }).waitFor();
+      const response = await page.request.get(new URL('/api/v1/settings/renderer-registry', url).href);
+      const registry = await response.json();
+      assert.equal(Object.keys(registry.registrations).length, 2);
+      assert.deepEqual(registry.associations, {});
+      assert.equal(await settings.getByText('Built In', { exact: true }).count(), 0);
+      await capture(page, 'GB2-PV6GH4-plugins-1440');
+      await settings.getByRole('button', { name: 'Actions for Report Fixture', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Remove Plugin…', exact: true }).click();
+      const remove = page.getByRole('alertdialog', { name: 'Remove Plugin', exact: true });
+      await remove.waitFor();
+      await capture(page, 'GB2-EP9QE5-remove-1440');
+      await remove.getByRole('button', { name: 'Remove', exact: true }).click();
+      await remove.waitFor({ state: 'detached' });
+      await settings.getByText('Report Fixture', { exact: true }).waitFor({ state: 'detached' });
+    });
+  },
+);
+
 test('GB2-C1S8YM the local adapter notices installed Java without searching PATH', async () => {
   await withWorkbench(
     async (page, url, _paths, settings) => {
@@ -5711,7 +5791,9 @@ test('GB2-C1S8YM the local adapter notices installed Java without searching PATH
       const java = join(home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java');
       await page.goto(url);
       await cancelInitialSource(page);
-      const view = await openSetting(page, 'Plugins');
+      await openSetting(page, 'Plugins');
+      await page.getByRole('button', { name: 'Legacy Diagram Renderer', exact: true }).click();
+      const view = page.getByRole('dialog', { name: 'Legacy Diagram Renderer' });
       const plantuml = view.locator('[data-renderer-format="plantuml"]');
       await plantuml.getByText('Needs Setup', { exact: true }).waitFor();
       await writeFile(java, 'synthetic executable metadata', { mode: 0o700 });
@@ -5724,9 +5806,7 @@ test('GB2-C1S8YM the local adapter notices installed Java without searching PATH
       await plantuml.getByText('Found automatically.', { exact: true }).waitFor();
       for (const [index, width] of [1440, 940, 390, 1440].entries()) {
         await page.setViewportSize({ width, height: 900 });
-        await view.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
-          state: width === 390 ? 'hidden' : 'visible',
-        });
+        await view.waitFor();
         await plantuml.getByText('Found automatically.', { exact: true }).waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         await capture(page, `GB2-C1S8YM-discovery-${index}-${width}`);
@@ -5771,6 +5851,16 @@ test(
       await cancelInitialSource(page);
       return openSetting(page, 'Plugins');
     };
+    const openLegacy = async (page, url) => {
+      await open(page, url);
+      await page.getByRole('button', { name: 'Legacy Diagram Renderer', exact: true }).click();
+      return page.getByRole('dialog', { name: 'Legacy Diagram Renderer' });
+    };
+    const readiness = async (page, url) => {
+      const response = await page.request.get(new URL('/api/v1/settings/renderers', url).href);
+      assert(response.ok());
+      return response.json();
+    };
     const format = (dialog, id) => dialog.locator(`[data-renderer-format="${id}"]`);
 
     const field = (scope, label) => scope.getByRole('textbox', { name: label, exact: true });
@@ -5781,108 +5871,58 @@ test(
     const savedPlugins = async (settings) =>
       JSON.parse(await readFile(join(settings, 'settings.json'), 'utf8').catch(() => '{}')).plugins;
 
-    // No renderer: a Renderer Path field replaces the variable instructions (GB2-8YY3TM, GB2-CTHYR6).
+    // GB2-PV6GH4: built-in capabilities still report readiness, while the page lists only explicit setup.
     await withWorkbench(async (page, url, _paths, settings) => {
-      const dialog = await open(page, url);
-      const rendererPath = field(dialog, 'Renderer Path');
-      await rendererPath.waitFor();
-      assert.equal(await rendererPath.inputValue(), '');
-      assert.equal(await rendererPath.isEditable(), true);
-      assert.equal(await dialog.getByText('How to set this up', { exact: true }).count(), 0);
-      assert.equal(await dialog.getByText('No Renderer Configured', { exact: true }).count(), 0);
-      assert.equal(await dialog.getByText(/GLASSBOX_/u).count(), 0, 'no environment variable is shown');
-      await format(dialog, 'plantuml').getByText('Needs a Renderer', { exact: true }).waitFor();
-      for (const id of ['graphviz', 'mermaid']) {
-        await format(dialog, id).getByText('Built In', { exact: true }).waitFor();
-      }
-      for (const name of ['Graphviz', 'Mermaid']) {
-        assert.equal(await dialog.getByRole('link', { name: `Install ${name}`, exact: true }).count(), 0);
-      }
-      const plantumlGuide = 'https://plantuml.com/starting';
-      const link = dialog.getByRole('link', { name: 'Install PlantUML', exact: true });
-      assert.equal(await link.getAttribute('href'), plantumlGuide);
-      await page.context().route(plantumlGuide, (route) => route.fulfill({ body: 'PlantUML installation fixture' }));
-      const openedGuide = page.waitForEvent('popup');
-      await link.click();
-      const guide = await openedGuide;
-      await guide.getByText('PlantUML installation fixture').waitFor();
-      assert.equal(guide.url(), plantumlGuide);
-      await guide.close();
-      await capture(page, 'renderers-none-1440');
+      const view = await open(page, url);
+      await view.getByText('No Plugins Installed', { exact: true }).waitFor();
+      assert.equal(await view.getByText('Built In', { exact: true }).count(), 0);
+      assert.equal(await field(view, 'Renderer Path').count(), 0);
+      const defaults = await readiness(page, url);
+      assert.equal(defaults.formats.find(({ id }) => id === 'mermaid').state, 'builtin');
 
-      // A relative path is refused on the field and keeps the person's text.
-      await commit(rendererPath, 'relative/renderer');
-      await dialog.getByText('Enter an absolute path.', { exact: true }).waitFor();
-      assert.equal(await rendererPath.inputValue(), 'relative/renderer');
-      assert.equal(await savedPlugins(settings), undefined);
-
-      // A saved adapter path applies without a restart, and clearing it returns to the built-in previews.
       const adapter = join(
         dirname(settings),
         process.platform === 'win32' ? 'glassbox-render-local.exe' : 'glassbox-render-local',
       );
       await writeFile(adapter, 'synthetic adapter metadata');
-      await commit(rendererPath, adapter);
-      await dialog.getByText('Local Diagram Adapter', { exact: true }).waitFor();
-      assert.equal(await field(dialog, 'Renderer Path').inputValue(), adapter);
+      const endpoint = new URL('/api/v1/settings/plugins/renderer', url).href;
+      assert.equal((await page.request.put(endpoint, { data: { path: 'relative/renderer' } })).status(), 400);
+      assert.equal((await page.request.put(endpoint, { data: { path: adapter } })).status(), 204);
+      await view.getByRole('button', { name: 'Check Again', exact: true }).click();
+      await view.getByRole('button', { name: 'Legacy Diagram Renderer', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Legacy Diagram Renderer' });
+      const rendererPath = field(dialog, 'Renderer Path');
+      await rendererPath.waitFor();
+      assert.equal(await rendererPath.inputValue(), adapter);
+      assert.equal(await dialog.getByRole('button', { name: 'Choose Renderer Path…', exact: true }).count(), 0);
       assert.deepEqual(await savedPlugins(settings), { renderer: adapter });
-      await format(dialog, 'mermaid')
-        .getByText(/^(Ready|Needs Setup)$/u)
-        .waitFor();
-      await capture(page, 'GB2-8YY3TM-saved-renderer-1440');
-      await commit(field(dialog, 'Renderer Path'), '');
-      await format(dialog, 'mermaid').getByText('Built In', { exact: true }).waitFor();
-      assert.equal(await savedPlugins(settings), undefined);
 
-      // GB2-HY9XHM: a browser host has no file dialog, so there is no Choose button. A host that has one (the
-      // desktop app) offers it; the fixture stands in for the native dialog and saves through the real route.
-      const choose = dialog.getByRole('button', { name: 'Choose Renderer Path…', exact: true });
-      assert.equal(await choose.count(), 0);
-      await page.route('**/api/v1/settings/renderers', async (route) => {
-        const response = await route.fetch();
-        await route.fulfill({ response, json: { ...(await response.json()), choose: true } });
-      });
-      await page.route('**/api/v1/settings/plugins/renderer/choose', async (route) => {
-        const saved = await route.fetch({
-          url: route
-            .request()
-            .url()
-            .replace(/\/choose$/u, ''),
-          method: 'PUT',
-          headers: { ...route.request().headers(), 'content-type': 'application/json' },
-          postData: JSON.stringify({ path: adapter }),
-        });
-        assert.equal(saved.status(), 204);
-        await route.fulfill({ json: { path: adapter } });
-      });
-      await dialog.locator('header').getByRole('button', { name: 'Check Again', exact: true }).click();
-      await choose.click();
-      await dialog.getByText('Local Diagram Adapter', { exact: true }).waitFor();
-      assert.equal(await field(dialog, 'Renderer Path').inputValue(), adapter);
+      await commit(rendererPath, 'relative/renderer');
+      await dialog.getByText('Enter an absolute path.', { exact: true }).waitFor();
+      assert.equal(await rendererPath.inputValue(), 'relative/renderer');
       assert.deepEqual(await savedPlugins(settings), { renderer: adapter });
-      await capture(page, 'GB2-HY9XHM-choose-1440');
-      await page.unrouteAll({ behavior: 'wait' });
-      await commit(field(dialog, 'Renderer Path'), '');
-      await format(dialog, 'mermaid').getByText('Built In', { exact: true }).waitFor();
-      await closeSettings(dialog);
-      await openSetting(page, 'Plugins');
+      await commit(rendererPath, adapter);
+      await dialog.getByText('Enter an absolute path.', { exact: true }).waitFor({ state: 'detached' });
+      await commit(rendererPath, '');
+      await dialog.waitFor({ state: 'detached' });
+      assert.equal(await savedPlugins(settings), undefined);
+      assert.equal((await readiness(page, url)).formats.find(({ id }) => id === 'mermaid').state, 'builtin');
+      await closeSettings(view);
+      const reopened = await openSetting(page, 'Plugins');
       await page.goBack();
-      await dialog.waitFor({ state: 'hidden' });
+      await reopened.waitFor({ state: 'hidden' });
     });
 
     // A custom renderer owns its tools, so its formats are not checked; its variable owns the path.
     await withWorkbench(
       async (page, url) => {
-        const dialog = await open(page, url);
-        await dialog.getByText('Custom Renderer', { exact: true }).waitFor();
+        const dialog = await openLegacy(page, url);
         const rendererPath = field(dialog, 'Renderer Path');
         assert.equal(await rendererPath.isEditable(), false);
         assert.notEqual(await rendererPath.inputValue(), '');
         await dialog.getByText('Using the path specified in GLASSBOX_CONTENT_RENDERER.', { exact: true }).waitFor();
-        for (const id of ['graphviz', 'mermaid', 'plantuml']) {
-          await format(dialog, id).getByText('Not Checked', { exact: true }).waitFor();
-          assert.equal(await format(dialog, id).getByRole('link').count(), 0);
-        }
+        for (const { state } of (await readiness(page, url)).formats) assert.equal(state, 'unchecked');
+        assert.equal(await dialog.locator('[data-renderer-format]').count(), 0);
       },
       { renderer: true },
     );
@@ -5898,9 +5938,7 @@ test(
     await withWorkbench(
       async (page, url, _paths, settings) => {
         const scratch = dirname(settings);
-        const dialog = await open(page, url);
-        await dialog.getByText('Local Diagram Adapter', { exact: true }).waitFor();
-        await dialog.getByText('Built in. No setup needed.', { exact: true }).waitFor(); // GB2-18R1GY
+        const dialog = await openLegacy(page, url);
         await format(dialog, 'graphviz').getByText('Ready', { exact: true }).waitFor();
         await format(dialog, 'mermaid').getByText('Needs Setup', { exact: true }).waitFor();
         // Variables own their paths: read-only, naming the variable.
@@ -5926,9 +5964,7 @@ test(
         });
         for (const width of [1440, 940, 390, 1440]) {
           await page.setViewportSize({ width, height: 900 });
-          await dialog.getByRole('navigation', { name: 'Settings Categories' }).waitFor({
-            state: width === 390 ? 'hidden' : 'visible',
-          });
+          await dialog.waitFor();
           // GB2-F3666W: one browser task samples both edges after the responsive change.
           const geometry = await dialog.evaluate((element) => ({
             viewport: window.innerWidth,

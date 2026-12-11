@@ -1227,6 +1227,90 @@
       }
     },
     {
+      "key": "glassbox2:plugin-registry-settings",
+      "package": "glassbox2",
+      "id": "plugin-registry-settings",
+      "name": "Installed Plugins and File Type Associations",
+      "kind": "component",
+      "purpose": "Manage local renderer registrations and explicit file type associations.",
+      "publicExports": [
+        {
+          "name": "PluginRegistrySettings"
+        },
+        {
+          "name": "wirePluginRegistrySettings"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/settings/plugin-registry-settings.tsx",
+        "src/components/settings/plugin-registry-state.ts"
+      ],
+      "source": "src/components/settings/plugin-registry-settings.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wirePluginRegistrySettings"
+        ],
+        "sources": [
+          {
+            "export": "wirePluginRegistrySettings",
+            "source": "src/components/settings/plugin-registry-settings.tsx",
+            "returnsDisposer": true
+          }
+        ],
+        "obligations": [
+          "Wire registry and dialog actions."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-dialog-actions"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Label registration and association fields."
+        ]
+      },
+      "boundaries": {
+        "rootClass": "plugin-registry-settings",
+        "publicClasses": [
+          "plugin-registry-settings"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/plugin-registry-settings.tsx",
+        "composition": "src/components/settings/plugin-registry-settings.tsx"
+      }
+    },
+    {
       "key": "glassbox2:registered-preview",
       "package": "glassbox2",
       "id": "registered-preview",

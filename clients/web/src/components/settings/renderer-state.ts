@@ -109,8 +109,10 @@ export function createRendererState(read = load, write = persist, choose = pick)
     const target = current(key);
     if (target === undefined || target.source === 'environment' || saving.value !== null) return;
     const path = value.trim();
+    if (Object.hasOwn(pathErrors.peek(), key)) {
+      pathErrors.value = Object.fromEntries(Object.entries(pathErrors.peek()).filter(([name]) => name !== key));
+    }
     if (path === chosenPath(target)) return;
-    pathErrors.value = Object.fromEntries(Object.entries(pathErrors.value).filter(([name]) => name !== key));
     saving.value = key;
     const request = ++sequence;
     try {

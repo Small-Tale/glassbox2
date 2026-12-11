@@ -10,6 +10,13 @@ const comparisonContext = {
   error: ['Selected File Unavailable', 'context'],
 };
 const examples = {
+  'plugin-registry-settings': {
+    populated: 'Installed Plugins',
+    empty: 'No Plugins Installed',
+    loading: 'Loading Registry',
+    error: 'Registry Error',
+    overflow: 'Long Executable Path',
+  },
   'registered-preview': {
     populated: 'Ready',
     empty: 'No Association',

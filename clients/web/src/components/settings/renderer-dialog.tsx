@@ -27,7 +27,7 @@ const states: Record<Format['state'], string> = {
   unchecked: 'Not Checked',
 };
 
-export function renderRendererSettingsSection(id: string, state: RendererState) {
+export function renderRendererSettingsSection(id: string, state: RendererState, explicitOnly = false) {
   const readiness = state.readiness.value;
   const loading = state.loading.value;
   const error = state.error.value;
@@ -55,63 +55,84 @@ export function renderRendererSettingsSection(id: string, state: RendererState) 
       ) : (
         <>
           <ListHeader label="External Renderer" />
-          <RendererStatus
-            id={id}
-            renderer={readiness.renderer}
-            saving={saving === readiness.renderer.key}
-            error={pathErrors[readiness.renderer.key]}
-            choosable={readiness.choose}
-          />
-          <ListHeader label="Diagram Formats" />
-          {readiness.formats.map((format) => (
-            <ContentItem rootAttributes={{ 'data-renderer-format': format.id }}>
-              <Text weight="strong" flush>{`${format.name} · ${format.extensions.join(', ')}`}</Text>
-              <Text flush>{states[format.state]}</Text>
-              {format.state === 'needs_setup' || format.state === 'unavailable' ? (
-                <>
-                  <Text size="compact" flush>
-                    <a href={format.install} target="_blank" rel="noopener noreferrer">
-                      {`Install ${format.name}`}
-                    </a>
-                  </Text>
-                  {format.install_command === undefined ? null : (
-                    <Disclosure title="Use Homebrew" size="compact" appearance="embedded">
-                      <Text size="compact" font="monospace" wrap="anywhere" flush>
-                        {format.install_command}
-                      </Text>
-                      <Button
-                        action={`${id}:copy-command`}
-                        ariaLabel={`Copy ${format.name} Install Command`}
-                        emphasis="plain"
-                        size="compact"
-                        rootAttributes={{ 'data-copy-value': format.install_command }}
-                      >
-                        Copy Command
-                      </Button>
-                    </Disclosure>
-                  )}
-                </>
-              ) : null}
-              {format.requirements.map((requirement) =>
-                renderPathField({
-                  id,
-                  label: requirement.label,
-                  pathKey: requirement.key,
-                  variable: requirement.variable,
-                  source: requirement.source,
-                  path: requirement.path,
-                  state: requirement.state,
-                  saving: saving === requirement.key,
-                  error: pathErrors[requirement.key],
-                  choosable: readiness.choose,
-                }),
-              )}
+          {explicitOnly ? (
+            <ContentItem>
+              {renderPathField({
+                id,
+                label: 'Renderer Path',
+                pathKey: readiness.renderer.key,
+                variable: readiness.renderer.variable,
+                source: readiness.renderer.source,
+                path: readiness.renderer.path,
+                state: readiness.renderer.state === 'missing' ? 'missing' : 'ok',
+                saving: saving === readiness.renderer.key,
+                error: pathErrors[readiness.renderer.key],
+                choosable: readiness.choose,
+              })}
             </ContentItem>
-          ))}
-          <Text tone="quiet" controlMargins="rl">
-            Check Again notices a tool installed since Glassbox started. Glassbox only checks whether tools are
-            available.
-          </Text>
+          ) : (
+            <RendererStatus
+              id={id}
+              renderer={readiness.renderer}
+              saving={saving === readiness.renderer.key}
+              error={pathErrors[readiness.renderer.key]}
+              choosable={readiness.choose}
+            />
+          )}
+          {explicitOnly ? null : <ListHeader label="Diagram Formats" />}
+          {readiness.formats
+            .filter((format) => !explicitOnly || format.requirements.length > 0)
+            .map((format) => (
+              <ContentItem rootAttributes={{ 'data-renderer-format': format.id }}>
+                <Text weight="strong" flush>{`${format.name} · ${format.extensions.join(', ')}`}</Text>
+                {explicitOnly && format.state === 'builtin' ? null : <Text flush>{states[format.state]}</Text>}
+                {format.state === 'needs_setup' || format.state === 'unavailable' ? (
+                  <>
+                    <Text size="compact" flush>
+                      <a href={format.install} target="_blank" rel="noopener noreferrer">
+                        {`Install ${format.name}`}
+                      </a>
+                    </Text>
+                    {format.install_command === undefined ? null : (
+                      <Disclosure title="Use Homebrew" size="compact" appearance="embedded">
+                        <Text size="compact" font="monospace" wrap="anywhere" flush>
+                          {format.install_command}
+                        </Text>
+                        <Button
+                          action={`${id}:copy-command`}
+                          ariaLabel={`Copy ${format.name} Install Command`}
+                          emphasis="plain"
+                          size="compact"
+                          rootAttributes={{ 'data-copy-value': format.install_command }}
+                        >
+                          Copy Command
+                        </Button>
+                      </Disclosure>
+                    )}
+                  </>
+                ) : null}
+                {format.requirements.map((requirement) =>
+                  renderPathField({
+                    id,
+                    label: requirement.label,
+                    pathKey: requirement.key,
+                    variable: requirement.variable,
+                    source: requirement.source,
+                    path: requirement.path,
+                    state: requirement.state,
+                    saving: saving === requirement.key,
+                    error: pathErrors[requirement.key],
+                    choosable: readiness.choose,
+                  }),
+                )}
+              </ContentItem>
+            ))}
+          {explicitOnly ? null : (
+            <Text tone="quiet" controlMargins="rl">
+              Check Again notices a tool installed since Glassbox started. Glassbox only checks whether tools are
+              available.
+            </Text>
+          )}
           {state.copied.value === '' ? null : (
             <Text role="status" tone="quiet" controlMargins="rl">
               {state.copied.value}
@@ -128,17 +149,19 @@ export function RendererDialog({
   id,
   state,
   embedded = false,
+  explicitOnly = false,
 }: {
   id: string;
   state: RendererState;
   embedded?: boolean;
+  explicitOnly?: boolean;
 }) {
-  const section = renderRendererSettingsSection(id, state);
+  const section = renderRendererSettingsSection(id, state, explicitOnly);
   return (
     <DialogSurface
       id={id}
       className="diagram-renderers"
-      label="Plugins"
+      label={explicitOnly ? 'Legacy Diagram Renderer' : 'Plugins'}
       presentation={embedded ? 'embedded' : device.value.compact ? 'fullscreen' : 'modal'}
       preferredWidth={px(580)}
       bodyInset="none"

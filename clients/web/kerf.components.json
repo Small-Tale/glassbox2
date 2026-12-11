@@ -1509,6 +1509,100 @@
       }
     },
     {
+      "id": "plugin-registry-settings",
+      "name": "Installed Plugins and File Type Associations",
+      "kind": "component",
+      "purpose": "Manage local renderer registrations and explicit file type associations.",
+      "source": "src/components/settings/plugin-registry-settings.tsx",
+      "publicExports": [
+        {
+          "name": "PluginRegistrySettings"
+        },
+        {
+          "name": "wirePluginRegistrySettings"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/settings/plugin-registry-settings.tsx",
+        "src/components/settings/plugin-registry-state.ts"
+      ],
+      "composition": {
+        "parents": {
+          "mode": "any",
+          "entries": []
+        },
+        "contexts": ["application-ui"],
+        "zones": [],
+        "children": {
+          "mode": "any",
+          "concepts": [],
+          "requiredConcepts": []
+        },
+        "state": [],
+        "wiring": {
+          "required": true,
+          "helpers": ["wirePluginRegistrySettings"],
+          "sources": [
+            {
+              "export": "wirePluginRegistrySettings",
+              "source": "src/components/settings/plugin-registry-settings.tsx",
+              "returnsDisposer": true
+            }
+          ],
+          "obligations": ["Wire registry and dialog actions."]
+        },
+        "responsive": {
+          "owner": "component",
+          "behaviors": ["wrap-dialog-actions"]
+        },
+        "layout": {
+          "roles": ["content"],
+          "geometry": {
+            "margin": "none",
+            "border": "none",
+            "padding": "none"
+          }
+        }
+      },
+      "boundaries": {
+        "rootClass": "plugin-registry-settings",
+        "publicClasses": ["plugin-registry-settings"],
+        "publicTokens": []
+      },
+      "accessibility": {
+        "obligations": ["Label registration and association fields."]
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/settings/plugin-registry-settings.tsx",
+        "composition": "src/components/settings/plugin-registry-settings.tsx"
+      },
+      "selection": {
+        "useWhen": ["Install a local renderer or manage explicit file associations."],
+        "avoidWhen": ["List built-in viewers."],
+        "uses": [
+          "button",
+          "surface-scaffold",
+          "empty-state",
+          "form",
+          "list",
+          "list-action-row",
+          "list-header",
+          "list-item",
+          "lucide-icon",
+          "renderer-dialog",
+          "row",
+          "select",
+          "state-banner",
+          "text",
+          "text-field",
+          "toolbar-control-group"
+        ],
+        "demoSource": "src/ux-demo/demos/settings/plugin-registry-settings.tsx",
+        "documentation": "../../docs/content-plugins.md"
+      }
+    },
+    {
       "id": "renderer-dialog",
       "name": "Plugins",
       "kind": "component",

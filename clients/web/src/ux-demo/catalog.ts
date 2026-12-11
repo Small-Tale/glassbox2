@@ -43,6 +43,7 @@ import { AnalysisSettingsDialogDemo } from './demos/settings/analysis-settings-d
 import { AppearanceChoicesDemo } from './demos/settings/appearance-choices.js';
 import { AppearanceMenuDemo } from './demos/settings/appearance-menu.js';
 import { CodeGuidanceSettingsDemo } from './demos/settings/code-guidance-settings.js';
+import { PluginRegistrySettingsDemo } from './demos/settings/plugin-registry-settings.js';
 import { RendererActionDemo } from './demos/settings/renderer-action.js';
 import { RendererDialogDemo } from './demos/settings/renderer-dialog.js';
 import { RendererStatusDemo } from './demos/settings/renderer-status.js';
@@ -70,6 +71,7 @@ export const componentDemos = {
   'share-menu': ShareMenuDemo,
   'export-dialog': ExportDialogDemo,
   'renderer-dialog': RendererDialogDemo,
+  'plugin-registry-settings': PluginRegistrySettingsDemo,
   'symbol-outline-dialog': SymbolOutlineDialogDemo,
   'storage-dialog': StorageDialogDemo,
   'review-navigator': ReviewNavigatorDemo,
