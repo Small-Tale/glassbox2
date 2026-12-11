@@ -940,9 +940,14 @@ struct AttachmentView {
     preview: Option<&'static str>,
     /// Whether the explicit open action is offered: only a verified attachment can be opened.
     openable: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    plugin_preview: bool,
 }
 
-fn message_view(message: &FeedbackMessage) -> MessageView {
+fn message_view(
+    message: &FeedbackMessage,
+    registry: Option<&glassbox_settings::RendererRegistry>,
+) -> MessageView {
     MessageView {
         author: message.author.clone(),
         markdown: message.markdown.clone(),
@@ -956,6 +961,11 @@ fn message_view(message: &FeedbackMessage) -> MessageView {
                     filename: item.filename.clone(),
                     preview: kind.map(crate::attachments::Kind::preview),
                     openable: kind.is_some(),
+                    plugin_preview: crate::registered_previews::preview_available(
+                        registry,
+                        std::path::Path::new(&item.filename),
+                        &item.bytes,
+                    ),
                 }
             })
             .collect(),
@@ -963,6 +973,7 @@ fn message_view(message: &FeedbackMessage) -> MessageView {
 }
 
 fn view(feedback: &ReviewFeedback, path: &str) -> DiscussionView {
+    let registry = crate::registered_previews::active_registry();
     DiscussionView {
         threads: feedback
             .threads()
@@ -973,13 +984,13 @@ fn view(feedback: &ReviewFeedback, path: &str) -> DiscussionView {
                 revision: thread.revision,
                 anchor: thread.anchor.clone(),
                 origin: thread.origin.clone(),
-                opening: message_view(&thread.opening),
+                opening: message_view(&thread.opening, registry.as_ref()),
                 replies: thread
                     .replies
                     .iter()
                     .map(|reply| ReplyView {
                         id: reply.id,
-                        message: message_view(&reply.message),
+                        message: message_view(&reply.message, registry.as_ref()),
                     })
                     .collect(),
             })

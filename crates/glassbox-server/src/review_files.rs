@@ -6,7 +6,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use glassbox_comparison::{
     GitChange, GitFileChange, GitReview, GitReviewMode, compare_difftool_paths,
-    compare_direct_content, compare_git_content, compare_paths, compare_text_bytes,
+    compare_direct_content_with, compare_git_content_with, compare_paths, compare_text_bytes,
     direct_after_bytes, direct_before_bytes, direct_preview_bytes, git_after_bytes,
     git_before_bytes, git_preview_bytes, review_git_roster,
 };
@@ -100,6 +100,14 @@ enum FileContent {
 }
 
 #[derive(Serialize)]
+struct SelectedContent {
+    #[serde(flatten)]
+    content: FileContent,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    plugin_preview: Vec<AnchorSide>,
+}
+
+#[derive(Serialize)]
 struct MediaMetadata {
     content_type: &'static str,
     size: usize,
@@ -151,9 +159,17 @@ impl Entries {
     }
 
     fn content(&self, index: usize) -> io::Result<ComparisonData> {
+        self.content_with(index, |_, _, _| {})
+    }
+
+    fn content_with(
+        &self,
+        index: usize,
+        inspect: impl FnMut(AnchorSide, &Path, &[u8]),
+    ) -> io::Result<ComparisonData> {
         match self {
-            Self::Git(review) => compare_git_content(review, index),
-            Self::Direct(entries) => compare_direct_content(&entries[index]),
+            Self::Git(review) => compare_git_content_with(review, index, inspect),
+            Self::Direct(entries) => compare_direct_content_with(&entries[index], inspect),
         }
     }
 }
@@ -187,7 +203,14 @@ pub(crate) async fn selected(
     blocking(move || {
         let result = load(input.source, difftool)?;
         validate_selection(&result, input.index, &input.path)?;
-        Ok(match result.display_content(input.index)? {
+        let registry = crate::registered_previews::active_registry();
+        let mut plugin_preview = Vec::new();
+        let data = result.display_content_with(input.index, |side, path, bytes| {
+            if crate::registered_previews::preview_available(registry.as_ref(), path, bytes) {
+                plugin_preview.push(side);
+            }
+        })?;
+        let content = match data {
             ComparisonData::Text(hunks) => FileContent::Text {
                 revision: text_revision(&hunks)?,
                 after_lines: match hunks.is_empty() {
@@ -207,6 +230,10 @@ pub(crate) async fn selected(
                 FileContent::UnavailableLfs { before, after }
             }
             ComparisonData::Binary => FileContent::Binary,
+        };
+        Ok(SelectedContent {
+            content,
+            plugin_preview,
         })
     })
     .await
@@ -423,7 +450,15 @@ impl Comparison {
     }
 
     fn display_content(&self, index: usize) -> io::Result<ComparisonData> {
-        let content = self.entries.content(index)?;
+        self.display_content_with(index, |_, _, _| {})
+    }
+
+    fn display_content_with(
+        &self,
+        index: usize,
+        inspect: impl FnMut(AnchorSide, &Path, &[u8]),
+    ) -> io::Result<ComparisonData> {
+        let content = self.entries.content_with(index, inspect)?;
         if let ComparisonData::Media { before, after } = &content {
             if diagram_assets(before, after) {
                 let before = before.as_ref().map_or(&[][..], |asset| &asset.bytes);

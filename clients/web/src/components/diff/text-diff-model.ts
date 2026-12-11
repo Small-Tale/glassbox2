@@ -1,3 +1,5 @@
+import type { ComparisonPreviewAvailability } from '../../shared/contract/renderer-preview.js';
+
 export type DiffLine = {
   kind: 'context' | 'added' | 'removed';
   before_line: number | null;
@@ -17,11 +19,13 @@ export type TextHunk = {
 export type MediaMetadata = { content_type: string; size: number; revision: string };
 export type MediaSides<T> = { before: T | null; after: T | null };
 
-export type FileContent =
+export type FileContent = (
   | { kind: 'text'; revision: string; hunks: TextHunk[]; diagram?: boolean; after_lines?: number | null }
   | ({ kind: 'media' } & MediaSides<MediaMetadata>)
   | { kind: 'unavailable_lfs' }
-  | { kind: 'binary' };
+  | { kind: 'binary' }
+) &
+  ComparisonPreviewAvailability;
 
 export function splitLines(lines: readonly DiffLine[]) {
   const rows: { before?: DiffLine; after?: DiffLine }[] = [];

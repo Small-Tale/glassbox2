@@ -353,6 +353,7 @@
       ],
       "publicTokens": [],
       "uses": [
+        "registered-preview",
         "button",
         "content-item",
         "empty-state",
@@ -513,6 +514,37 @@
         "padding": "none"
       },
       "documentation": "src/components/diff/README.md"
+    },
+    {
+      "id": "registered-preview",
+      "name": "Registered Renderer Preview",
+      "kind": "component",
+      "purpose": "Render associated files through their installed plugin with an original-content fallback.",
+      "useWhen": [
+        "Offer a renderer plugin preview next to the original content."
+      ],
+      "avoidWhen": [
+        "Show the original file or expose direct access to renderer bytes."
+      ],
+      "publicClasses": [
+        "registered-preview"
+      ],
+      "publicTokens": [],
+      "uses": [
+        "button",
+        "media-diff-view",
+        "row",
+        "state-banner",
+        "text"
+      ],
+      "source": "src/components/diff/registered-preview.tsx",
+      "demoSource": "src/ux-demo/demos/diff/registered-preview.tsx",
+      "geometry": {
+        "margin": "none",
+        "border": "none",
+        "padding": "none"
+      },
+      "documentation": "../../docs/content-plugins.md"
     },
     {
       "id": "relocation-offer",

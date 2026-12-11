@@ -118,10 +118,9 @@ fn registered_image_preview_renders_binary_comparisons_and_text_attachments() {
     assert_eq!(status, 200, "{image}");
     assert_eq!(image["content_type"], "image/svg+xml");
     assert_static_document(address, request.clone());
-    assert_eq!(
-        post("/api/v1/review/file", file.clone()).1["kind"],
-        "binary"
-    );
+    let original = post("/api/v1/review/file", file.clone()).1;
+    assert_eq!(original["kind"], "binary");
+    assert_eq!(original["plugin_preview"], json!(["before", "after"]));
     assert_eq!(
         post(
             PREVIEW,
@@ -197,6 +196,7 @@ fn registered_image_preview_renders_binary_comparisons_and_text_attachments() {
     fs::write(&after, "after\n").unwrap();
     let selection = json!({"source":{"kind":"paths","before":before,"after":after},"index":0,"path":"note.txt"});
     let (_, source) = post("/api/v1/review/file", selection.clone());
+    assert_eq!(source["plugin_preview"], json!(["before", "after"]));
     let (status, discussion) = post(
         "/api/v1/review/discussion",
         json!({"selection":selection,"operation":{
@@ -213,7 +213,9 @@ fn registered_image_preview_renders_binary_comparisons_and_text_attachments() {
         }}),
     );
     assert_eq!(status, 200, "{attached}");
-    let attachment = &attached["threads"][0]["opening"]["attachments"][0]["id"];
+    let attachment = &attached["threads"][0]["opening"]["attachments"][0];
+    assert_eq!(attachment["plugin_preview"], true);
+    let attachment = &attachment["id"];
     let target = json!({"kind":"attachment","attachment":{"selection":selection,"thread":thread["id"],"attachment":attachment}});
     let reply = post(PREVIEW, backed_preview(address, &target));
     assert_eq!(reply.0, 200, "{}", reply.1);

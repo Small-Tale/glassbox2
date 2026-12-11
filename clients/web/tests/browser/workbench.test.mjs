@@ -3898,6 +3898,108 @@ test(
   },
 );
 
+test(
+  'GB2-TKS6TB shows real plugin previews for comparison sides and discussion attachments',
+  { timeout: 90_000 },
+  async () => {
+    let executable;
+    await withWorkbench(
+      async (page, url, { repo }) => {
+        const binaryPath = join(repo, 'drawing.psd');
+        let previewRequests = 0;
+        page.on('request', (request) => {
+          if (request.url().endsWith('/api/v1/review/renderer-preview')) previewRequests += 1;
+        });
+        await writeFile(binaryPath, Buffer.from([0, 255, 16]));
+        const git = (...args) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: repo });
+        git('add', 'drawing.psd');
+        git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'add drawing');
+        await writeFile(binaryPath, 'bad-preview');
+        await writeFile(join(repo, 'long.txt'), 'attachment-note');
+
+        const setting = (path, data) => page.request.put(new URL('/api/v1/settings/' + path, url).href, { data });
+        assert((await setting('renderer-registration/synthetic', { name: 'Preview Fixture', executable })).ok());
+        for (const file_type of ['.psd', '.txt']) {
+          assert((await setting('renderer-association', { file_type, renderer: 'synthetic' })).ok());
+        }
+        await page.goto(url);
+        const button = (name) => page.getByRole('button', { name, exact: true });
+        const file = (name) => page.getByRole('treeitem', { name });
+        await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+        await button('Open Comparison').click();
+        await file(/drawing\.psd/u).click();
+        const showBefore = button('Show Before Plugin Preview');
+        await showBefore.waitFor();
+        assert.equal(previewRequests, 0, 'the file response already indicates preview availability');
+        await showBefore.click();
+        const before = page.getByRole('img', { name: 'Before image', exact: true });
+        await before.waitFor();
+        assert(await before.evaluate((element) => element.decode().then(() => element.naturalWidth > 0)));
+        assert.match(await before.getAttribute('src'), /^data:image\/svg\+xml;base64,/u);
+        assert.equal(previewRequests, 2, 'one revision check and one render request');
+        await button('Show After Plugin Preview').click();
+        await page.getByText('Plugin Preview Unavailable', { exact: true }).waitFor();
+        await before.waitFor();
+        await page.getByText('Binary File Changed', { exact: true }).waitFor();
+        await button('Hide Before Plugin Preview').click();
+        await before.waitFor({ state: 'detached' });
+
+        await file(/long\.txt/u).click({ modifiers: ['ControlOrMeta'] });
+        const textCard = page.getByRole('region', { name: 'long.txt', exact: true });
+        await textCard.getByRole('button', { name: 'Show After Plugin Preview', exact: true }).click();
+        await textCard.getByRole('img', { name: 'After image', exact: true }).waitFor();
+        await textCard.getByText('attachment-note', { exact: true }).waitFor();
+        for (const width of [1440, 940, 390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForFunction((viewport) => {
+            const main = document.querySelector('[data-workbench-main]')?.getBoundingClientRect();
+            if (main === undefined) return false;
+            if (viewport === 390) return main.left < 1 && main.right > viewport - 1;
+            if (viewport === 940) return main.left > 200 && main.right > viewport - 1;
+            return main.left > 200 && main.right < viewport - 250;
+          }, width);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await capture(page, `GB2-TKS6TB-comparison-${width}`);
+        }
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await capture(page, 'GB2-TKS6TB-comparison-dark-1440');
+        await page.emulateMedia({ colorScheme: 'light' });
+        await file(/bundle\.ts/u).click();
+        await commentLine(page, 1).click();
+        const inspector = page.getByRole('region', { name: 'Discussion' });
+        await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Synthetic report.');
+        await button('Add Comment').click();
+        await button('Attach to Thread').waitFor();
+        const saved = page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/discussion') && response.request().postDataJSON().operation?.kind === 'attach',
+        );
+        await page.locator('input[type="file"]').setInputFiles({
+          name: 'report.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('attachment-note'),
+        });
+        assert((await saved).ok());
+        await button('Show Plugin Preview for report.txt').click();
+        await inspector.getByRole('img', { name: 'report.txt image', exact: true }).waitFor();
+        await capture(page, 'GB2-TKS6TB-attachment-1440');
+        await button('Hide Plugin Preview for report.txt').click();
+        await inspector.getByRole('img', { name: 'report.txt image', exact: true }).waitFor({ state: 'detached' });
+      },
+      {
+        environment: ({ scratch }) => {
+          executable = join(scratch, `preview-fixture${process.platform === 'win32' ? '.exe' : ''}`);
+          if (!existsSync(executable)) {
+            const fixture = join(root, 'crates', 'glassbox-server', 'tests', 'fixtures', 'image_renderer.rs');
+            execFileSync('rustc', [fixture, '-o', executable], { windowsHide: true });
+          }
+          return {};
+        },
+      },
+    );
+  },
+);
+
 // HS2-3G613V: attachments preview only when the host verifies them, and open externally only on request.
 test(
   'HS2-3G613V attachments preview safely, refuse unsupported files and open externally on request',

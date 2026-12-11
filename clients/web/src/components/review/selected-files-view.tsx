@@ -5,7 +5,7 @@ import { Row } from '@kerfjs/ui/row';
 import { StateBanner } from '@kerfjs/ui/state-banner';
 import { Text } from '@kerfjs/ui/text';
 import { ToolbarButton, ToolbarControlGroup } from '@kerfjs/ui/toolbar-control-group';
-import { delegate, effect } from 'kerfjs';
+import { delegate, effect, type SafeHtml } from 'kerfjs';
 import { Code, Workflow } from 'lucide';
 
 import { AnalysisContext } from '../analysis/analysis-context.js';
@@ -112,6 +112,7 @@ export function SelectedFilesView({
   discussion,
   find,
   analysis,
+  renderPreview,
 }: {
   id: string;
   cards: SelectedFilesState;
@@ -121,6 +122,7 @@ export function SelectedFilesView({
   /** GB2-K06SPH: each card's Find matches, keyed by path. */
   find?: ReadonlyMap<string, FindResult>;
   analysis?: AnalysisState;
+  renderPreview?: (target: CardTarget) => SafeHtml;
 }) {
   const targets = cards.targets();
   const shown = targets.slice(0, cards.shown.value);
@@ -186,6 +188,7 @@ export function SelectedFilesView({
             {preview?.kind === 'unavailable' ? (
               <StateBanner tone="warning" title="Diagram Preview Unavailable" />
             ) : null}
+            {renderPreview?.(target)}
             {body(id, target, content, text, cards, discussion, find?.get(file.path))}
           </ContentItem>
         );

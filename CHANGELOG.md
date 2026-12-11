@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Show registered image renderer previews for associated comparison sides and discussion attachments (GB2-TKS6TB).
 - Show risk and guidance results above each comparison card's diff and offer Render Diagram in diagram cards (GB2-8S4R03).
 - Add opt-in static HTML output to the registered renderer host API (GB2-X6RHMP).
 - Add the local host API for registered image renderers and file-type associations (GB2-0QZ09Y).

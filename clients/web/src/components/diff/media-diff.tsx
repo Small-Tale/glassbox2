@@ -23,7 +23,7 @@ export function mediaModeLabel(mode: MediaMode): string {
 }
 export type MediaDiffImages = MediaSides<MediaImage>;
 const sides = ['before', 'after'] as const;
-const labels = { before: 'Before', after: 'After' };
+const defaultLabels = { before: 'Before', after: 'After' };
 
 function regionStyle({ left, top, width, height }: ImageRegion) {
   return `left:${left * 100}%;top:${top * 100}%;width:${width * 100}%;height:${height * 100}%`;
@@ -35,6 +35,8 @@ export function MediaDiff({
   state,
   regions = [],
   flush = false,
+  labels = defaultLabels,
+  showLabels = true,
 }: {
   id: string;
   images: MediaDiffImages;
@@ -42,6 +44,8 @@ export function MediaDiff({
   regions?: { side: Side; id: number; target: ImageRegion }[];
   /** Drop the outer padding inside a container that already insets its content, such as a card (GB2-JP199Z). */
   flush?: boolean;
+  labels?: Record<Side, string>;
+  showLabels?: boolean;
 }) {
   const mode = state.mode.value;
   const drawing = state.drawing.value;
@@ -108,33 +112,37 @@ export function MediaDiff({
               if (image === null) return null;
               return (
                 <section class="media-diff__pane" aria-label={labels[side]}>
-                  <div class="media-diff__label">
-                    <Row gap="xs" vAlign="middle">
-                      <Text weight="strong" flush>
-                        {labels[side]}
-                      </Text>
-                      {focusable ? (
-                        <Button
-                          size="compact"
-                          emphasis="plain"
-                          action={`${id}:focus:${side}`}
-                          title={`Focus ${labels[side]} Image`}
-                          ariaLabel={`Focus ${labels[side]} Image`}
-                          icon={<LucideIcon icon={Maximize2} name="maximize-2" />}
-                        />
-                      ) : null}
-                      {focused ? (
-                        <Button
-                          size="compact"
-                          emphasis="plain"
-                          action={`${id}:exit-focus`}
-                          title="Exit Focus"
-                          ariaLabel="Exit Focus"
-                          icon={<LucideIcon icon={Minimize2} name="minimize-2" />}
-                        />
-                      ) : null}
-                    </Row>
-                  </div>
+                  {!showLabels && !focusable && !focused ? null : (
+                    <div class="media-diff__label">
+                      <Row gap="xs" vAlign="middle">
+                        {showLabels ? (
+                          <Text weight="strong" flush>
+                            {labels[side]}
+                          </Text>
+                        ) : null}
+                        {focusable ? (
+                          <Button
+                            size="compact"
+                            emphasis="plain"
+                            action={`${id}:focus:${side}`}
+                            title={`Focus ${labels[side]} Image`}
+                            ariaLabel={`Focus ${labels[side]} Image`}
+                            icon={<LucideIcon icon={Maximize2} name="maximize-2" />}
+                          />
+                        ) : null}
+                        {focused ? (
+                          <Button
+                            size="compact"
+                            emphasis="plain"
+                            action={`${id}:exit-focus`}
+                            title="Exit Focus"
+                            ariaLabel="Exit Focus"
+                            icon={<LucideIcon icon={Minimize2} name="minimize-2" />}
+                          />
+                        ) : null}
+                      </Row>
+                    </div>
+                  )}
                   {mode === 'metadata' ? (
                     <dl>
                       <dt>Type</dt>

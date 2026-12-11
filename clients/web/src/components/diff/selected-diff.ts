@@ -2,6 +2,7 @@ import { effect, signal } from 'kerfjs';
 
 import { renderBuiltinDiagram } from '../../lib/diagrams/browser-diagram.ts';
 import type { BuiltinDiagramFormat } from '../../lib/diagrams/diagram-protocol.js';
+import type { ComparisonPreviewAvailability } from '../../shared/contract/renderer-preview.js';
 import type { ReviewSource, ReviewSourceState } from '../review/review-source.js';
 import type { FileContent, MediaMetadata, MediaSides } from './text-diff-model.js';
 
@@ -10,7 +11,7 @@ type Result =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | Exclude<FileContent, { kind: 'media' }>
-  | ({ kind: 'media' } & MediaSides<MediaImage>);
+  | ({ kind: 'media' } & MediaSides<MediaImage> & ComparisonPreviewAvailability);
 type Selection = { source: ReviewSource; index: number; path: string };
 type PendingToolbar =
   { kind: 'text'; diagramAvailable: boolean } | { kind: 'media'; images: MediaSides<MediaImage>; diagram: boolean };
@@ -163,7 +164,7 @@ export function selectedDiff(state: ReviewSourceState, load = fetchContent) {
       .then(async (content): Promise<Result> => {
         if (content.kind !== 'media') return content;
         const [before, after] = await Promise.all([image('before', content.before), image('after', content.after)]);
-        return { kind: 'media', before, after };
+        return { ...content, before, after };
       })
       .then(
         (content) => {

@@ -10,6 +10,13 @@ const comparisonContext = {
   error: ['Selected File Unavailable', 'context'],
 };
 const examples = {
+  'registered-preview': {
+    populated: 'Ready',
+    empty: 'No Association',
+    loading: 'Rendering Preview',
+    error: 'Preview Unavailable',
+    overflow: 'Long Attachment Name',
+  },
   'source-context': {
     populated: 'Git Working Tree',
     empty: ['No Review Source', 'context'],

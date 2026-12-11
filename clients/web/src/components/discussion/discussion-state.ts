@@ -3,6 +3,8 @@ import { debounce } from 'kerfjs/timing';
 
 import { renderBuiltinDiagram } from '../../lib/diagrams/browser-diagram.ts';
 import type { BuiltinDiagramFormat } from '../../lib/diagrams/diagram-protocol.js';
+import type { RendererPreviewTarget } from '../../shared/contract/renderer-preview.ts';
+import { createRegisteredPreviews } from '../diff/registered-previews.ts';
 import type { Definition } from '../review/definition-navigation.js';
 import type { CommitLink, CommitTarget } from '../review/review-link.js';
 import type { ReviewSource, ReviewSourceState } from '../review/review-source.js';
@@ -30,7 +32,13 @@ export type Anchor = {
   target: { kind: 'line'; start: number; end: number } | ImageRegion;
 };
 /** HS2-3G613V: `preview` and `openable` are present only for an attachment the host verified. */
-export type Attachment = { id: number; filename: string; preview?: 'image' | 'pdf'; openable?: boolean };
+export type Attachment = {
+  id: number;
+  filename: string;
+  preview?: 'image' | 'pdf';
+  openable?: boolean;
+  plugin_preview?: boolean;
+};
 type Message = { author: string; markdown: string; attachments: Attachment[] };
 export type AttachmentPreview =
   { status: 'loading' } | { status: 'ready'; url: string } | { status: 'failed'; message: string };
@@ -145,6 +153,7 @@ export function createDiscussionState(
   locate = relocateThread,
   attachments: AttachmentApi = attachmentApi,
   follow: SourceLinkApi = followSourceLink,
+  registeredPreviews = createRegisteredPreviews(),
 ) {
   const threads = signal<Thread[]>([]);
   const threadId = signal<number | null>(null);
@@ -363,6 +372,23 @@ export function createDiscussionState(
       }
     }
   });
+  const stopRegisteredPreviews = effect(() => {
+    const thread = activeThread();
+    const selection = current;
+    const targets = new Map<string, RendererPreviewTarget>();
+    if (thread !== undefined && selection !== null) {
+      for (const { attachments } of [thread.opening, ...thread.replies.map(({ message }) => message)]) {
+        for (const { id, plugin_preview } of attachments) {
+          if (plugin_preview !== true) continue;
+          targets.set(`${id}:after`, {
+            kind: 'attachment',
+            attachment: { selection, thread: thread.id, attachment: id },
+          });
+        }
+      }
+    }
+    registeredPreviews.sync(thread?.id, targets);
+  });
 
   /** Enlarge an image or open a PDF preview; choosing it again collapses it. A PDF loads when first opened. */
   function toggleAttachment(id: number) {
@@ -399,6 +425,8 @@ export function createDiscussionState(
     stopSourceCache();
     stopLoading();
     stopPreviews();
+    stopRegisteredPreviews();
+    registeredPreviews.clear();
     clearAttachmentPreviews();
   }
 
@@ -753,6 +781,7 @@ export function createDiscussionState(
     artifact,
     previewArtifact,
     attachmentPreviews,
+    registeredPreviews,
     expandedAttachment,
     attachmentStatus,
     saved,

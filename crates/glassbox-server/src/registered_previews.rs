@@ -1,7 +1,7 @@
 //! Registered renderers receive selected file bytes through a bounded stdin/stdout exchange.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use axum::Json;
@@ -10,7 +10,9 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use glassbox_model::{DifftoolInput, feedback::AnchorSide};
-use glassbox_settings::{RendererFileType, RendererRegistration, SettingsError, SettingsStore};
+use glassbox_settings::{
+    RendererFileType, RendererRegistration, RendererRegistry, SettingsError, SettingsStore,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::process::Command;
@@ -266,14 +268,8 @@ fn prepare(
             (PathBuf::from(name), bytes)
         }
     };
-    let content_type = glassbox_comparison::asset_type(&path)
-        .or_else(|| attachments::sniff(&bytes).map(Kind::media_type))
-        .or_else(|| {
-            (!bytes.contains(&0) && std::str::from_utf8(&bytes).is_ok()).then_some("text/plain")
-        });
-    let registration = registry
-        .renderer_for(&path, content_type)
-        .filter(|registration| registration.executable.is_file())
+    let content_type = content_type(&path, &bytes);
+    let registration = renderer(&registry, &path, content_type)
         .cloned()
         .ok_or_else(not_found)?;
     Ok(Prepared {
@@ -282,6 +278,41 @@ fn prepare(
         content_type,
         bytes,
     })
+}
+
+fn content_type(path: &Path, bytes: &[u8]) -> Option<&'static str> {
+    glassbox_comparison::asset_type(path)
+        .or_else(|| attachments::sniff(bytes).map(Kind::media_type))
+        .or_else(|| {
+            (!bytes.contains(&0) && std::str::from_utf8(bytes).is_ok()).then_some("text/plain")
+        })
+}
+
+fn renderer<'a>(
+    registry: &'a RendererRegistry,
+    path: &Path,
+    content_type: Option<&str>,
+) -> Option<&'a RendererRegistration> {
+    registry
+        .renderer_for(path, content_type)
+        .filter(|registration| registration.executable.is_file())
+}
+
+pub(crate) fn active_registry() -> Option<RendererRegistry> {
+    SettingsStore::for_current_user()
+        .and_then(|store| store.load_renderer_registry())
+        .ok()
+        .filter(|registry| !registry.associations().is_empty())
+}
+
+pub(crate) fn preview_available(
+    registry: Option<&RendererRegistry>,
+    path: &Path,
+    bytes: &[u8],
+) -> bool {
+    bytes.len() <= MAX_INPUT
+        && registry
+            .is_some_and(|registry| renderer(registry, path, content_type(path, bytes)).is_some())
 }
 
 fn not_found() -> ApiError {

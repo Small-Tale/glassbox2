@@ -15,6 +15,7 @@ import { DiffFindFieldDemo } from './demos/diff/diff-find-field.js';
 import { MediaDiffDemo } from './demos/diff/media-diff.js';
 import { MediaDiffToolbarDemo } from './demos/diff/media-diff-toolbar.js';
 import { MediaDiffViewDemo } from './demos/diff/media-diff-view.js';
+import { RegisteredPreviewDemo } from './demos/diff/registered-preview.js';
 import { TextDiffDemo } from './demos/diff/text-diff.js';
 import { TextDiffToolbarDemo } from './demos/diff/text-diff-toolbar.js';
 import { TextDiffViewDemo } from './demos/diff/text-diff-view.js';
@@ -61,6 +62,7 @@ export const componentDemos = {
   'text-diff': TextDiffDemo,
   'comparison-tools-menu': ComparisonToolsMenuDemo,
   'media-diff': MediaDiffDemo,
+  'registered-preview': RegisteredPreviewDemo,
   'analysis-controls': AnalysisControlsDemo,
   'review-discussion': DiscussionDemo,
   'relocation-offer': RelocationOfferDemo,

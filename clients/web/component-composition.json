@@ -1227,6 +1227,90 @@
       }
     },
     {
+      "key": "glassbox2:registered-preview",
+      "package": "glassbox2",
+      "id": "registered-preview",
+      "name": "Registered Renderer Preview",
+      "kind": "component",
+      "purpose": "Render associated files through their installed plugin with an original-content fallback.",
+      "publicExports": [
+        {
+          "name": "RegisteredPreview"
+        },
+        {
+          "name": "wireRegisteredPreview"
+        }
+      ],
+      "sourceLinks": [
+        "src/components/diff/registered-preview.tsx",
+        "src/components/diff/registered-previews.ts"
+      ],
+      "source": "src/components/diff/registered-preview.tsx",
+      "parents": {
+        "mode": "any",
+        "entries": []
+      },
+      "contexts": [
+        "application-ui"
+      ],
+      "zones": [],
+      "children": {
+        "mode": "any",
+        "concepts": [],
+        "requiredConcepts": []
+      },
+      "state": [],
+      "wiring": {
+        "required": true,
+        "helpers": [
+          "wireRegisteredPreview"
+        ],
+        "sources": [
+          {
+            "export": "wireRegisteredPreview",
+            "source": "src/components/diff/registered-preview.tsx",
+            "returnsDisposer": true
+          }
+        ],
+        "obligations": [
+          "Delegate preview actions and dispose the binding when its parent leaves."
+        ]
+      },
+      "responsive": {
+        "owner": "component",
+        "behaviors": [
+          "wrap-preview-actions"
+        ]
+      },
+      "layout": {
+        "roles": [
+          "content"
+        ],
+        "geometry": {
+          "margin": "none",
+          "border": "none",
+          "padding": "none"
+        }
+      },
+      "accessibility": {
+        "obligations": [
+          "Name each action by side or attachment. Report progress and failures."
+        ]
+      },
+      "boundaries": {
+        "rootClass": "registered-preview",
+        "publicClasses": [
+          "registered-preview"
+        ],
+        "publicTokens": []
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/diff/registered-preview.tsx",
+        "composition": "src/components/diff/registered-preview.tsx"
+      }
+    },
+    {
       "key": "glassbox2:relocation-offer",
       "package": "glassbox2",
       "id": "relocation-offer",

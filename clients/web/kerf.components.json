@@ -476,6 +476,7 @@
         "demoSource": "src/ux-demo/demos/discussion/discussion-inspector.tsx",
         "documentation": "src/components/discussion/README.md",
         "uses": [
+          "registered-preview",
           "button",
           "content-item",
           "empty-state",
@@ -2757,6 +2758,80 @@
         "uses": ["badge", "empty-state", "state-banner", "tree-list"],
         "demoSource": "src/ux-demo/demos/review/symbol-outline-body.tsx",
         "documentation": "src/components/review/README.md"
+      }
+    },
+    {
+      "id": "registered-preview",
+      "name": "Registered Renderer Preview",
+      "kind": "component",
+      "purpose": "Render associated files through their installed plugin with an original-content fallback.",
+      "source": "src/components/diff/registered-preview.tsx",
+      "publicExports": [
+        {
+          "name": "RegisteredPreview"
+        },
+        {
+          "name": "wireRegisteredPreview"
+        }
+      ],
+      "sourceLinks": ["src/components/diff/registered-preview.tsx", "src/components/diff/registered-previews.ts"],
+      "composition": {
+        "parents": {
+          "mode": "any",
+          "entries": []
+        },
+        "contexts": ["application-ui"],
+        "zones": [],
+        "children": {
+          "mode": "any",
+          "concepts": [],
+          "requiredConcepts": []
+        },
+        "state": [],
+        "wiring": {
+          "required": true,
+          "helpers": ["wireRegisteredPreview"],
+          "sources": [
+            {
+              "export": "wireRegisteredPreview",
+              "source": "src/components/diff/registered-preview.tsx",
+              "returnsDisposer": true
+            }
+          ],
+          "obligations": ["Delegate preview actions and dispose the binding when its parent leaves."]
+        },
+        "responsive": {
+          "owner": "component",
+          "behaviors": ["wrap-preview-actions"]
+        },
+        "layout": {
+          "roles": ["content"],
+          "geometry": {
+            "margin": "none",
+            "border": "none",
+            "padding": "none"
+          }
+        }
+      },
+      "boundaries": {
+        "rootClass": "registered-preview",
+        "publicClasses": ["registered-preview"],
+        "publicTokens": []
+      },
+      "accessibility": {
+        "obligations": ["Name each action by side or attachment. Report progress and failures."]
+      },
+      "diagnostics": [],
+      "provenance": {
+        "selection": "src/components/diff/registered-preview.tsx",
+        "composition": "src/components/diff/registered-preview.tsx"
+      },
+      "selection": {
+        "useWhen": ["Offer a renderer plugin preview next to the original content."],
+        "avoidWhen": ["Show the original file or expose direct access to renderer bytes."],
+        "uses": ["button", "media-diff-view", "row", "state-banner", "text"],
+        "demoSource": "src/ux-demo/demos/diff/registered-preview.tsx",
+        "documentation": "../../docs/content-plugins.md"
       }
     },
     {

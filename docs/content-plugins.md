@@ -1,14 +1,25 @@
 # Content renderer plugins
 
-## Planned file preview support
+## File preview support
 
 The scope decision in `GB2-SFTETH` covers any associated file type, including
 UTF-8 text and binary files. A renderer plugin can turn a file into an image
-preview (SVG or a supported raster format) or an isolated HTML preview. Glassbox
-will associate each file type with one installed renderer plugin. A person can
+preview (SVG or a supported raster format). Isolated HTML presentation is
+planned. Glassbox associates each file type with one installed renderer plugin. A person can
 choose a different plugin by replacing that association.
 
 The host contract for registered renderers is described below (`GB2-0QZ09Y`).
+`GB2-TKS6TB` adds the Workbench image preview. Use **Show Before Plugin Preview**
+or **Show After Plugin Preview** for an associated side of a comparison. In a
+discussion, use **Show Plugin Preview** on an associated attachment. Each preview
+can be hidden independently. A failed preview leaves the original content
+available and offers a retry.
+
+The selected-file response includes a `plugin_preview` array of available sides.
+An associated discussion attachment includes `plugin_preview: true`. These
+fields are omitted when no plugin applies. The Workbench requests the renderer
+revision and output when a person chooses to show a preview.
+
 `GB2-X6RHMP` supplies the static HTML host contract. `GB2-T6MTGV` tracks its
 isolated Workbench presentation. `GB2-EP9QE5` tracks the Plugins settings design for installing
 plugins and associating file types, and `GB2-PV6GH4` tracks how that page

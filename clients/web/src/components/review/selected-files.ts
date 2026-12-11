@@ -1,5 +1,6 @@
 import { effect, signal } from 'kerfjs';
 
+import type { ComparisonPreviewAvailability } from '../../shared/contract/renderer-preview.js';
 import { createMediaDiffState, type MediaDiffState } from '../diff/media-diff-state.ts';
 import { fetchContent, fetchDiagram, fetchMediaImage, type MediaImage } from '../diff/selected-diff.ts';
 import type { TextDiffState } from '../diff/text-diff.js';
@@ -22,7 +23,7 @@ export type CardContent =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | Exclude<FileContent, { kind: 'media' }>
-  | ({ kind: 'media' } & MediaSides<MediaImage>);
+  | ({ kind: 'media' } & MediaSides<MediaImage> & ComparisonPreviewAvailability);
 export type CardTarget = { index: number; file: ReviewFile };
 type CardWindow = TextDiffState['window'];
 
@@ -90,7 +91,7 @@ export function createSelectedFiles(
             loadImage(selection, 'after', content.after, abort),
           ]);
           if (before.status === 'fulfilled' && after.status === 'fulfilled')
-            return { kind: 'media', before: before.value, after: after.value };
+            return { ...content, before: before.value, after: after.value };
           // One side failed: the other side's image is released before the card reports the failure.
           for (const side of [before, after])
             if (side.status === 'fulfilled')

@@ -30,6 +30,7 @@ import { wireDiffFindFieldDemo } from './demos/diff/diff-find-field.js';
 import { wireMediaDiffDemo } from './demos/diff/media-diff.js';
 import { wireMediaDiffToolbarDemo } from './demos/diff/media-diff-toolbar.js';
 import { wireMediaDiffViewDemo } from './demos/diff/media-diff-view.js';
+import { wireRegisteredPreviewDemo } from './demos/diff/registered-preview.js';
 import { wireTextDiffDemo } from './demos/diff/text-diff.js';
 import { wireTextDiffToolbarDemo } from './demos/diff/text-diff-toolbar.js';
 import { wireTextDiffViewDemo } from './demos/diff/text-diff-view.js';
@@ -209,6 +210,7 @@ const demoWiring: Partial<Record<DemoId, (element: HTMLElement) => () => void>> 
   'renderer-status': wireRendererStatusDemo,
   'symbol-outline-body': wireSymbolOutlineBodyDemo,
   'analysis-context': wireAnalysisContextDemo,
+  'registered-preview': wireRegisteredPreviewDemo,
   'media-diff-view': wireMediaDiffViewDemo,
   'analysis-toolbar': wireAnalysisToolbarDemo,
   'discussion-inspector': wireDiscussionInspectorDemo,

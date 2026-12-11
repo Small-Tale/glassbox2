@@ -38,5 +38,5 @@ fn main() {
         return;
     };
     assert!(request.contains(expected));
-    println!(r#"{{"version":2,"outcome":{{"status":"rendered","image":{{"content_type":"image/svg+xml","data_base64":"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiLz4="}}}}}}"#);
+    println!(r#"{{"version":2,"outcome":{{"status":"rendered","image":{{"content_type":"image/svg+xml","data_base64":"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0ODAiIGhlaWdodD0iMTgwIiB2aWV3Qm94PSIwIDAgNDgwIDE4MCI+PHJlY3Qgd2lkdGg9IjQ4MCIgaGVpZ2h0PSIxODAiIGZpbGw9IiNkY2U5ZmIiLz48dGV4dCB4PSIzNiIgeT0iOTgiIGZpbGw9IiMyMjNkNjIiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI2Ij5SZW5kZXJlciBwcmV2aWV3IGZpeHR1cmU8L3RleHQ+PC9zdmc+"}}}}}}"#);
 }

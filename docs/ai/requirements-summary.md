@@ -1,6 +1,6 @@
 # Requirements summary
 
-- [Content renderer plugins](../content-plugins.md#planned-file-preview-support) are planned for text and binary files, with image and isolated HTML previews and one selected plugin per file type (`GB2-SFTETH`). The shipped renderer contract covers diagram sources.
+- [Content renderer plugins](../content-plugins.md#file-preview-support) support associated text and binary files. The Workbench can display image previews of comparisons and discussion attachments (`GB2-TKS6TB`). Isolated HTML presentation and registry settings UI are tracked separately.
 - [Multi-file comparison cards](../comparison-content.md) show risk and guidance results above the matching diff and can render individual diagram cards (`GB2-8S4R03`).
 - [Core and local service](../core.md) is partly built. It provides the shared Rust workspace and real loopback readiness endpoint. The parity map identifies the v1 sources and linked product work.
 - [Web and Tauri host](../hosting.md) serves the built web client and catalog from one local HTTP origin. The desktop shell embeds the same host. Both clients can open review sources through the shared host.

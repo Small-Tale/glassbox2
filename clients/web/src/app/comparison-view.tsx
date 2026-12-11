@@ -18,6 +18,8 @@ import { wireDiffWindow } from '../components/diff/diff-window-wiring.js';
 import { wireLineCursor } from '../components/diff/line-cursor.js';
 import { MediaDiff, wireMediaDiff } from '../components/diff/media-diff.js';
 import type { MediaDiffState } from '../components/diff/media-diff-state.ts';
+import { RegisteredPreview, wireRegisteredPreview } from '../components/diff/registered-preview.js';
+import { createRegisteredPreviews } from '../components/diff/registered-previews.js';
 import type { selectedDiff } from '../components/diff/selected-diff.js';
 import { TextDiff, type TextDiffState, wireContextExpander } from '../components/diff/text-diff.js';
 import type { createDiscussionState } from '../components/discussion/discussion-state.js';
@@ -31,6 +33,7 @@ import {
 import type { ReviewFile, ReviewSourceState } from '../components/review/review-source.js';
 import type { SelectedFilesState } from '../components/review/selected-files.js';
 import { SelectedFilesView, wireSelectedFilesView } from '../components/review/selected-files-view.js';
+import type { RendererPreviewTarget } from '../shared/contract/renderer-preview.js';
 import { cardOutline } from './card-outline.ts';
 import type { ComparisonToolbarContent } from './comparison-toolbar.js';
 
@@ -65,6 +68,8 @@ export function createComparisonView({
   cards,
   cardsId,
 }: ComparisonViewOptions) {
+  const previews = createRegisteredPreviews();
+  const previewId = 'glassbox-comparison-plugin-preview';
   function render(file: ReviewFile | undefined, index: number | undefined, definition: Definition | undefined) {
     // GB2-NXF851: several selected files show as cards in a sunken comparison.
     const files = cards.targets().length;
@@ -78,6 +83,9 @@ export function createComparisonView({
             cards={cards}
             text={textDiff}
             analysis={analysis}
+            renderPreview={({ index }) => (
+              <RegisteredPreview id={previewId} target={String(index)} previews={previews} />
+            )}
             find={found.cards}
             discussion={{
               threads: discussion.fileThreads.value,
@@ -229,6 +237,14 @@ export function createComparisonView({
         }
       }
     }
+    if (!snapshot && file !== undefined && index !== undefined) {
+      comparison = (
+        <>
+          <RegisteredPreview id={previewId} target={String(index)} previews={previews} />
+          {comparison}
+        </>
+      );
+    }
     return { comparison, toolbarContent, snapshot, files: 0 };
   }
 
@@ -242,6 +258,35 @@ export function createComparisonView({
     const selectedFiles = wireSelectedFilesView(root, cardsId, cards, textDiff);
     const lineCursor = wireLineCursor(root, textDiff);
     const stopCards = cards.watch();
+    const stopPreviewControls = wireRegisteredPreview(root, previewId, previews);
+    const stopPreviews = effect(() => {
+      const review = source.review.value;
+      const active = source.activeSource.value;
+      const targets = new Map<string, RendererPreviewTarget>();
+      if (review !== null && active !== null) {
+        const cardTargets = cards.targets();
+        const index = source.selected.value;
+        const file = index === undefined ? undefined : review.files[index];
+        const visible =
+          cardTargets.length > 0
+            ? cardTargets.slice(0, cards.shown.value)
+            : index !== undefined && file !== undefined
+              ? [{ index, file }]
+              : [];
+        for (const target of visible) {
+          const content = cardTargets.length > 0 ? cards.content(target) : diff.result.value;
+          if (content === null || content.kind === 'error' || content.kind === 'loading') continue;
+          for (const side of content.plugin_preview ?? []) {
+            targets.set(`${target.index}:${side}`, {
+              kind: 'comparison',
+              file: { source: active, path: target.file.path, index: target.index },
+              side,
+            });
+          }
+        }
+      }
+      previews.sync(review, targets);
+    });
     // GB2-N7C83S: every card shows its file's threads, and a targeted file that leaves the cards is let go.
     const stopThreads = effect(() => {
       const paths = cards.targets().map(({ file }) => file.path);
@@ -251,6 +296,9 @@ export function createComparisonView({
     });
     return () => {
       stopThreads();
+      stopPreviews();
+      stopPreviewControls();
+      previews.clear();
       lineCursor();
       stopCards();
       selectedFiles();

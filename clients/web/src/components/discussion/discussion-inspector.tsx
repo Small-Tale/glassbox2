@@ -16,6 +16,7 @@ import { wireFilePickers } from '@kerfjs/ui/wire-file-pickers';
 import { ExternalLink } from 'lucide';
 
 import { LINE_COMMENT_EVENT, type LineCommentEvent } from '../diff/line-cursor.js';
+import { RegisteredPreview, wireRegisteredPreview } from '../diff/registered-preview.js';
 import type { Definition } from '../review/definition-navigation.js';
 import type { CommitTarget } from '../review/review-link.js';
 import {
@@ -39,6 +40,7 @@ const moveSides = [
   { value: 'before', label: 'Before' },
   { value: 'after', label: 'After' },
 ] as const;
+const registeredPreviewId = 'glassbox-attachment-plugin-preview';
 
 export function DiscussionInspector({
   state,
@@ -54,6 +56,14 @@ export function DiscussionInspector({
   const thread = state.activeThread();
   const artifact = state.artifact.value;
   function attachment({ id, filename, preview, openable }: Attachment) {
+    const pluginPreview = (
+      <RegisteredPreview
+        id={registeredPreviewId}
+        target={String(id)}
+        previews={state.registeredPreviews}
+        attachment={filename}
+      />
+    );
     if (!isDiagramAttachment(filename)) {
       // HS2-3G613V: only an attachment the host verified is previewed or offered to the operating system.
       const loaded = state.attachmentPreviews.value[id];
@@ -98,7 +108,9 @@ export function DiscussionInspector({
               stateLine('This window cannot show PDF previews. Use Open Externally.', 'quiet')
             )
           ) : null}
-          {preview === undefined ? <Text tone="quiet">Preview unavailable for this file type.</Text> : null}
+          {preview === undefined && state.registeredPreviews.state(`${id}:after`) === null ? (
+            <Text tone="quiet">Preview unavailable for this file type.</Text>
+          ) : null}
           {preview === undefined && openable !== true ? null : (
             <Row wrap controlInsets="trbl">
               {preview === undefined ? null : (
@@ -124,6 +136,7 @@ export function DiscussionInspector({
               ) : null}
             </Row>
           )}
+          {pluginPreview}
         </div>
       );
     }
@@ -145,6 +158,7 @@ export function DiscussionInspector({
             </details>
           </>
         )}
+        {pluginPreview}
       </div>
     );
   }
@@ -450,6 +464,7 @@ export function wireDiscussion(
     { signal },
   );
   const stopContentItems = wireContentItems(root);
+  const stopRegisteredPreviews = wireRegisteredPreview(root, registeredPreviewId, state.registeredPreviews);
   const stopPickers = wireFilePickers(root, {
     onFiles: ({ id, files }) => {
       const file = files[0];
@@ -524,6 +539,7 @@ export function wireDiscussion(
   return () => {
     controller.abort();
     stopContentItems();
+    stopRegisteredPreviews();
     stopPickers();
   };
 }

@@ -57,11 +57,18 @@ impl<'a> FileSide<'a> {
 }
 
 pub fn compare_direct_content(entry: &ComparisonEntry) -> io::Result<ComparisonData> {
-    compare_content(
-        entry.before.as_ref().map(load_direct_side).transpose()?,
-        entry.after.as_ref().map(load_direct_side).transpose()?,
-        &GitProgram::default(),
-    )
+    compare_direct_content_with(entry, |_, _, _| {})
+}
+
+/// Observe the original bytes while loading a comparison, without repeating its file reads.
+pub fn compare_direct_content_with(
+    entry: &ComparisonEntry,
+    inspect: impl FnMut(AnchorSide, &Path, &[u8]),
+) -> io::Result<ComparisonData> {
+    let before = entry.before.as_ref().map(load_direct_side).transpose()?;
+    let after = entry.after.as_ref().map(load_direct_side).transpose()?;
+    inspect_sides(&before, &after, inspect);
+    compare_content(before, after, &GitProgram::default())
 }
 
 fn load_direct_side(side: &glassbox_model::EntrySide) -> io::Result<FileSide<'_>> {
@@ -123,6 +130,15 @@ pub fn git_preview_bytes(
 }
 
 pub fn compare_git_content(review: &GitReview, index: usize) -> io::Result<ComparisonData> {
+    compare_git_content_with(review, index, |_, _, _| {})
+}
+
+/// Observe the sides already read by the Git comparison before composing the diff.
+pub fn compare_git_content_with(
+    review: &GitReview,
+    index: usize,
+    inspect: impl FnMut(AnchorSide, &Path, &[u8]),
+) -> io::Result<ComparisonData> {
     let contents = review.read_change_sides(index)?;
     let entry = &review.changes[index];
     let mut before = entry
@@ -154,7 +170,20 @@ pub fn compare_git_content(review: &GitReview, index: usize) -> io::Result<Compa
             });
         }
     }
+    inspect_sides(&before, &after, inspect);
     compare_content(before, after, &review.program)
+}
+
+fn inspect_sides(
+    before: &Option<FileSide<'_>>,
+    after: &Option<FileSide<'_>>,
+    mut inspect: impl FnMut(AnchorSide, &Path, &[u8]),
+) {
+    for (side, file) in [(AnchorSide::Before, before), (AnchorSide::After, after)] {
+        if let Some(file) = file {
+            inspect(side, file.path, &file.bytes);
+        }
+    }
 }
 
 fn compare_content(
