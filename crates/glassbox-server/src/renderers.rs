@@ -314,22 +314,54 @@ struct Chosen {
     path: String,
 }
 
-/// Opens the embedder's file dialog for one path and saves the choice (GB2-HY9XHM). `204` means the person
-/// cancelled; a host without a dialog, such as a plain browser host, answers `404`.
-pub(crate) async fn choose_path(key: String, chooser: Option<crate::FileChooser>) -> Response {
+async fn choose_file(
+    chooser: Option<crate::FileChooser>,
+    title: Option<&'static str>,
+) -> Result<Option<PathBuf>, Response> {
     let Some(chooser) = chooser else {
-        return (
+        return Err((
             StatusCode::NOT_FOUND,
             "Choosing a file needs the Glassbox desktop app.",
         )
-            .into_response();
+            .into_response());
     };
-    let Some(title) = chooser_title(&key) else {
-        return (StatusCode::BAD_REQUEST, "Unknown plugin path.").into_response();
+    let Some(title) = title else {
+        return Err((StatusCode::BAD_REQUEST, "Unknown plugin path.").into_response());
     };
-    let chosen = match tokio::task::spawn_blocking(move || chooser(title)).await {
+    tokio::task::spawn_blocking(move || chooser(title))
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+/// Select an existing executable for a draft registration. Submission uses the registry endpoint.
+pub(crate) async fn choose_registry_path(chooser: Option<crate::FileChooser>) -> Response {
+    match choose_file(chooser, Some("Choose the Renderer Executable")).await {
+        Ok(None) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Some(path)) if path.is_absolute() && path.is_file() => {
+            match path.into_os_string().into_string() {
+                Ok(path) => Json(Chosen { path }).into_response(),
+                Err(_) => (
+                    StatusCode::BAD_REQUEST,
+                    "The executable path must be valid text.",
+                )
+                    .into_response(),
+            }
+        }
+        Ok(Some(_)) => (
+            StatusCode::BAD_REQUEST,
+            "Choose an existing executable file.",
+        )
+            .into_response(),
+        Err(response) => response,
+    }
+}
+
+/// Opens the embedder's file dialog for one path and saves the choice (GB2-HY9XHM). `204` means the person
+/// cancelled; a host without a dialog, such as a plain browser host, answers `404`.
+pub(crate) async fn choose_path(key: String, chooser: Option<crate::FileChooser>) -> Response {
+    let chosen = match choose_file(chooser, chooser_title(&key)).await {
         Ok(chosen) => chosen,
-        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Err(response) => return response,
     };
     let Some(path) = chosen.map(|path| path.to_string_lossy().into_owned()) else {
         return StatusCode::NO_CONTENT.into_response();
@@ -354,6 +386,44 @@ pub(crate) async fn choose_path(key: String, chooser: Option<crate::FileChooser>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn registered_renderer_chooser_returns_only_a_valid_draft() {
+        use axum::body::to_bytes;
+        use std::sync::Arc;
+
+        let sandbox = tempfile::tempdir().unwrap();
+        let executable = sandbox.path().join("synthetic-renderer");
+        std::fs::write(&executable, b"synthetic chooser fixture").unwrap();
+        let selected = executable.clone();
+        let response = choose_registry_path(Some(Arc::new(move |title| {
+            assert_eq!(title, "Choose the Renderer Executable");
+            Some(selected.clone())
+        })))
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 4096).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["path"], executable.to_str().unwrap());
+
+        let directory = sandbox.path().to_owned();
+        assert_eq!(
+            choose_registry_path(Some(Arc::new(move |_| Some(directory.clone()))))
+                .await
+                .status(),
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            choose_registry_path(Some(Arc::new(|_| None)))
+                .await
+                .status(),
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            choose_registry_path(None).await.status(),
+            StatusCode::NOT_FOUND
+        );
+    }
 
     fn environment(renderer: Option<&Path>, tools: &[(&'static str, &Path)]) -> Environment {
         Environment {

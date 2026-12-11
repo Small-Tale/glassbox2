@@ -28,6 +28,10 @@ presents built-in format handling.
 ### Registered image renderer host contract
 
 The loopback host exposes the registry at `GET /api/v1/settings/renderer-registry`.
+Its `choose` flag reports that the host can open a native file picker. On that
+host, `POST /api/v1/settings/renderer-registry/choose` returns a draft
+`{"path":"…"}` or `204` when cancelled. The selection leaves the registry
+alone until a registration is submitted (`GB2-Z0J28R`).
 `PUT /api/v1/settings/renderer-registration/{id}` accepts a renderer name and an
 absolute executable path in `{"name":"Example","executable":"/path/to/renderer"}`.
 Send `null` to remove the registration and its associations. `PUT

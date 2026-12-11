@@ -137,6 +137,7 @@ fn router(
     chooser: Option<FileChooser>,
 ) -> (Router, analysis::Analysis) {
     let choosable = chooser.is_some();
+    let registration_chooser = chooser.clone();
     let source_launch = difftool.clone();
     let selected_launch = difftool.clone();
     let media_launch = difftool.clone();
@@ -192,7 +193,11 @@ fn router(
         .route("/api/v1/settings/plugins/{key}", put(renderers::save_path))
         .route(
             "/api/v1/settings/renderer-registry",
-            get(registered_previews::registry),
+            get(move || registered_previews::registry(choosable)),
+        )
+        .route(
+            "/api/v1/settings/renderer-registry/choose",
+            post(move || renderers::choose_registry_path(registration_chooser.clone())),
         )
         .route(
             "/api/v1/settings/renderer-registration/{id}",

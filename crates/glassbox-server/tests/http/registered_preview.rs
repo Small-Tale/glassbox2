@@ -68,6 +68,10 @@ fn registered_image_preview_renders_binary_comparisons_and_text_attachments() {
     let registration = "/api/v1/settings/renderer-registration/synthetic";
     let association = "/api/v1/settings/renderer-association";
     assert_eq!(
+        post("/api/v1/settings/renderer-registry/choose", Value::Null).0,
+        404
+    );
+    assert_eq!(
         put(
             registration,
             json!({"name":"Synthetic Image Renderer","executable":executable})
@@ -99,13 +103,12 @@ fn registered_image_preview_renders_binary_comparisons_and_text_attachments() {
         .0,
         422
     );
-    assert_eq!(
-        super::get(address, "/api/v1/settings/renderer-registry")
-            .split_once("\r\n\r\n")
-            .and_then(|(_, body)| serde_json::from_str::<Value>(body).ok())
-            .unwrap()["associations"][".psd"],
-        "synthetic"
-    );
+    let registry = super::get(address, "/api/v1/settings/renderer-registry")
+        .split_once("\r\n\r\n")
+        .and_then(|(_, body)| serde_json::from_str::<Value>(body).ok())
+        .unwrap();
+    assert_eq!(registry["associations"][".psd"], "synthetic");
+    assert_eq!(registry["choose"], false);
 
     let before = root.join("before.PSD");
     let after = root.join("render.PSD");

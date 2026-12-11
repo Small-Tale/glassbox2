@@ -348,8 +348,22 @@ fn settings_error(error: SettingsError) -> ApiError {
     }
 }
 
-pub(crate) async fn registry() -> Response {
-    settings(|store| Ok(Json(store.load_renderer_registry()?).into_response())).await
+#[derive(Serialize)]
+struct RegistryReport {
+    #[serde(flatten)]
+    registry: RendererRegistry,
+    choose: bool,
+}
+
+pub(crate) async fn registry(choose: bool) -> Response {
+    settings(move |store| {
+        Ok(Json(RegistryReport {
+            registry: store.load_renderer_registry()?,
+            choose,
+        })
+        .into_response())
+    })
+    .await
 }
 
 pub(crate) async fn set_registration(
