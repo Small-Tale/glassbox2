@@ -1,0 +1,34 @@
+use std::io::{Read, Write};
+
+fn main() {
+    let mut request = String::new();
+    std::io::stdin().read_to_string(&mut request).unwrap();
+    assert!(request.contains(r#""version":2"#));
+    assert!(std::env::current_dir().unwrap().read_dir().unwrap().next().is_none());
+    if request.contains(r#""source_base64":"b3ZlcnNpemVk""#) {
+        let chunk = [b'X'; 64 * 1024];
+        let mut output = std::io::stdout().lock();
+        for _ in 0..100 {
+            if output.write_all(&chunk).is_err() {
+                break;
+            }
+        }
+        return;
+    }
+    if request.contains(r#""source_base64":"YmFkLXByZXZpZXc=""#) {
+        println!(r#"{{"version":2,"outcome":{{"status":"rendered","image":{{"content_type":"text/html","data_base64":"PGI+eDwvYj4="}}}}}}"#);
+        return;
+    }
+    let expected = if request.contains(r#""source_base64":"AP8Q""#) {
+        assert!(request.contains(r#""content_type":null"#));
+        r#""extension":"psd""#
+    } else if request.contains(r#""source_base64":"YXR0YWNobWVudC1ub3Rl""#) {
+        assert!(request.contains(r#""content_type":"text/plain""#));
+        r#""extension":"txt""#
+    } else {
+        println!(r#"{{"version":2,"outcome":{{"status":"unavailable"}}}}"#);
+        return;
+    };
+    assert!(request.contains(expected));
+    println!(r#"{{"version":2,"outcome":{{"status":"rendered","image":{{"content_type":"image/svg+xml","data_base64":"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiLz4="}}}}}}"#);
+}

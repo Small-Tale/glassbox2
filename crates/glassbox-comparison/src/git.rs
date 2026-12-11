@@ -240,6 +240,15 @@ impl GitReview {
         index: usize,
         side: AnchorSide,
     ) -> io::Result<Option<Vec<u8>>> {
+        self.read_change_side_with_limit(index, side, None)
+    }
+
+    pub(crate) fn read_change_side_with_limit(
+        &self,
+        index: usize,
+        side: AnchorSide,
+        limit: Option<usize>,
+    ) -> io::Result<Option<Vec<u8>>> {
         let change = self
             .changes
             .get(index)
@@ -248,8 +257,11 @@ impl GitReview {
             AnchorSide::Before => change.before_path.as_deref(),
             AnchorSide::After => change.after_path.as_deref(),
         };
-        path.map(|path| self.source(side).read(&self.program, &self.root, path))
-            .transpose()
+        path.map(|path| {
+            self.source(side)
+                .read(&self.program, &self.root, path, limit)
+        })
+        .transpose()
     }
 
     pub(crate) fn read_change_sides(&self, index: usize) -> io::Result<GitFileBytes> {
@@ -261,33 +273,71 @@ impl GitReview {
 }
 
 impl GitSource {
-    fn read(&self, program: &GitProgram, root: &Path, path: &Path) -> io::Result<Vec<u8>> {
+    fn read(
+        &self,
+        program: &GitProgram,
+        root: &Path,
+        path: &Path,
+        limit: Option<usize>,
+    ) -> io::Result<Vec<u8>> {
         let mut revision = match self {
             Self::Tree(tree) => OsString::from(tree),
             Self::Index => OsString::new(),
-            Self::Worktree => return read_local_entry(&root.join(path)),
+            Self::Worktree => return read_local_entry_with_limit(&root.join(path), limit),
         };
         revision.push(":");
         revision.push(path.as_os_str());
-        Ok(program
-            .checked(
-                root,
-                [OsStr::new("cat-file"), OsStr::new("blob"), &revision],
-            )?
-            .stdout)
+        let args = [OsStr::new("cat-file"), OsStr::new("blob"), &revision];
+        if let Some(limit) = limit {
+            let (bytes, code) = program.bounded(root, args, limit)?;
+            return if code == Some(0) {
+                Ok(bytes)
+            } else {
+                Err(io::Error::other("Could not read the selected Git blob"))
+            };
+        }
+        Ok(program.checked(root, args)?.stdout)
     }
 }
 
 pub(crate) fn read_local_entry(path: &Path) -> io::Result<Vec<u8>> {
+    read_local_entry_with_limit(path, None)
+}
+
+pub(crate) fn read_local_entry_with_limit(
+    path: &Path,
+    limit: Option<usize>,
+) -> io::Result<Vec<u8>> {
     let kind = fs::symlink_metadata(path)?.file_type();
     if kind.is_symlink() {
-        return Ok(fs::read_link(path)?.as_os_str().as_encoded_bytes().to_vec());
+        let target = fs::read_link(path)?;
+        let bytes = target.as_os_str().as_encoded_bytes();
+        if limit.is_some_and(|limit| bytes.len() > limit) {
+            return Err(io::Error::new(
+                io::ErrorKind::FileTooLarge,
+                "The file exceeds the preview limit",
+            ));
+        }
+        return Ok(bytes.to_vec());
     }
     if !kind.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "Expected a regular file or symbolic link",
         ));
+    }
+    if let Some(limit) = limit {
+        let mut bytes = Vec::new();
+        fs::File::open(path)?
+            .take((limit as u64).saturating_add(1))
+            .read_to_end(&mut bytes)?;
+        if bytes.len() > limit {
+            return Err(io::Error::new(
+                io::ErrorKind::FileTooLarge,
+                "The file exceeds the preview limit",
+            ));
+        }
+        return Ok(bytes);
     }
     fs::read(path)
 }

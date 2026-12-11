@@ -60,7 +60,7 @@ impl Kind {
     }
 }
 
-fn sniff(bytes: &[u8]) -> Option<Kind> {
+pub(crate) fn sniff(bytes: &[u8]) -> Option<Kind> {
     if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
         Some(Kind::Png)
     } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
@@ -102,9 +102,9 @@ pub(crate) fn verified(filename: &str, bytes: &[u8]) -> Option<Kind> {
 
 #[derive(Deserialize)]
 pub(crate) struct AttachmentInput {
-    selection: DiscussionSelection,
-    thread: FeedbackId,
-    attachment: FeedbackId,
+    pub(crate) selection: DiscussionSelection,
+    pub(crate) thread: FeedbackId,
+    pub(crate) attachment: FeedbackId,
 }
 
 #[derive(Serialize)]

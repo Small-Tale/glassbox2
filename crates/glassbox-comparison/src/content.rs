@@ -9,7 +9,7 @@ use glassbox_model::{
     UnavailableLfsObject,
 };
 
-use crate::git::{GitProgram, GitReview, read_local_entry};
+use crate::git::{GitProgram, GitReview, read_local_entry, read_local_entry_with_limit};
 use crate::lfs::{parse_pointer, read_object};
 
 struct FileSide<'a> {
@@ -95,6 +95,31 @@ pub fn direct_before_bytes(entry: &ComparisonEntry) -> io::Result<Option<Vec<u8>
 /// Bytes of the original side of one Git change, or `None` when it was added.
 pub fn git_before_bytes(review: &GitReview, index: usize) -> io::Result<Option<Vec<u8>>> {
     review.read_change_side(index, AnchorSide::Before)
+}
+
+pub fn direct_preview_bytes(side: &glassbox_model::EntrySide, limit: usize) -> io::Result<Vec<u8>> {
+    read_local_entry_with_limit(&side.source_path, Some(limit))
+}
+
+pub fn git_preview_bytes(
+    review: &GitReview,
+    index: usize,
+    side: AnchorSide,
+    limit: usize,
+) -> io::Result<Option<Vec<u8>>> {
+    let bytes = review.read_change_side_with_limit(index, side, Some(limit))?;
+    let Some(pointer) = bytes.as_deref().and_then(parse_pointer) else {
+        return Ok(bytes);
+    };
+    if pointer.size > limit as u64 {
+        return Err(io::Error::new(
+            io::ErrorKind::FileTooLarge,
+            "The Git LFS object exceeds the preview limit",
+        ));
+    }
+    read_object(&review.lfs_objects_directory()?, &pointer)?
+        .map(Some)
+        .map_err(|_| io::Error::new(io::ErrorKind::NotFound, "The Git LFS object is unavailable"))
 }
 
 pub fn compare_git_content(review: &GitReview, index: usize) -> io::Result<ComparisonData> {
@@ -206,7 +231,7 @@ fn compare_text_bytes_with_git(
     parse_hunks(patch)
 }
 
-fn asset_type(path: &Path) -> Option<&'static str> {
+pub fn asset_type(path: &Path) -> Option<&'static str> {
     let extension = path
         .extension()
         .and_then(OsStr::to_str)?

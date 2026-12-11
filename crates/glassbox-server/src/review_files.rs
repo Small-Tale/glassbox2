@@ -7,7 +7,8 @@ use axum::response::{IntoResponse, Response};
 use glassbox_comparison::{
     GitChange, GitFileChange, GitReview, GitReviewMode, compare_difftool_paths,
     compare_direct_content, compare_git_content, compare_paths, compare_text_bytes,
-    direct_after_bytes, direct_before_bytes, git_after_bytes, git_before_bytes, review_git_roster,
+    direct_after_bytes, direct_before_bytes, direct_preview_bytes, git_after_bytes,
+    git_before_bytes, git_preview_bytes, review_git_roster,
 };
 use glassbox_model::feedback::AnchorSide;
 use glassbox_model::{
@@ -385,6 +386,39 @@ impl Comparison {
             (Entries::Git(review), AnchorSide::After) => git_after_bytes(review, index),
             (Entries::Direct(entries), AnchorSide::Before) => direct_before_bytes(&entries[index]),
             (Entries::Direct(entries), AnchorSide::After) => direct_after_bytes(&entries[index]),
+        }
+    }
+
+    pub(crate) fn preview_side(
+        &self,
+        index: usize,
+        side: AnchorSide,
+        limit: usize,
+    ) -> io::Result<Option<(&Path, Vec<u8>)>> {
+        match &self.entries {
+            Entries::Git(review) => {
+                let change = &review.changes[index];
+                let path = match side {
+                    AnchorSide::Before => change.before_path.as_deref(),
+                    AnchorSide::After => change.after_path.as_deref(),
+                };
+                Ok(path.zip(git_preview_bytes(review, index, side, limit)?))
+            }
+            Entries::Direct(entries) => {
+                let entry = &entries[index];
+                let side = match side {
+                    AnchorSide::Before => &entry.before,
+                    AnchorSide::After => &entry.after,
+                };
+                side.as_ref()
+                    .map(|side| {
+                        Ok((
+                            side.display_path.as_path(),
+                            direct_preview_bytes(side, limit)?,
+                        ))
+                    })
+                    .transpose()
+            }
         }
     }
 

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use glassbox_comparison::{
-    GitChange, GitReviewMode, git_before_bytes, review_git, review_git_roster,
+    GitChange, GitReviewMode, git_before_bytes, git_preview_bytes, review_git, review_git_roster,
 };
 use glassbox_model::feedback::AnchorSide;
 use tempfile::{TempDir, tempdir};
@@ -83,6 +83,25 @@ fn a_tracked_source_read_requires_the_exact_worktree_path() {
                 .read_tracked_text_source(AnchorSide::After, Path::new(path), 128)
                 .unwrap(),
             None
+        );
+    }
+}
+
+#[test]
+fn registered_preview_bounds_historical_and_working_tree_bytes() {
+    let repo = Repository::new();
+    fs::write(repo.path().join("binary.psd"), [0, 1, 2, 3, 4]).unwrap();
+    repo.commit("Initial");
+    fs::write(repo.path().join("binary.psd"), [0, 255, 16]).unwrap();
+    let review = review_git_roster(repo.path(), GitReviewMode::WorkingTree).unwrap();
+    assert_eq!(
+        git_preview_bytes(&review, 0, AnchorSide::After, 3).unwrap(),
+        Some(vec![0, 255, 16])
+    );
+    for side in [AnchorSide::Before, AnchorSide::After] {
+        assert_eq!(
+            git_preview_bytes(&review, 0, side, 2).unwrap_err().kind(),
+            std::io::ErrorKind::FileTooLarge
         );
     }
 }
@@ -441,6 +460,12 @@ fn original_git_lfs_bytes_and_ids_are_available_for_historical_and_index_sides()
     repo.git(["add", "preview.svg"]);
 
     let verify = |review: &glassbox_comparison::GitReview| {
+        assert_eq!(
+            git_preview_bytes(review, 0, AnchorSide::After, 1024)
+                .unwrap()
+                .as_deref(),
+            Some(second.as_slice())
+        );
         let ComparisonData::Media {
             before: Some(before),
             after: Some(after),

@@ -8,6 +8,9 @@ use std::time::Duration;
 
 use glassbox_model::{DifftoolInput, ServiceHealth};
 
+#[path = "http/registered_preview.rs"]
+mod registered_preview;
+
 struct RunningServer(Child);
 
 impl Drop for RunningServer {

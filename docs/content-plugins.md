@@ -8,11 +8,66 @@ preview (SVG or a supported raster format) or an isolated HTML preview. Glassbox
 will associate each file type with one installed renderer plugin. A person can
 choose a different plugin by replacing that association.
 
-`GB2-0QZ09Y` tracks file-type matching, the versioned file input contract, image
-outputs, and resource limits. `GB2-T6MTGV` tracks the HTML preview contract and
-its isolation from the Workbench. `GB2-EP9QE5` tracks the Plugins settings design
-for installing plugins and associating file types, and `GB2-PV6GH4` tracks how
-that page presents built-in format handling.
+The host contract for registered renderers is described below (`GB2-0QZ09Y`).
+`GB2-T6MTGV` tracks the HTML preview contract and its isolation from the
+Workbench. `GB2-EP9QE5` tracks the Plugins settings design for installing
+plugins and associating file types, and `GB2-PV6GH4` tracks how that page
+presents built-in format handling.
+
+### Registered image renderer host contract
+
+The loopback host exposes the registry at `GET /api/v1/settings/renderer-registry`.
+`PUT /api/v1/settings/renderer-registration/{id}` accepts a renderer name and an
+absolute executable path in `{"name":"Example","executable":"/path/to/renderer"}`.
+Send `null` to remove the registration and its associations. `PUT
+/api/v1/settings/renderer-association` accepts `{"file_type":".psd","renderer":"example"}`.
+Set `renderer` to `null` to clear that association. The host matches a
+case-insensitive final extension first, then a known MIME type, and uses one
+registered executable. The legacy diagram configuration remains available.
+
+`POST /api/v1/review/renderer-preview` accepts a `target`. A comparison target
+has `kind: "comparison"`, the usual selected-file shape in `file`, and `side`
+set to `before` or `after`. An attachment target has `kind: "attachment"` and
+the usual discussion attachment selector in `attachment`. Sending the target
+alone returns the renderer name and revision. Send the target again with that
+`revision` to request the image. A changed source or executable association
+returns `409`. A missing renderer or side returns `404`, oversized input
+returns `413`, and unavailable or invalid renderer output returns `422`.
+
+The registered executable receives one version-2 JSON request on stdin and
+writes one JSON response on stdout. The host starts the executable in an empty
+temporary directory. The executable runs with the host user's permissions.
+
+```json
+{
+  "version": 2,
+  "extension": "psd",
+  "content_type": null,
+  "source_base64": "AP8Q"
+}
+```
+
+`extension` omits the leading dot. Either metadata field can be `null`. The
+response uses the same version and either a rendered image or an unavailable
+outcome.
+
+```json
+{
+  "version": 2,
+  "outcome": {
+    "status": "rendered",
+    "image": { "content_type": "image/svg+xml", "data_base64": "PHN2Zy8+" }
+  }
+}
+```
+
+For unsupported files, use `{"version":2,"outcome":{"status":"unavailable"}}`.
+Each preview accepts up to 20 MiB of source bytes and 4 MiB of decoded image
+bytes. The renderer gets ten seconds to respond, with at most 6 MiB on stdout.
+PNG and WebP must match their signature. SVG must be UTF-8 with an SVG opening
+element, optionally preceded by an XML declaration. The endpoint returns the
+image as JSON fields `content_type` and `data_base64` for display in an image
+element. The original comparison and attachment routes remain available.
 
 ## Shipped diagram rendering
 

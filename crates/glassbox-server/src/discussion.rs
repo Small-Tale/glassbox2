@@ -396,9 +396,19 @@ impl Discussion {
         id: FeedbackId,
         attachment: FeedbackId,
     ) -> Result<Option<(String, Vec<u8>)>, ApiError> {
+        self.attachment_with_limit(selection, id, attachment, usize::MAX)
+    }
+
+    pub(crate) fn attachment_with_limit(
+        &self,
+        selection: &DiscussionSelection,
+        id: FeedbackId,
+        attachment: FeedbackId,
+        limit: usize,
+    ) -> Result<Option<(String, Vec<u8>)>, ApiError> {
         let key = serde_json::to_string(&selection.source).map_err(bad_request)?;
         let reviews = self.0.lock().map_err(storage_error)?;
-        Ok(reviews
+        reviews
             .get(&key)
             .and_then(|review| {
                 review
@@ -413,7 +423,16 @@ impl Discussion {
                     .flat_map(|message| &message.attachments)
                     .find(|item| item.id == attachment)
             })
-            .map(|item| (item.filename.clone(), item.bytes.clone())))
+            .map(|item| {
+                if item.bytes.len() > limit {
+                    return Err((
+                        StatusCode::PAYLOAD_TOO_LARGE,
+                        "The attachment exceeds the preview limit".into(),
+                    ));
+                }
+                Ok((item.filename.clone(), item.bytes.clone()))
+            })
+            .transpose()
     }
 
     pub(crate) fn diagram_attachment(

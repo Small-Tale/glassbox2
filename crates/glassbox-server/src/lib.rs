@@ -27,6 +27,8 @@ mod diagrams;
 mod discussion;
 mod export;
 mod progress;
+mod registered_previews;
+mod renderer_process;
 mod renderers;
 mod review_files;
 mod storage;
@@ -142,6 +144,7 @@ fn router(
     let mark_launch = difftool.clone();
     let batch_mark_launch = difftool.clone();
     let diagram_launch = difftool.clone();
+    let registered_preview_launch = difftool.clone();
     let renderer = diagrams::Renderers::from_environment(assets.is_some());
     let report_renderer = renderer.clone();
     let selected_renderer = renderer.clone();
@@ -153,6 +156,7 @@ fn router(
     let relocate_discussion = discussion.clone();
     let relocate_launch = difftool.clone();
     let artifact_discussion = discussion.clone();
+    let registered_preview_discussion = discussion.clone();
     let attachment_preview_discussion = discussion.clone();
     let attachment_open_discussion = discussion.clone();
     let handoff = discussion.clone();
@@ -185,6 +189,18 @@ fn router(
             get(move || renderers::report(report_renderer, choosable)),
         )
         .route("/api/v1/settings/plugins/{key}", put(renderers::save_path))
+        .route(
+            "/api/v1/settings/renderer-registry",
+            get(registered_previews::registry),
+        )
+        .route(
+            "/api/v1/settings/renderer-registration/{id}",
+            put(registered_previews::set_registration),
+        )
+        .route(
+            "/api/v1/settings/renderer-association",
+            put(registered_previews::set_association),
+        )
         .route(
             "/api/v1/settings/plugins/{key}/choose",
             post(move |RoutePath(key): RoutePath<String>| {
@@ -248,6 +264,16 @@ fn router(
         .route(
             "/api/v1/review/diagram",
             post(move |Json(file)| diagrams::comparison(renderer, file, diagram_launch)),
+        )
+        .route(
+            "/api/v1/review/renderer-preview",
+            post(move |Json(input)| {
+                registered_previews::preview(
+                    input,
+                    registered_preview_launch,
+                    registered_preview_discussion,
+                )
+            }),
         )
         .route(
             "/api/v1/review/diagram/attachment",

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Add the local host API for registered image renderers and file-type associations (GB2-0QZ09Y).
 - Offer Symbol Outline across multi-file comparison cards, grouped by file, and show a chosen declaration in its card (GB2-T8EFA6).
 - Move the diff line cursor to the first or last line with Home and End, including in long diffs (GB2-TXVC77).
 - Upgrade Kerf to 5.0.0-beta.159: settings section headings sit closer to their rows, and Safari keeps Tab inside narrow overlay rails (GB2-YF2W1P).

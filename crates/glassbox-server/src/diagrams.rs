@@ -3,7 +3,6 @@
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::time::Duration;
 
 use axum::Json;
@@ -13,7 +12,6 @@ use glassbox_model::{DifftoolInput, feedback::FeedbackId};
 use glassbox_render_local::Tool;
 use glassbox_settings::{PluginPaths, SettingsStore};
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
 use crate::discussion::Discussion;
@@ -227,35 +225,10 @@ impl Renderer {
     }
 
     async fn exchange(&self, request: &[u8]) -> io::Result<Reply> {
-        let mut child = Command::new(&self.program)
-            .envs(self.tools.iter().map(|(variable, path)| (*variable, path)))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()?;
-        let mut stdin = child.stdin.take().expect("piped renderer stdin");
-        let mut stdout = child
-            .stdout
-            .take()
-            .expect("piped renderer stdout")
-            .take(MAX_RESPONSE_BYTES as u64 + 1);
-        let mut output = Vec::new();
-        tokio::try_join!(
-            async move {
-                stdin.write_all(request).await?;
-                stdin.shutdown().await
-            },
-            stdout.read_to_end(&mut output),
-        )?;
-        if output.len() > MAX_RESPONSE_BYTES {
-            return Err(io::Error::other(
-                "The renderer returned an oversized response",
-            ));
-        }
-        if !child.wait().await?.success() {
-            return Err(io::Error::other("The renderer exited unsuccessfully"));
-        }
+        let mut command = Command::new(&self.program);
+        command.envs(self.tools.iter().map(|(variable, path)| (*variable, path)));
+        let output =
+            crate::renderer_process::exchange(command, request, MAX_RESPONSE_BYTES).await?;
         serde_json::from_slice(&output).map_err(io::Error::other)
     }
 }
