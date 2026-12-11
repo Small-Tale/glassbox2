@@ -19,6 +19,14 @@ fn main() {
         println!(r#"{{"version":2,"outcome":{{"status":"rendered","image":{{"content_type":"text/html","data_base64":"PGI+eDwvYj4="}}}}}}"#);
         return;
     }
+    if request.contains(r#""source_base64":"c3RhdGljLXJlcG9ydA==""#)
+        || (request.contains(r#""accept_html":true"#)
+            && (request.contains(r#""source_base64":"AP8Q""#)
+                || request.contains(r#""source_base64":"YXR0YWNobWVudC1ub3Rl""#)))
+    {
+        println!(r#"{{"version":2,"outcome":{{"status":"rendered_html","document":{{"content_type":"text/html","data_base64":"PGgxPlN0YXRpYyByZXBvcnQ8L2gxPjxzY3JpcHQ+YWN0aXZlIGNvbnRlbnQ8L3NjcmlwdD48YSBocmVmPSJodHRwczovL2V4YW1wbGUuaW52YWxpZC9uZXh0Ij5EZXRhaWxzPC9hPg=="}}}}}}"#);
+        return;
+    }
     let expected = if request.contains(r#""source_base64":"AP8Q""#) {
         assert!(request.contains(r#""content_type":null"#));
         r#""extension":"psd""#

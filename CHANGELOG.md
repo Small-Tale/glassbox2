@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Add opt-in static HTML output to the registered renderer host API (GB2-X6RHMP).
 - Add the local host API for registered image renderers and file-type associations (GB2-0QZ09Y).
 - Offer Symbol Outline across multi-file comparison cards, grouped by file, and show a chosen declaration in its card (GB2-T8EFA6).
 - Move the diff line cursor to the first or last line with Home and End, including in long diffs (GB2-TXVC77).

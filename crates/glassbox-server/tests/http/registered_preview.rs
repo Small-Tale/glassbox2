@@ -1,4 +1,5 @@
 use super::{RunningServer, exchange};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use std::{fs, net::SocketAddr, path::Path, process::Command};
 
@@ -26,6 +27,22 @@ fn backed_preview(address: SocketAddr, target: &Value) -> Value {
     assert_eq!(status, 200, "{info}");
     assert_eq!(info["renderer"], "Synthetic Image Renderer");
     json!({"target": target, "revision": info["revision"]})
+}
+
+fn assert_static_document(address: SocketAddr, mut request: Value) {
+    request["accept_html"] = json!(true);
+    let (status, document) = call(address, "POST", PREVIEW, request);
+    assert_eq!(status, 200, "{document}");
+    assert_eq!(document["content_type"], "text/html");
+    let html = STANDARD
+        .decode(document["data_base64"].as_str().unwrap())
+        .unwrap();
+    let html = std::str::from_utf8(&html).unwrap();
+    assert!(html.contains("<h1>Static report</h1>"));
+    assert!(html.contains("Details"));
+    assert!(html.contains("default-src 'none'; img-src data:"));
+    assert!(!html.contains("active content"));
+    assert!(!html.contains("example.invalid"));
 }
 
 #[test]
@@ -100,6 +117,7 @@ fn registered_image_preview_renders_binary_comparisons_and_text_attachments() {
     let (status, image) = post(PREVIEW, request.clone());
     assert_eq!(status, 200, "{image}");
     assert_eq!(image["content_type"], "image/svg+xml");
+    assert_static_document(address, request.clone());
     assert_eq!(
         post("/api/v1/review/file", file.clone()).1["kind"],
         "binary"
@@ -155,6 +173,11 @@ fn registered_image_preview_renders_binary_comparisons_and_text_attachments() {
     );
     assert_eq!(put(second, Value::Null).0, 204);
 
+    fs::write(&after, "static-report").unwrap();
+    let document = backed_preview(address, &target);
+    assert_eq!(post(PREVIEW, document.clone()).0, 422);
+    assert_static_document(address, document);
+
     for contents in ["bad-preview", "oversized"] {
         fs::write(&after, contents).unwrap();
         assert_eq!(post(PREVIEW, request.clone()).0, 409);
@@ -194,6 +217,7 @@ fn registered_image_preview_renders_binary_comparisons_and_text_attachments() {
     let target = json!({"kind":"attachment","attachment":{"selection":selection,"thread":thread["id"],"attachment":attachment}});
     let reply = post(PREVIEW, backed_preview(address, &target));
     assert_eq!(reply.0, 200, "{}", reply.1);
+    assert_static_document(address, backed_preview(address, &target));
     let mut wrong = target.clone();
     wrong["attachment"]["selection"]["path"] = json!("unrelated.txt");
     assert_eq!(post(PREVIEW, json!({"target":wrong})).0, 404);

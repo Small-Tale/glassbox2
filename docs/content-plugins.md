@@ -9,8 +9,8 @@ will associate each file type with one installed renderer plugin. A person can
 choose a different plugin by replacing that association.
 
 The host contract for registered renderers is described below (`GB2-0QZ09Y`).
-`GB2-T6MTGV` tracks the HTML preview contract and its isolation from the
-Workbench. `GB2-EP9QE5` tracks the Plugins settings design for installing
+`GB2-X6RHMP` supplies the static HTML host contract. `GB2-T6MTGV` tracks its
+isolated Workbench presentation. `GB2-EP9QE5` tracks the Plugins settings design for installing
 plugins and associating file types, and `GB2-PV6GH4` tracks how that page
 presents built-in format handling.
 
@@ -68,6 +68,35 @@ PNG and WebP must match their signature. SVG must be UTF-8 with an SVG opening
 element, optionally preceded by an XML declaration. The endpoint returns the
 image as JSON fields `content_type` and `data_base64` for display in an image
 element. The original comparison and attachment routes remain available.
+
+### Static HTML renderer output
+
+A client that can display an isolated static document can send `accept_html: true`
+with its revision-bound request. The host passes that field on to the renderer.
+The renderer can return a regular image or the following document outcome:
+
+```json
+{
+  "version": 2,
+  "outcome": {
+    "status": "rendered_html",
+    "document": {
+      "content_type": "text/html",
+      "data_base64": "PHA+UmVwb3J0PC9wPg=="
+    }
+  }
+}
+```
+
+The host parses the UTF-8 document and keeps static markup for text, lists,
+tables, and embedded PNG, JPEG, or WebP images. It removes script, form,
+navigation and remote resource markup and applies its own document styles.
+Both decoded input and sanitized document have a 4 MiB limit. The host rejects
+input with more than 16,384 entity markers (`&`) before parsing. The response
+is JSON with `content_type: "text/html"` and the sanitized `data_base64`.
+The Workbench display must embed the document in a separate sandboxed frame.
+Requests without the HTML opt-in still receive images only and get `422` if a
+renderer attempts to return a document.
 
 ## Shipped diagram rendering
 

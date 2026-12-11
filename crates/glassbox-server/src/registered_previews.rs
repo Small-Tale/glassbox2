@@ -1,4 +1,4 @@
-//! Registered image renderers receive selected file bytes through a bounded stdin/stdout exchange.
+//! Registered renderers receive selected file bytes through a bounded stdin/stdout exchange.
 
 use std::io;
 use std::path::PathBuf;
@@ -41,6 +41,8 @@ enum Target {
 pub(crate) struct PreviewInput {
     target: Target,
     revision: Option<String>,
+    #[serde(default)]
+    accept_html: bool,
 }
 
 #[derive(Serialize)]
@@ -55,6 +57,8 @@ struct Request {
     extension: Option<String>,
     content_type: Option<&'static str>,
     source_base64: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    accept_html: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -67,7 +71,27 @@ struct Reply {
 #[serde(tag = "status", rename_all = "snake_case")]
 enum Outcome {
     Rendered { image: Image },
+    RenderedHtml { document: HtmlDocument },
     Unavailable,
+}
+
+#[derive(Deserialize, Serialize)]
+struct HtmlDocument {
+    content_type: HtmlType,
+    data_base64: String,
+}
+
+#[derive(Deserialize, Serialize)]
+enum HtmlType {
+    #[serde(rename = "text/html")]
+    Html,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum PreviewResult {
+    Image(Image),
+    Document(HtmlDocument),
 }
 
 #[derive(Deserialize, Serialize)]
@@ -131,7 +155,7 @@ impl Prepared {
         format!("{:x}", digest.finalize())
     }
 
-    async fn render(self) -> Option<Image> {
+    async fn render(self, accept_html: bool) -> Option<PreviewResult> {
         let request = serde_json::to_vec(&Request {
             version: VERSION,
             extension: self
@@ -141,6 +165,7 @@ impl Prepared {
                 .map(str::to_ascii_lowercase),
             content_type: self.content_type,
             source_base64: STANDARD.encode(self.bytes),
+            accept_html: accept_html.then_some(true),
         })
         .ok()?;
         let scratch = tempfile::tempdir().ok()?;
@@ -155,7 +180,18 @@ impl Prepared {
         .ok()?;
         let reply: Reply = serde_json::from_slice(&output).ok()?;
         match (reply.version, reply.outcome) {
-            (VERSION, Outcome::Rendered { image }) if image.is_valid() => Some(image),
+            (VERSION, Outcome::Rendered { image }) if image.is_valid() => {
+                Some(PreviewResult::Image(image))
+            }
+            (VERSION, Outcome::RenderedHtml { mut document }) if accept_html => {
+                document.data_base64 = tokio::task::spawn_blocking(move || {
+                    let bytes = STANDARD.decode(document.data_base64).ok()?;
+                    crate::static_preview::sanitize(&bytes).map(|html| STANDARD.encode(html))
+                })
+                .await
+                .ok()??;
+                Some(PreviewResult::Document(document))
+            }
             _ => None,
         }
     }
@@ -180,8 +216,8 @@ pub(crate) async fn preview(
             revision,
         })
         .into_response(),
-        Some(expected) if expected == revision => match prepared.render().await {
-            Some(image) => Json(image).into_response(),
+        Some(expected) if expected == revision => match prepared.render(input.accept_html).await {
+            Some(preview) => Json(preview).into_response(),
             None => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "The renderer could not preview this file.",

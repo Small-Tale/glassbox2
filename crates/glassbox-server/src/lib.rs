@@ -31,6 +31,7 @@ mod registered_previews;
 mod renderer_process;
 mod renderers;
 mod review_files;
+mod static_preview;
 mod storage;
 mod symbols;
 
