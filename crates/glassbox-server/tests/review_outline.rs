@@ -114,11 +114,32 @@ async fn outlines_each_side_of_a_changed_file_and_refuses_what_it_cannot() -> io
     };
     let ask = |selection: &Value, revision: &Value, side: &str| json!({"selection": selection, "revision": revision, "side": side});
 
+    let file = selection("lib.rs");
+    let (status, batch) = post(
+        &host,
+        "outline-batch",
+        json!({
+            "source": source,
+            "files": [
+                {"index": file["index"], "path": file["path"], "side": "after"},
+                {"index": file["index"], "path": file["path"], "side": "before"}
+            ]
+        }),
+    )
+    .await;
+    assert_eq!(status, "HTTP/1.1 200 OK", "{batch}");
+    assert_eq!(batch[0]["file"]["side"], "after");
+    assert_eq!(batch[1]["file"]["side"], "before");
+    assert!(batch[0]["file"].get("text").is_none());
+    assert!(batch[0]["file"].get("diff_revision").is_none());
+
     // Each side lists its own lines, so a moved declaration is found where that side has it.
     let lib = selection("lib.rs");
     let lib_revision = revision(lib.clone()).await;
     let (status, after) = post(&host, "outline", ask(&lib, &lib_revision, "after")).await;
     assert_eq!(status, "HTTP/1.1 200 OK", "{after}");
+    assert_eq!(batch[0]["file"]["revision"], after["file"]["revision"]);
+    assert_eq!(batch[0]["symbols"], after["symbols"]);
     assert_eq!(after["status"], "found");
     assert_eq!(
         names(&after),

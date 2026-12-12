@@ -7,6 +7,7 @@
 - Show risk and guidance results above each comparison card's diff and offer Render Diagram in diagram cards (GB2-8S4R03).
 - Add opt-in static HTML output to the registered renderer host API (GB2-X6RHMP).
 - Add the local host API for registered image renderers and file-type associations (GB2-0QZ09Y).
+- Add a batched Git source endpoint for the grouped Symbol Outline (GB2-7NHBMA).
 - Offer Symbol Outline across multi-file comparison cards, grouped by file, and show a chosen declaration in its card (GB2-T8EFA6).
 - Move the diff line cursor to the first or last line with Home and End, including in long diffs (GB2-TXVC77).
 - Upgrade Kerf to 5.0.0-beta.159: settings section headings sit closer to their rows, and Safari keeps Tab inside narrow overlay rails (GB2-YF2W1P).

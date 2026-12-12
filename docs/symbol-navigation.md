@@ -62,6 +62,19 @@ stale selection or diff revision answers HTTP 409, and the open dialog reloads w
 Real-repository host tests cover each side, added and deleted files, unsupported and oversized files and stale
 requests; a real-host browser test covers both sides, the filter, the keyboard and the unsupported button.
 
+`POST /api/v1/review/outline-batch` accepts one Git comparison and up to 128
+`{index, path, side, revision?}` entries. It returns one result per entry in
+request order. Each found result carries the resolved path, side, file index,
+SHA-256 source revision and declarations. An optional source revision
+asserts that the selected side still contains the same text. A stale index,
+path or supplied source revision answers HTTP 409. Tree and index reads
+check the object type and size before fetching bytes, using one Git process
+per requested side. This endpoint gives the grouped outline declarations
+without transferring file bodies. The single-file outline still accepts a
+displayed diff revision and returns source text for declaration navigation.
+The Workbench integration for cards beyond the rendered set is tracked by
+GB2-5WBQE7. See the [local batch benchmark](benchmarks/2026-12-12-grouped-symbol-outline.md).
+
 AI discussions can link to source on the note's Git side (`HS2-VES1BF`).
 An observation can include numbered references such as `[initialization](0)`
 with a matching `related_locations` entry containing a repository-relative

@@ -1,5 +1,5 @@
 use std::ffi::{OsStr, OsString};
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::{fs, io};
@@ -121,56 +121,76 @@ impl GitReview {
         path: &Path,
         limit: usize,
     ) -> io::Result<Option<String>> {
-        if path.as_os_str().is_empty()
-            || !path
-                .components()
-                .all(|part| matches!(part, Component::Normal(_)))
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Expected a repository-relative path",
-            ));
-        }
+        check_source_path(path)?;
         let bytes = match self.source(side) {
-            GitSource::Worktree => {
-                let root = self.root.canonicalize()?;
-                let worktree = root.join(path);
-                let Ok(metadata) = fs::symlink_metadata(&worktree) else {
-                    return Ok(None);
-                };
-                if !metadata.is_file() || metadata.len() > limit as u64 {
-                    return Ok(None);
-                }
-                let resolved = worktree.canonicalize()?;
-                if resolved.strip_prefix(&root).ok() != Some(path) {
-                    return Ok(None);
-                }
-                let mut bytes = Vec::new();
-                fs::File::open(resolved)?
-                    .take((limit as u64).saturating_add(1))
-                    .read_to_end(&mut bytes)?;
-                bytes
-            }
+            GitSource::Worktree => worktree_source(&self.root.canonicalize()?, path, limit)?,
             source => {
-                let mut revision = match source {
-                    GitSource::Tree(tree) => OsString::from(tree),
-                    _ => OsString::new(),
-                };
-                revision.push(":");
-                revision.push(path);
+                let revision = source_revision(source, path);
                 let arguments = [OsStr::new("cat-file"), OsStr::new("blob"), &revision];
                 match self.program.bounded(&self.root, arguments, limit) {
-                    Ok((bytes, Some(0))) => bytes,
-                    Ok(_) => return Ok(None),
-                    Err(error) if error.kind() == io::ErrorKind::FileTooLarge => return Ok(None),
+                    Ok((bytes, Some(0))) => Some(bytes),
+                    Ok(_) => None,
+                    Err(error) if error.kind() == io::ErrorKind::FileTooLarge => None,
                     Err(error) => return Err(error),
                 }
             }
         };
-        if bytes.len() > limit || bytes.contains(&0) {
-            return Ok(None);
+        Ok(source_text(bytes, limit))
+    }
+
+    /// Reads in input order. Missing, binary and oversized sources leave empty slots.
+    /// A Git side uses one child and checks each object's type and size before asking for its bytes.
+    pub fn read_text_sources(
+        &self,
+        side: AnchorSide,
+        paths: &[&Path],
+        limit: usize,
+    ) -> io::Result<Vec<Option<String>>> {
+        for path in paths {
+            check_source_path(path)?;
         }
-        Ok(String::from_utf8(bytes).ok())
+        if paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let source = self.source(side);
+        if matches!(source, GitSource::Worktree) {
+            let root = self.root.canonicalize()?;
+            return paths
+                .iter()
+                .map(|path| {
+                    worktree_source(&root, path, limit).map(|bytes| source_text(bytes, limit))
+                })
+                .collect();
+        }
+
+        let mut child = self
+            .program
+            .command(&self.root, ["cat-file", "--batch-command", "-z"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let result: io::Result<Vec<_>> = {
+            let mut input = child.stdin.take().expect("piped Git input");
+            let mut output = BufReader::new(child.stdout.take().expect("piped Git output"));
+            paths
+                .iter()
+                .map(|path| {
+                    let revision = source_revision(source, path);
+                    batch_source(&mut input, &mut output, revision.as_encoded_bytes(), limit)
+                        .map(|bytes| source_text(bytes, limit))
+                })
+                .collect()
+        };
+        if result.is_err() {
+            let _ = child.kill();
+        }
+        let status = child.wait()?;
+        let sources = result?;
+        if !status.success() {
+            return Err(io::Error::other("Could not read the selected Git side"));
+        }
+        Ok(sources)
     }
 
     pub fn read_tracked_text_source(
@@ -503,6 +523,119 @@ fn diff_sources(
         }
     };
     Ok((command, before, after))
+}
+
+fn check_source_path(path: &Path) -> io::Result<()> {
+    if path.as_os_str().is_empty()
+        || path.as_os_str().as_encoded_bytes().contains(&0)
+        || !path
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Expected a repository-relative path",
+        ));
+    }
+    Ok(())
+}
+
+fn source_revision(source: &GitSource, path: &Path) -> OsString {
+    let mut revision = match source {
+        GitSource::Tree(tree) => OsString::from(tree),
+        _ => OsString::new(),
+    };
+    revision.push(":");
+    revision.push(path);
+    revision
+}
+
+fn worktree_source(root: &Path, path: &Path, limit: usize) -> io::Result<Option<Vec<u8>>> {
+    let worktree = root.join(path);
+    let Ok(metadata) = fs::symlink_metadata(&worktree) else {
+        return Ok(None);
+    };
+    if !metadata.is_file() || metadata.len() > limit as u64 {
+        return Ok(None);
+    }
+    let resolved = worktree.canonicalize()?;
+    if resolved.strip_prefix(root).ok() != Some(path) {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(resolved)?
+        .take((limit as u64).saturating_add(1))
+        .read_to_end(&mut bytes)?;
+    Ok(Some(bytes))
+}
+
+fn source_text(bytes: Option<Vec<u8>>, limit: usize) -> Option<String> {
+    let bytes = bytes?;
+    if bytes.len() > limit || bytes.contains(&0) {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
+fn batch_source(
+    input: &mut impl Write,
+    output: &mut impl BufRead,
+    revision: &[u8],
+    limit: usize,
+) -> io::Result<Option<Vec<u8>>> {
+    input.write_all(b"info ")?;
+    input.write_all(revision)?;
+    input.write_all(b"\0")?;
+    input.flush()?;
+    let mut header = Vec::new();
+    // A missing or ambiguous lookup echoes the revision, including any newline in its path.
+    output
+        .take(revision.len().saturating_add(128) as u64)
+        .read_until(b'\n', &mut header)?;
+    for suffix in [b" missing\n".as_slice(), b" ambiguous\n".as_slice()] {
+        let missing = [revision, suffix].concat();
+        if !header.is_empty() && missing.starts_with(&header) {
+            let mut remaining = vec![0; missing.len() - header.len()];
+            output.read_exact(&mut remaining)?;
+            if remaining == missing[header.len()..] {
+                return Ok(None);
+            }
+            return Err(io::Error::other("Unexpected Git batch response"));
+        }
+    }
+    let metadata = std::str::from_utf8(&header).map_err(io::Error::other)?;
+    let mut fields = metadata.strip_suffix('\n').unwrap_or("").split(' ');
+    let (Some(object), Some(kind), Some(size), None) =
+        (fields.next(), fields.next(), fields.next(), fields.next())
+    else {
+        return Err(io::Error::other("Unexpected Git batch metadata"));
+    };
+    if !matches!(object.len(), 40 | 64) || !object.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(io::Error::other("Invalid Git batch object ID"));
+    }
+    let size: usize = size.parse().map_err(io::Error::other)?;
+    if kind != "blob" || size > limit {
+        return Ok(None);
+    }
+
+    // Read the immutable object named by the size check, even if the index moves meanwhile.
+    input.write_all(b"contents ")?;
+    input.write_all(object.as_bytes())?;
+    input.write_all(b"\0")?;
+    input.flush()?;
+    let mut echoed = vec![0; header.len()];
+    output.read_exact(&mut echoed)?;
+    if echoed != header {
+        return Err(io::Error::other("Git batch object changed"));
+    }
+    let mut bytes = vec![0; size];
+    output.read_exact(&mut bytes)?;
+    let mut end = [0];
+    output.read_exact(&mut end)?;
+    if end != [b'\n'] {
+        return Err(io::Error::other("Invalid Git batch object terminator"));
+    }
+    Ok(Some(bytes))
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -913,6 +1046,32 @@ fn invalid_output(message: &str) -> io::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(unix)]
+    fn batch_blob_reads_keep_newline_paths_and_skip_oversized_objects() -> io::Result<()> {
+        let repo = tempfile::tempdir()?;
+        let git = GitProgram::default();
+        git.checked(repo.path(), ["init", "-q"])?;
+        fs::write(repo.path().join("in\nput.ts"), "one")?;
+        fs::write(repo.path().join("large.ts"), "too large")?;
+        fs::write(repo.path().join("next.ts"), "two")?;
+        git.checked(repo.path(), ["add", "."])?;
+        let review = review_git_roster(repo.path(), GitReviewMode::Staged)?;
+        let paths = ["not\nfound.ts", "in\nput.ts", "large.ts", "next.ts"].map(Path::new);
+        assert_eq!(
+            review.read_text_sources(AnchorSide::After, &paths, 3)?,
+            [None, Some("one".into()), None, Some("two".into())]
+        );
+        assert_eq!(
+            review
+                .read_text_sources(AnchorSide::After, &[Path::new("bad\0path")], 3)
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidInput
+        );
+        Ok(())
+    }
 
     #[test]
     fn raw_parser_preserves_rename_sides_and_patch_bytes() {

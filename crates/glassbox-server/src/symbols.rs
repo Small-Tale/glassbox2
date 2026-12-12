@@ -478,6 +478,7 @@ fn search_paths(
 }
 
 const MAX_OUTLINE: usize = 2000;
+const MAX_OUTLINE_BATCH: usize = 128;
 const MAX_NAME: usize = 128;
 
 #[derive(Deserialize)]
@@ -485,6 +486,28 @@ pub(crate) struct OutlineRequest {
     selection: SelectedFile,
     side: AnchorSide,
     revision: String,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct OutlineBatchRequest {
+    source: ReviewSource,
+    files: Vec<OutlineBatchSelection>,
+}
+
+#[derive(Deserialize)]
+struct OutlineBatchSelection {
+    index: usize,
+    path: String,
+    side: AnchorSide,
+    revision: Option<String>,
+}
+
+#[derive(Serialize)]
+struct OutlineSource {
+    path: PathBuf,
+    side: AnchorSide,
+    revision: String,
+    index: usize,
 }
 
 #[derive(Serialize)]
@@ -498,19 +521,17 @@ pub(crate) struct OutlineSymbol {
 /// The displayed version of the file the outline describes; the client pairs it with a symbol's line to reveal it.
 #[derive(Serialize)]
 pub(crate) struct OutlineFile {
-    path: PathBuf,
-    side: AnchorSide,
-    revision: String,
+    #[serde(flatten)]
+    source: OutlineSource,
     diff_revision: String,
-    index: usize,
     text: String,
 }
 
 #[derive(Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
-enum Outline {
+enum Outline<F = OutlineFile> {
     Found {
-        file: OutlineFile,
+        file: F,
         symbols: Vec<OutlineSymbol>,
         truncated: bool,
     },
@@ -519,7 +540,17 @@ enum Outline {
 }
 
 pub(crate) async fn outline(input: OutlineRequest) -> Response {
-    match tokio::task::spawn_blocking(move || build_outline(input)).await {
+    serve_outline(move || build_outline(input)).await
+}
+
+pub(crate) async fn outline_batch(input: OutlineBatchRequest) -> Response {
+    serve_outline(move || build_outline_batch(input)).await
+}
+
+async fn serve_outline<T: Serialize + Send + 'static>(
+    build: impl FnOnce() -> Result<T, (StatusCode, String)> + Send + 'static,
+) -> Response {
+    match tokio::task::spawn_blocking(build).await {
         Ok(Ok(outline)) => Json(outline).into_response(),
         Ok(Err((status, message))) => (status, message).into_response(),
         Err(_) => (
@@ -527,6 +558,23 @@ pub(crate) async fn outline(input: OutlineRequest) -> Response {
             "Could not read the symbol outline",
         )
             .into_response(),
+    }
+}
+
+fn outline_source_path(review: &GitReview, index: usize, side: AnchorSide) -> Option<&Path> {
+    let change = review.changes.get(index)?;
+    match side {
+        AnchorSide::Before => change.before_path.as_deref(),
+        AnchorSide::After => change.after_path.as_deref(),
+    }
+}
+
+fn outline_source(path: &Path, side: AnchorSide, index: usize, text: &str) -> OutlineSource {
+    OutlineSource {
+        path: path.to_path_buf(),
+        side,
+        revision: format!("{:x}", Sha256::digest(text.as_bytes())),
+        index,
     }
 }
 
@@ -542,22 +590,15 @@ fn build_outline(input: OutlineRequest) -> Result<Outline, (StatusCode, String)>
     let Some(review) = checked.comparison.git() else {
         return Ok(Outline::Unsupported);
     };
-    let Some(path) = review
-        .changes
-        .get(checked.index)
-        .and_then(|change| match side {
-            AnchorSide::Before => change.before_path.clone(),
-            AnchorSide::After => change.after_path.clone(),
-        })
-    else {
+    let Some(path) = outline_source_path(review, checked.index, side) else {
         return Ok(Outline::Unavailable);
     };
-    let Some(syntax) = Syntax::from_path(&path) else {
+    let Some(syntax) = Syntax::from_path(path) else {
         return Ok(Outline::Unsupported);
     };
     let bad_request = |error: io::Error| (StatusCode::BAD_REQUEST, error.to_string());
     let Some(text) = review
-        .read_text_source(side, &path, MAX_TEXT_BYTES)
+        .read_text_source(side, path, MAX_TEXT_BYTES)
         .map_err(bad_request)?
     else {
         return Ok(Outline::Unavailable);
@@ -566,16 +607,99 @@ fn build_outline(input: OutlineRequest) -> Result<Outline, (StatusCode, String)>
         outline_symbols(&mut Parser::new(), syntax, &text).map_err(bad_request)?;
     Ok(Outline::Found {
         file: OutlineFile {
-            path,
-            side,
-            revision: format!("{:x}", Sha256::digest(text.as_bytes())),
+            source: outline_source(path, side, checked.index, &text),
             diff_revision: revision,
-            index: checked.index,
             text,
         },
         symbols,
         truncated,
     })
+}
+
+fn build_outline_batch(
+    OutlineBatchRequest { source, files }: OutlineBatchRequest,
+) -> Result<Vec<Outline<OutlineSource>>, (StatusCode, String)> {
+    if files.len() > MAX_OUTLINE_BATCH {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Too many files in the symbol outline request.".into(),
+        ));
+    }
+    if files.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !matches!(source, ReviewSource::Git { .. }) {
+        return Ok(files.iter().map(|_| Outline::Unsupported).collect());
+    }
+
+    let bad_request = |error: io::Error| (StatusCode::BAD_REQUEST, error.to_string());
+    let comparison = review_files::load(source, None).map_err(bad_request)?;
+    let Some(review) = comparison.git() else {
+        return Ok(files.iter().map(|_| Outline::Unsupported).collect());
+    };
+    for file in &files {
+        review_files::validate_selection(&comparison, file.index, &file.path)
+            .map_err(|error| (StatusCode::CONFLICT, error.to_string()))?;
+    }
+
+    let mut results: Vec<_> = files.iter().map(|_| Outline::Unavailable).collect();
+    let mut parser = Parser::new();
+    for side in [AnchorSide::Before, AnchorSide::After] {
+        let mut planned = Vec::new();
+        for (position, file) in files
+            .iter()
+            .enumerate()
+            .filter(|(_, file)| file.side == side)
+        {
+            let Some(path) = outline_source_path(review, file.index, side) else {
+                if file.revision.is_some() {
+                    return Err(stale_outline_source());
+                }
+                continue;
+            };
+            let Some(syntax) = Syntax::from_path(path) else {
+                results[position] = Outline::Unsupported;
+                continue;
+            };
+            planned.push((position, file, path, syntax));
+        }
+
+        let paths: Vec<_> = planned.iter().map(|(_, _, path, _)| *path).collect();
+        let texts = review
+            .read_text_sources(side, &paths, MAX_TEXT_BYTES)
+            .map_err(bad_request)?;
+        for ((position, file, path, syntax), text) in planned.into_iter().zip(texts) {
+            let Some(text) = text else {
+                if file.revision.is_some() {
+                    return Err(stale_outline_source());
+                }
+                continue;
+            };
+            let found = outline_source(path, side, file.index, &text);
+            if file
+                .revision
+                .as_ref()
+                .is_some_and(|expected| *expected != found.revision)
+            {
+                return Err(stale_outline_source());
+            }
+            let (symbols, truncated) =
+                outline_symbols(&mut parser, syntax, &text).map_err(bad_request)?;
+            results[position] = Outline::Found {
+                file: found,
+                symbols,
+                truncated,
+            };
+        }
+    }
+    Ok(results)
+}
+
+fn stale_outline_source() -> (StatusCode, String) {
+    (
+        StatusCode::CONFLICT,
+        "The outline source has changed.".into(),
+    )
 }
 
 impl Syntax {
@@ -741,6 +865,150 @@ fn outline_symbols(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grouped_outline_reads_resolved_git_sides_and_refuses_stale_files() -> io::Result<()> {
+        use std::{fs, process::Command};
+
+        let fixture = tempfile::tempdir()?;
+        let root = fixture.path();
+        let git = |args: &[&str]| {
+            let output = Command::new("git")
+                .current_dir(root)
+                .args([
+                    "-c",
+                    "user.name=Fixture",
+                    "-c",
+                    "user.email=fixture@example.invalid",
+                    "-c",
+                    "commit.gpgsign=false",
+                ])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{args:?}: {:?}", output.stderr);
+        };
+        let base = "export function base() {}\n";
+        let committed = "export function committed() {}\n";
+        let staged = "export function staged() {}\n";
+        let working = "export function working() {}\n";
+        git(&["init", "-q"]);
+        fs::write(root.join("source file.ts"), base)?;
+        fs::write(root.join("notes.md"), "notes\n")?;
+        fs::write(root.join("deleted.ts"), "export function deleted() {}\n")?;
+        fs::write(root.join("large.ts"), "export function small() {}\n")?;
+        fs::write(root.join("binary.ts"), "export function readable() {}\n")?;
+        git(&["add", "."]);
+        git(&["commit", "-qm", "base"]);
+        fs::write(root.join("source file.ts"), committed)?;
+        git(&["add", "source file.ts"]);
+        git(&["commit", "-qm", "committed"]);
+        fs::write(root.join("source file.ts"), staged)?;
+        git(&["add", "source file.ts"]);
+        fs::write(root.join("source file.ts"), working)?;
+        fs::write(root.join("notes.md"), "changed notes\n")?;
+        fs::remove_file(root.join("deleted.ts"))?;
+        fs::write(root.join("large.ts"), vec![b' '; MAX_TEXT_BYTES + 1])?;
+        fs::write(root.join("binary.ts"), [0, 255])?;
+
+        let source = |mode| ReviewSource::Git {
+            directory: root.to_path_buf(),
+            mode,
+        };
+        let request = |source: ReviewSource, requested: &[(&str, AnchorSide)]| {
+            let comparison = review_files::load(source.clone(), None).unwrap();
+            let review = comparison.git().unwrap();
+            let files = requested
+                .iter()
+                .map(|&(name, side)| {
+                    let path = Path::new(name);
+                    let index = review
+                        .changes
+                        .iter()
+                        .position(|change| {
+                            change
+                                .after_path
+                                .as_deref()
+                                .or(change.before_path.as_deref())
+                                == Some(path)
+                        })
+                        .unwrap();
+                    OutlineBatchSelection {
+                        index,
+                        path: name.to_owned(),
+                        side,
+                        revision: None,
+                    }
+                })
+                .collect();
+            OutlineBatchRequest { source, files }
+        };
+        let expect = |result: &Outline<OutlineSource>, name: &str, text: &str, side| {
+            let Outline::Found {
+                file,
+                symbols,
+                truncated,
+            } = result
+            else {
+                panic!("Missing {name}")
+            };
+            assert_eq!(file.path, Path::new("source file.ts"));
+            assert_eq!(file.side, side);
+            assert_eq!(
+                file.revision,
+                format!("{:x}", Sha256::digest(text.as_bytes()))
+            );
+            assert!(!truncated);
+            assert_eq!(symbols.len(), 1);
+            assert_eq!(symbols[0].name, name);
+        };
+        let both = [
+            ("source file.ts", AnchorSide::After),
+            ("source file.ts", AnchorSide::Before),
+        ];
+        let commit = build_outline_batch(request(
+            source(GitMode::Commit {
+                revision: "HEAD".to_owned(),
+            }),
+            &both,
+        ))
+        .unwrap();
+        expect(&commit[0], "committed", committed, AnchorSide::After);
+        expect(&commit[1], "base", base, AnchorSide::Before);
+        let index = build_outline_batch(request(source(GitMode::Staged), &both)).unwrap();
+        expect(&index[0], "staged", staged, AnchorSide::After);
+        expect(&index[1], "committed", committed, AnchorSide::Before);
+        let working_source = source(GitMode::WorkingTree);
+        let items = [
+            ("large.ts", AnchorSide::After),
+            ("source file.ts", AnchorSide::After),
+            ("notes.md", AnchorSide::After),
+            ("deleted.ts", AnchorSide::After),
+            ("binary.ts", AnchorSide::After),
+            ("source file.ts", AnchorSide::Before),
+        ];
+        let batch = build_outline_batch(request(working_source.clone(), &items)).unwrap();
+        assert!(matches!(batch[0], Outline::Unavailable));
+        expect(&batch[1], "working", working, AnchorSide::After);
+        assert!(matches!(batch[2], Outline::Unsupported));
+        assert!(matches!(batch[3], Outline::Unavailable));
+        assert!(matches!(batch[4], Outline::Unavailable));
+        expect(&batch[5], "committed", committed, AnchorSide::Before);
+
+        let mut stale = request(working_source.clone(), &both);
+        stale.files[0].revision = Some(format!("{:x}", Sha256::digest(staged.as_bytes())));
+        assert_eq!(
+            build_outline_batch(stale).err().unwrap().0,
+            StatusCode::CONFLICT
+        );
+        let mut stale = request(working_source, &both);
+        stale.files[0].path = "other.ts".to_owned();
+        assert_eq!(
+            build_outline_batch(stale).err().unwrap().0,
+            StatusCode::CONFLICT
+        );
+        Ok(())
+    }
 
     #[test]
     fn a_cited_commit_is_only_ever_a_short_or_full_hexadecimal_hash() {
