@@ -65,6 +65,11 @@ still lists it, and bundled models keep their effort levels. Any other
 launcher, a failed listing or unrecognized output falls back to the bundled
 list.
 
+In a signed-in smoke test, Antigravity's CLI listed effort-suffixed IDs while its
+ACP session accepted the base ID and a separate `thought_level` option. The
+model menu can therefore offer IDs the current session rejects. GB2-3K4EPD
+tracks reconciling the two surfaces.
+
 Install any of these tools on the host. Glassbox detects them with no launch
 configuration, the same way Hot Sheet 2 does (`GB2-NH3MXH`). When nothing is
 saved, Claude Code is the default provider if it is installed; otherwise the

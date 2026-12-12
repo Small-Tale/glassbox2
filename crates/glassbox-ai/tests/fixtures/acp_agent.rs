@@ -32,7 +32,16 @@ fn chunk(out: &mut impl Write, text: &str) {
 
 fn main() {
     let arguments = std::env::args().skip(1).collect::<Vec<_>>();
+    let executable = std::env::current_exe().unwrap();
+    let program = executable.file_stem().and_then(|stem| stem.to_str()).unwrap();
+    let antigravity = matches!(program, "agy" | "agy-session");
     if arguments == ["models"] {
+        if antigravity {
+            for level in ["low", "medium", "high", "xhigh"] {
+                println!("gemini-4-hydrogen-{level}  Hydrogen ({level})");
+            }
+            return;
+        }
         println!("fixture/alpha\tAlpha\nnot a valid model id here\nfixture/beta  Beta\n\nfixture/alpha");
         return;
     }
@@ -40,10 +49,11 @@ fn main() {
     let surface = arguments.get(1).map(String::as_str);
     let workspace_empty = std::fs::read_dir(".").unwrap().next().is_none();
     let denied = std::env::var("OPENCODE_CONFIG_CONTENT")
-        .is_ok_and(|config| config.contains(r#""bash":"deny""#) && config.contains(r#""edit":"deny""#));
+        .is_ok_and(|config| ["bash", "edit", "webfetch"].iter().all(|tool| config.contains(&format!(r#""{tool}":"deny""#))));
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
-    let (mut model, mut effort) = ("fixture/alpha".to_owned(), "none".to_owned());
+    let default_model = if antigravity { "gemini-4-hydrogen" } else { "fixture/alpha" };
+    let (mut model, mut effort) = (default_model.to_owned(), "none".to_owned());
     let mut capabilities = false;
     let mut pending_prompt: Option<String> = None;
     for line in stdin.lock().lines() {
@@ -56,10 +66,20 @@ fn main() {
             send(&mut out, &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"protocolVersion":1,"agentCapabilities":{{}}}}}}"#));
         } else if line.contains(r#""method":"session/new""#) {
             assert!(line.contains(r#""mcpServers":[]"#));
-            let result = match surface {
-                None => r#"{"sessionId":"s1","configOptions":[{"id":"model","category":"model","type":"select","currentValue":"fixture/alpha","options":[{"value":"fixture/alpha","name":"Alpha"},{"group":"more","name":"More","options":[{"value":"fixture/beta","name":"Beta"}]}]},{"id":"reasoning","category":"thought_level","type":"select","currentValue":"medium","options":[{"value":"low"},{"value":"medium"},{"value":"high"}]}]}"#,
-                Some("--legacy-models") => r#"{"sessionId":"s1","models":{"currentModelId":"fixture/alpha","availableModels":[{"modelId":"fixture/alpha","name":"Alpha"},{"modelId":"fixture/beta","name":"Beta"}]}}"#,
-                Some(_) => r#"{"sessionId":"s1"}"#,
+            let result = match (antigravity, surface) {
+                (true, _) => concat!(
+                    r#"{"sessionId":"s1","configOptions":["#,
+                    r#"{"id":"model","category":"model","type":"select","currentValue":"gemini-4-hydrogen","options":[{"value":"gemini-4-hydrogen"}]},"#,
+                    r#"{"id":"thought_level","type":"select","currentValue":"medium","options":[{"value":"low"},{"value":"medium"},{"value":"high"},{"value":"xhigh"}]}]}"#,
+                ),
+                (false, None) if program == "opencode" => concat!(
+                    r#"{"sessionId":"s1","configOptions":["#,
+                    r#"{"id":"model","category":"model","type":"select","currentValue":"fixture/alpha","options":[{"value":"fixture/alpha"},{"value":"fixture/beta"}]},"#,
+                    r#"{"id":"effort","type":"select","currentValue":"default","options":[{"value":"default"},{"value":"high"},{"value":"low"},{"value":"max"},{"value":"medium"},{"value":"xhigh"}]}]}"#,
+                ),
+                (false, None) => r#"{"sessionId":"s1","configOptions":[{"id":"model","category":"model","type":"select","currentValue":"fixture/alpha","options":[{"value":"fixture/alpha","name":"Alpha"},{"group":"more","name":"More","options":[{"value":"fixture/beta","name":"Beta"}]}]},{"id":"reasoning","category":"thought_level","type":"select","currentValue":"medium","options":[{"value":"low"},{"value":"medium"},{"value":"high"}]}]}"#,
+                (false, Some("--legacy-models")) => r#"{"sessionId":"s1","models":{"currentModelId":"fixture/alpha","availableModels":[{"modelId":"fixture/alpha","name":"Alpha"},{"modelId":"fixture/beta","name":"Beta"}]}}"#,
+                (false, Some(_)) => r#"{"sessionId":"s1"}"#,
             };
             send(&mut out, &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{result}}}"#));
         } else if line.contains(r#""method":"session/set_config_option""#) {
@@ -67,7 +87,14 @@ fn main() {
             if line.contains(r#""configId":"model""#) {
                 model = value;
             } else {
-                assert!(line.contains(r#""configId":"reasoning""#));
+                let config = if antigravity {
+                    r#""configId":"thought_level""#
+                } else if program == "opencode" {
+                    r#""configId":"effort""#
+                } else {
+                    r#""configId":"reasoning""#
+                };
+                assert!(line.contains(config));
                 effort = value;
             }
             send(&mut out, &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{}}}}"#));

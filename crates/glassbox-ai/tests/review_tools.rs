@@ -80,7 +80,13 @@ async fn gb2_m95xmg_codex_opencode_and_antigravity_are_detected_and_reviewed() {
     let profiles = tempfile::tempdir().unwrap();
     compile("codex_exec.rs", &executable(binaries.path(), "codex"));
     compile("acp_agent.rs", &executable(binaries.path(), "opencode"));
-    for copy in ["agy", "acp-legacy", "acp-bare", "acp-leveled"] {
+    for copy in [
+        "agy",
+        "agy-session",
+        "acp-legacy",
+        "acp-bare",
+        "acp-leveled",
+    ] {
         std::fs::copy(
             executable(binaries.path(), "opencode"),
             executable(binaries.path(), copy),
@@ -99,6 +105,11 @@ async fn gb2_m95xmg_codex_opencode_and_antigravity_are_detected_and_reviewed() {
             "acp-bare",
             r#"["acp", "--no-models"]"#,
             r#"model_catalog_args = ["models"]"#,
+        ),
+        (
+            "agy-session",
+            r#"["acp"]"#,
+            r#"models = [{ id = "gemini-4-hydrogen", effort_levels = ["low", "medium", "high", "xhigh"] }]"#,
         ),
         (
             "acp-leveled",
@@ -131,6 +142,7 @@ async fn gb2_m95xmg_codex_opencode_and_antigravity_are_detected_and_reviewed() {
     let codex = take("hotsheet-codex");
     let opencode = take("hotsheet-opencode");
     let antigravity = take("hotsheet-antigravity");
+    let agy_session = take("hotsheet-agy-session");
     let legacy = take("hotsheet-acp-legacy");
     let bare = take("hotsheet-acp-bare");
     let leveled = take("hotsheet-acp-leveled");
@@ -157,6 +169,44 @@ async fn gb2_m95xmg_codex_opencode_and_antigravity_are_detected_and_reviewed() {
         ["low", "medium", "high"]
     );
     assert!(opencode.effort_levels().is_empty());
+
+    // GB2-0VT46V: the native catalog uses effort-suffixed IDs, but ACP uses a base ID and thought_level.
+    let catalog = Command::new(executable(binaries.path(), "agy"))
+        .arg("models")
+        .output()
+        .unwrap();
+    assert!(catalog.status.success());
+    let output = String::from_utf8(catalog.stdout).unwrap();
+    assert_eq!(
+        output
+            .lines()
+            .map(|line| line.split_once("  ").unwrap().0)
+            .collect::<Vec<_>>(),
+        [
+            "gemini-4-hydrogen-low",
+            "gemini-4-hydrogen-medium",
+            "gemini-4-hydrogen-high",
+            "gemini-4-hydrogen-xhigh",
+        ]
+    );
+    assert_eq!(
+        failure(
+            review(
+                &antigravity,
+                "gemini-3.8-flash-medium",
+                Some("low"),
+                "reply"
+            )
+            .await
+        ),
+        "UnknownModel"
+    );
+    assert_eq!(
+        review(&agy_session, "gemini-4-hydrogen", Some("low"), "reply")
+            .await
+            .unwrap(),
+        "Reviewed: model=gemini-4-hydrogen effort=low capabilities=true denied=true empty=true"
+    );
 
     // Codex: the schema-shaped reply file, the model, and an effort only when declared.
     assert_eq!(
