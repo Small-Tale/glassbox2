@@ -1,5 +1,4 @@
-// GB2-T8EFA6: Symbol Outline across the multi-file comparison cards. The outline lists every loaded card's
-// declarations; a chosen one is shown in its card when a row there shows its line, and otherwise opens alone.
+// GB2-5WBQE7: resolve and reveal a declaration from any selected comparison card.
 
 import { batch } from 'kerfjs';
 
@@ -9,6 +8,7 @@ import { effectiveLayout, type TextDiffState } from '../components/diff/text-dif
 import type { Definition } from '../components/review/definition-navigation.js';
 import type { ReviewSourceState } from '../components/review/review-source.js';
 import type { SelectedFilesState } from '../components/review/selected-files.js';
+import { type GroupedDeclaration, requestOutline } from '../components/review/symbol-outline.ts';
 import type { OutlineCards } from '../components/review/symbol-outline-dialog.js';
 
 type Options = {
@@ -27,12 +27,32 @@ export function cardOutline({ root, cardsId, source, cards, textDiff, reveal }: 
     const targets = cards.targets();
     if (targets.length < 2) return undefined;
     if (active?.kind !== 'git') return [];
-    return targets.flatMap(({ index, file }) => {
-      const content = cards.content({ index, file });
-      return content.kind === 'text'
-        ? [{ source: active, index, path: file.path, revision: content.revision, status: file.status }]
-        : [];
-    });
+    return targets.map(({ index, file }) => ({
+      source: active,
+      index,
+      path: file.path,
+      previousPath: file.previous_path ?? undefined,
+      status: file.status,
+    }));
+  }
+
+  async function resolve({ file, symbol }: GroupedDeclaration): Promise<Definition | undefined> {
+    const active = source.activeSource.peek();
+    const target = cards.targets().find(({ index }) => index === file.index);
+    if (active?.kind !== 'git' || target === undefined) return undefined;
+    const shown = await cards.revealContent(target);
+    if (shown === undefined) return undefined;
+    if (shown.content.kind !== 'text') throw new Error('The comparison card could not be opened.');
+    const result = await requestOutline(
+      { source: active, index: target.index, path: target.file.path, revision: shown.content.revision },
+      file.side,
+      shown.abort,
+    );
+    if (shown.abort.aborted) return undefined;
+    if (result.status !== 'found' || result.file.revision !== file.revision) {
+      throw new Error('The source changed. Reopen Symbol Outline to read the current declarations.');
+    }
+    return { ...result.file, line: symbol.line };
   }
 
   /** Puts the line cursor on the declaration in its card and focuses it, once its row has rendered. */
@@ -52,10 +72,10 @@ export function cardOutline({ root, cardsId, source, cards, textDiff, reveal }: 
   function show(destination: Definition) {
     const target = cards.targets().find(({ index }) => index === destination.index);
     const content = target === undefined ? undefined : cards.content(target);
-    const blocks =
-      content?.kind === 'text' ? content.hunks.map((hunk) => ({ kind: 'hunk' as const, hunk, header: true })) : [];
+    if (target === undefined || content?.kind !== 'text' || content.revision !== destination.diff_revision) return;
+    const blocks = content.hunks.map((hunk) => ({ kind: 'hunk' as const, hunk, header: true }));
     const at = cursorAt(diffRows(blocks, effectiveLayout(textDiff)), destination.side, destination.line);
-    if (target === undefined || at === undefined) {
+    if (at === undefined) {
       // The card shows only the changed lines: a declaration outside them opens its file alone.
       const index = destination.index ?? undefined;
       batch(() => {
@@ -77,5 +97,5 @@ export function cardOutline({ root, cardsId, source, cards, textDiff, reveal }: 
     focus(target.index);
   }
 
-  return { selected, show };
+  return { selected, resolve, show };
 }

@@ -11,6 +11,7 @@ import { effect } from 'kerfjs';
 import type { Definition } from './definition-navigation.js';
 import {
   type CardSelection,
+  type GroupedDeclaration,
   groupedSymbol,
   type OutlineSide,
   outlineSides,
@@ -97,8 +98,9 @@ type Selection = Parameters<SymbolOutline['load']>[0];
 
 /** GB2-T8EFA6: the files shown as cards, and how a chosen declaration is shown in its card. */
 export type OutlineCards = {
-  /** The loaded cards' files while several files show, or `undefined` for the one-file view. Reads signals. */
+  /** The selected card files, or `undefined` for the one-file view. Reads signals. */
   selected: () => readonly CardSelection[] | undefined;
+  resolve: (declaration: GroupedDeclaration) => Promise<Definition | undefined>;
   show: (destination: Definition) => void;
 };
 
@@ -116,6 +118,7 @@ export function wireSymbolOutline(
   cards?: OutlineCards,
 ) {
   const controller = new AbortController();
+  let choice = 0;
   const dialog = () => root.querySelector<HTMLDialogElement>(`dialog#${CSS.escape(id)}`);
   // Several outlines can share a page (the catalog), so rows and the filter belong to the dialog they are in.
   const inside = `#${CSS.escape(id)}`;
@@ -124,11 +127,12 @@ export function wireSymbolOutline(
     return sides.includes(state.side.value) ? state.side.value : (sides[0] ?? 'after');
   };
   /** Loads what the dialog shows now: every card's outline, or the one file's. */
-  function refresh(wanted: OutlineSide) {
+  function refresh(wanted: OutlineSide, reloadCards = false) {
+    choice++;
     const shown = cards?.selected();
     if (shown !== undefined) {
       state.scope.value = 'cards';
-      void state.loadCards(shown, wanted);
+      void state.loadCards(shown, wanted, reloadCards);
       return;
     }
     state.scope.value = 'file';
@@ -138,7 +142,7 @@ export function wireSymbolOutline(
   function reload() {
     const current = cards?.selected() === undefined ? selected() : undefined;
     if (current !== undefined) state.side.value = chosenSide(current.status);
-    refresh(state.side.value);
+    refresh(state.side.value, true);
   }
   const stop = effect(() => {
     // Read both, so a change between one file and the cards reloads an open dialog.
@@ -147,6 +151,31 @@ export function wireSymbolOutline(
     if (dialog()?.open !== true || (shown === undefined && current === undefined)) return;
     refresh(state.side.peek());
   });
+  async function showCard(cards: OutlineCards, declaration: GroupedDeclaration) {
+    const request = ++choice;
+    const started = dialog();
+    const current = () => request === choice && !controller.signal.aborted && (started === null || started.open);
+    try {
+      const destination = await cards.resolve(declaration);
+      if (destination === undefined || !current()) return;
+      if (started?.matches(':modal') === true) {
+        // Native close restores opener focus. The declaration takes focus after that restoration.
+        started.addEventListener(
+          'close',
+          () => {
+            if (request === choice) cards.show(destination);
+          },
+          { once: true, signal: controller.signal },
+        );
+        closeDialog(started);
+      } else {
+        cards.show(destination);
+      }
+    } catch (error) {
+      if (current()) state.error.value = error instanceof Error ? error.message : 'Could not open the declaration.';
+    }
+  }
+
   root.addEventListener(
     'click',
     (event) => {
@@ -179,34 +208,16 @@ export function wireSymbolOutline(
         return;
       }
       if (action !== 'outline-symbol-select') return;
-      let destination: Definition | undefined;
-      if (grouped) {
-        const chosen = groupedSymbol(state.groups.value ?? [], rowId);
-        destination = chosen === undefined ? undefined : state.destination(chosen.symbol, chosen.group.file);
-      } else {
-        const result = state.result.value;
-        const symbol = result?.status === 'found' ? result.symbols[Number(rowId.slice('symbol:'.length))] : undefined;
-        destination = symbol === undefined ? undefined : state.destination(symbol);
-      }
-      if (destination === undefined) return;
-      const modal = dialog();
       if (grouped && cards !== undefined) {
-        const target = destination;
-        // Closing a modal hands focus back to its opener, so the card's line takes focus only once it has closed.
-        if (modal?.matches(':modal') === true) {
-          modal.addEventListener(
-            'close',
-            () => {
-              cards.show(target);
-            },
-            { once: true },
-          );
-          closeDialog(modal);
-        } else {
-          cards.show(target);
-        }
+        const chosen = groupedSymbol(state.groups.value ?? [], rowId);
+        if (chosen !== undefined) void showCard(cards, { file: chosen.group.file, symbol: chosen.symbol });
         return;
       }
+      const result = state.result.value;
+      const symbol = result?.status === 'found' ? result.symbols[Number(rowId.slice('symbol:'.length))] : undefined;
+      const destination = symbol === undefined ? undefined : state.destination(symbol);
+      if (destination === undefined) return;
+      const modal = dialog();
       if (modal !== null) closeDialog(modal);
       void show(destination);
     },

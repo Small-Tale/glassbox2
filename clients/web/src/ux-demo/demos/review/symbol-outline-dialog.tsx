@@ -134,7 +134,10 @@ const fixtures: Fixture[] = [
 const revealed = signal('Nothing revealed yet.');
 const states = fixtures.map((fixture) => ({
   ...fixture,
-  state: createSymbolOutline((selection, side) => Promise.resolve(fixture.outline(side, selection.path))),
+  state: createSymbolOutline(
+    (selection, side) => Promise.resolve(fixture.outline(side, selection.path)),
+    (_source, files) => Promise.all(files.map(({ path, side }) => Promise.resolve(fixture.outline(side, path)))),
+  ),
 }));
 
 export function SymbolOutlineDialogDemo() {
@@ -176,6 +179,8 @@ export function wireSymbolOutlineDemo(root: HTMLElement) {
         ? undefined
         : {
             selected: () => shown,
+            resolve: ({ file, symbol }) =>
+              Promise.resolve({ ...file, line: symbol.line, diff_revision: 'diff', text: '' }),
             show: (destination) => {
               revealed.value = `Showed ${destination.path} in its card on the ${destination.side} side at line ${destination.line}.`;
             },

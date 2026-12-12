@@ -296,3 +296,36 @@ test('GB2-JP199Z a failed or stale image is released and the card reports it', a
     restore();
   }
 });
+
+test('GB2-5WBQE7 reveals just the chosen card and drops an unfinished reveal when selection changes', async () => {
+  const loaded = [];
+  const pending = [];
+  const { state, cards, stop } = await fixture(({ index, path }, abort) => {
+    loaded.push(index);
+    if (index < FIRST_CARDS) return Promise.resolve({ kind: 'text', revision: path, hunks: [] });
+    return new Promise((resolve) => pending.push({ resolve, abort, path }));
+  });
+  try {
+    select(
+      state,
+      files.map((_, index) => index),
+    );
+    const last = cards.targets().at(-1);
+    const reveal = cards.revealContent(last);
+    assert.deepEqual(loaded, [0, 1, 2, 3, 4, 5, 14]);
+    assert.deepEqual(
+      cards.visibleTargets().map(({ index }) => index),
+      [0, 1, 2, 3, 4, 5, 14],
+    );
+    select(state, [0, 1]);
+    assert.equal(pending[0].abort.aborted, true);
+    pending[0].resolve({ kind: 'text', revision: pending[0].path, hunks: [] });
+    assert.equal(await reveal, undefined);
+    assert.deepEqual(
+      cards.visibleTargets().map(({ index }) => index),
+      [0, 1],
+    );
+  } finally {
+    stop();
+  }
+});

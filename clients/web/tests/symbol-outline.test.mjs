@@ -196,13 +196,16 @@ test('GB2-T8EFA6 groups keep files with declarations, filter across files and na
 
 test('GB2-T8EFA6 loading cards skips files without definitions and groups only files with declarations', async () => {
   const asked = [];
-  const outline = createSymbolOutline(async (selection, side) => {
-    asked.push([selection.path, side]);
-    if (selection.path === 'empty.ts')
-      return { status: 'found', file: outlineFile(selection, side), symbols: [], truncated: false };
-    if (selection.path === 'gone.py') return { status: 'unavailable' };
-    return { status: 'found', file: outlineFile(selection, side), symbols, truncated: selection.path === 'b.rs' };
-  });
+  const outline = createSymbolOutline(undefined, async (_source, files) =>
+    files.map((selection) => {
+      const { side } = selection;
+      asked.push([selection.path, side]);
+      if (selection.path === 'empty.ts')
+        return { status: 'found', file: outlineFile(selection, side), symbols: [], truncated: false };
+      if (selection.path === 'gone.py') return { status: 'unavailable' };
+      return { status: 'found', file: outlineFile(selection, side), symbols, truncated: selection.path === 'b.rs' };
+    }),
+  );
   const cards = [
     card(0, 'a.ts'),
     card(1, 'notes.md'),
@@ -229,28 +232,34 @@ test('GB2-T8EFA6 loading cards skips files without definitions and groups only f
   assert.equal(asked.length, 4, 'the same cards and side are served from memory');
   await outline.loadCards(cards, 'after');
   assert.equal(asked.length, 8, 'another side asks again');
-  assert.equal(outline.destination(symbols[1], outline.groups.value[1].file)?.path, 'b.rs');
-  assert.equal(outline.destination(symbols[1], outline.groups.value[1].file)?.line, 2);
+  assert.equal(outline.groups.value[1].file.path, 'b.rs');
+  assert.equal(outline.groups.value[1].symbols[1].line, 2);
 });
 
 test('GB2-T8EFA6 a stale card load is dropped, a failure is reported, and reset returns to one file', async () => {
   const pending = [];
   const outline = createSymbolOutline(
-    (selection, side) =>
+    undefined,
+    (_source, [selection], signal) =>
       new Promise((resolve, reject) => {
-        pending.push({ selection, side, resolve, reject });
+        pending.push({ selection, signal, resolve, reject });
       }),
   );
   outline.scope.value = 'cards';
   const first = outline.loadCards([card(0, 'a.ts')], 'after');
   const second = outline.loadCards([card(0, 'a.ts')], 'before');
-  pending[1].resolve({ status: 'found', file: outlineFile(pending[1].selection, 'before'), symbols, truncated: false });
-  pending[0].resolve({
-    status: 'found',
-    file: outlineFile(pending[0].selection, 'after'),
-    symbols: [],
-    truncated: false,
-  });
+  assert.equal(pending[0].signal.aborted, true);
+  pending[1].resolve([
+    { status: 'found', file: outlineFile(pending[1].selection, 'before'), symbols, truncated: false },
+  ]);
+  pending[0].resolve([
+    {
+      status: 'found',
+      file: outlineFile(pending[0].selection, 'after'),
+      symbols: [],
+      truncated: false,
+    },
+  ]);
   await Promise.all([first, second]);
   assert.equal(outline.groups.value[0].file.side, 'before', 'the earlier answer arrived late and is dropped');
   const failed = outline.loadCards([card(1, 'c.ts')], 'after');
@@ -266,11 +275,28 @@ test('GB2-T8EFA6 a stale card load is dropped, a failure is reported, and reset 
 
 test('GB2-T8EFA6 a card with no supported files has an empty outline without asking', async () => {
   let asked = 0;
-  const outline = createSymbolOutline(async () => {
+  const outline = createSymbolOutline(undefined, async () => {
     asked++;
-    return { status: 'unsupported' };
+    return [];
   });
   await outline.loadCards([card(0, 'notes.md'), card(1, 'data.json')], 'after');
   assert.equal(asked, 0);
   assert.deepEqual(outline.groups.value, []);
+});
+
+test('GB2-5WBQE7 chunks every outlined file and includes a renamed source on its supported side', async () => {
+  const batches = [];
+  const outlined = createSymbolOutline(undefined, async (_source, files) => {
+    batches.push(files);
+    return files.map((file) => ({ status: 'found', file: outlineFile(file, file.side), symbols, truncated: false }));
+  });
+  const cards = Array.from({ length: 130 }, (_, index) => card(index, `file-${index}.ts`));
+  cards[129] = { ...card(129, 'renamed.txt', 'renamed'), previousPath: 'old.ts' };
+  await outlined.loadCards(cards, 'before');
+  assert.deepEqual(
+    batches.map((batch) => batch.length),
+    [128, 2],
+  );
+  assert.deepEqual(batches[1][1], { index: 129, path: 'renamed.txt', side: 'before' });
+  assert.equal(outlined.groups.value.length, 130);
 });

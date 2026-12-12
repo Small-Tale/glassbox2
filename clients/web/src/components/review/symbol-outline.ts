@@ -1,38 +1,46 @@
 import { signal } from 'kerfjs';
 
+import {
+  OUTLINE_BATCH_LIMIT,
+  type OutlineBatchFile,
+  type OutlineLocation,
+  type OutlineResult as Result,
+  type OutlineSide,
+  type OutlineSymbol,
+  readOutlineBatch,
+} from '../../shared/contract/symbol-outline.ts';
 import { type Definition, supportsDefinitions } from './definition-navigation.ts';
 import type { ReviewSource } from './review-source.js';
 
-/** HS2-E3YMJ5: the declarations of the displayed file on one side, and the jump to each. */
-export type OutlineSide = 'before' | 'after';
-export type OutlineSymbol = { name: string; kind: string; line: number; depth: number };
-export type OutlineFile = {
-  path: string;
-  side: OutlineSide;
-  revision: string;
-  diff_revision: string;
-  index: number;
-  text: string;
-};
-export type OutlineResult =
-  | { status: 'found'; file: OutlineFile; symbols: OutlineSymbol[]; truncated: boolean }
-  | { status: 'unsupported' }
-  | { status: 'unavailable' };
+export type { OutlineSide, OutlineSymbol };
+export type OutlineFile = OutlineLocation & { diff_revision: string; text: string };
+export type OutlineResult = Result<OutlineFile>;
 type Selection = { source: ReviewSource; index: number; path: string; revision: string };
-/** A shown card's file, with the status that decides which sides it has (GB2-T8EFA6). */
-export type CardSelection = Selection & { status: string };
-/** One card's declarations in the grouped outline. */
-export type OutlineGroup = { file: OutlineFile; symbols: OutlineSymbol[]; truncated: boolean };
+export type CardSelection = Omit<Selection, 'revision'> & { status: string; previousPath?: string };
+export type OutlineGroup = { file: OutlineLocation; symbols: OutlineSymbol[]; truncated: boolean };
+export type GroupedDeclaration = { file: OutlineLocation; symbol: OutlineSymbol };
 export type OutlineNode = { id: string; symbol: OutlineSymbol; children: OutlineNode[] };
 
-async function request({ revision, ...selection }: Selection, side: OutlineSide) {
+export async function requestOutline({ revision, ...selection }: Selection, side: OutlineSide, signal?: AbortSignal) {
   const response = await fetch('/api/v1/review/outline', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ selection, revision, side }),
+    signal,
   });
   if (!response.ok) throw new Error(await response.text());
   return (await response.json()) as OutlineResult;
+}
+
+async function requestBatch(source: ReviewSource, files: readonly OutlineBatchFile[], signal: AbortSignal) {
+  const response = await fetch('/api/v1/review/outline-batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source, files }),
+    signal,
+  });
+  if (!response.ok) throw new Error(await response.text());
+  return readOutlineBatch(await response.json(), files);
 }
 
 /** The sides a file has: an added file has only After and a deleted file only Before. */
@@ -90,7 +98,7 @@ export function groupedSymbol(groups: readonly OutlineGroup[], id: string) {
   return group === undefined || symbol === undefined ? undefined : { group, symbol };
 }
 
-export function createSymbolOutline(fetchOutline = request) {
+export function createSymbolOutline(fetchOutline = requestOutline, fetchBatch = requestBatch) {
   const side = signal<OutlineSide>('after');
   /** One file's outline, or one outline grouped by the files shown as cards (GB2-T8EFA6). */
   const scope = signal<'file' | 'cards'>('file');
@@ -102,12 +110,14 @@ export function createSymbolOutline(fetchOutline = request) {
   const collapsed = signal<ReadonlySet<string>>(new Set());
   let sequence = 0;
   let loaded = '';
+  let pending: AbortController | undefined;
 
   /** Loads the outline for the selection and side; the same selection, revision and side is served from memory. */
   async function load(selection: Selection, wanted: OutlineSide) {
     const key = JSON.stringify([selection.source, selection.index, selection.path, selection.revision, wanted]);
     if (key === loaded && result.value !== null) return;
     const request = ++sequence;
+    pending?.abort();
     loaded = '';
     loading.value = true;
     error.value = '';
@@ -125,31 +135,33 @@ export function createSymbolOutline(fetchOutline = request) {
     }
   }
 
-  /**
-   * Loads every card's outline on `wanted`, or its only side. Files without definitions support are not asked, and a
-   * file with nothing to outline has no group. The same files, revisions and side are served from memory.
-   */
-  async function loadCards(selections: readonly CardSelection[], wanted: OutlineSide) {
-    const asked = selections
-      .filter(({ path }) => supportsDefinitions(path))
-      .map(({ status, ...selection }) => ({ selection, side: outlineSide(status, wanted) }));
-    const key = JSON.stringify(
-      asked.map(({ selection: { source, index, path, revision }, side: chosen }) => [
-        source,
-        index,
-        path,
-        revision,
-        chosen,
-      ]),
-    );
-    if (key === loaded && groups.value !== null) return;
+  /** Load declarations for the selection without fetching card contents. */
+  async function loadCards(selections: readonly CardSelection[], wanted: OutlineSide, refresh = false) {
+    const source = selections[0]?.source;
+    const files = selections
+      .filter(
+        ({ path, previousPath }) =>
+          supportsDefinitions(path) || (previousPath !== undefined && supportsDefinitions(previousPath)),
+      )
+      .map(({ index, path, status }) => ({ index, path, side: outlineSide(status, wanted) }));
+    const key = JSON.stringify([source, files]);
+    if (!refresh && key === loaded && groups.peek() !== null) return;
     const request = ++sequence;
+    pending?.abort();
+    pending = new AbortController();
+    const { signal: abort } = pending;
     loaded = '';
     loading.value = true;
     error.value = '';
     groups.value = null;
     try {
-      const results = await Promise.all(asked.map(({ selection, side: chosen }) => fetchOutline(selection, chosen)));
+      const results: Result[] = [];
+      if (source !== undefined) {
+        for (let start = 0; start < files.length; start += OUTLINE_BATCH_LIMIT) {
+          abort.throwIfAborted();
+          results.push(...(await fetchBatch(source, files.slice(start, start + OUTLINE_BATCH_LIMIT), abort)));
+        }
+      }
       if (sequence !== request) return;
       groups.value = results.flatMap((found) =>
         found.status === 'found' && found.symbols.length > 0
@@ -165,16 +177,17 @@ export function createSymbolOutline(fetchOutline = request) {
     }
   }
 
-  /** The destination a chosen declaration reveals: the displayed version of the file at the declaration's line. */
-  function destination(symbol: OutlineSymbol, file?: OutlineFile): Definition | undefined {
+  /** The destination of a declaration in the single-file outline. */
+  function destination(symbol: OutlineSymbol): Definition | undefined {
     const current = result.value;
-    const shown = file ?? (current?.status === 'found' ? current.file : undefined);
-    if (shown === undefined) return undefined;
-    return { ...shown, diff_revision: shown.diff_revision, line: symbol.line };
+    if (current?.status !== 'found') return undefined;
+    return { ...current.file, line: symbol.line };
   }
 
   function reset() {
     sequence++;
+    pending?.abort();
+    pending = undefined;
     loaded = '';
     side.value = 'after';
     scope.value = 'file';

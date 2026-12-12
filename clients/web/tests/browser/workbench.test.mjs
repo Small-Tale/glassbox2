@@ -7277,6 +7277,81 @@ test(
   },
 );
 
+test('GB2-5WBQE7 outlines a distant card without loading it until chosen', { timeout: 90_000 }, async () => {
+  await withWorkbench(async (page, url, { repo }) => {
+    const folder = join(dirname(repo), 'All Selected Outlines');
+    await mkdir(folder);
+    const git = (...args) =>
+      execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: folder, windowsHide: true });
+    git('init', '-q', '--initial-branch=review');
+    const filler = Array.from({ length: 54 }, (_, index) => `file-${String(index).padStart(2, '0')}.txt`);
+    const baseline = Array.from({ length: 60 }, (_, index) => `before line ${index}`).join('\n') + '\n';
+    for (const path of filler) await writeFile(join(folder, path), baseline);
+    await writeFile(join(folder, 'tail.ts'), 'export function earliest() {}\n');
+    git('add', '.');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'initial');
+    for (const path of filler) await writeFile(join(folder, path), baseline.replaceAll('before', 'after'));
+    await writeFile(join(folder, 'tail.ts'), 'export function latest() {}\n');
+
+    await page.goto(url);
+    await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(folder);
+    await page.getByRole('button', { name: 'Open Comparison', exact: true }).click();
+    await page.getByRole('treeitem', { name: /tail\.ts/u }).click();
+    await page.getByRole('treeitem', { name: /file-00\.txt/u }).click({ modifiers: ['Shift'] });
+
+    const comparison = page.getByRole('region', { name: `${filler.length + 1} Selected Files`, exact: true });
+    await comparison.getByText('after line 0', { exact: true }).first().waitFor();
+    const card = comparison.getByRole('region', { name: 'tail.ts', exact: true });
+    assert.equal(await card.count(), 0);
+    let lateDiffs = 0;
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/v1/review/file' && request.postDataJSON()?.path === 'tail.ts')
+        lateDiffs++;
+    });
+
+    await page.getByRole('button', { name: 'Symbol Outline', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Symbol Outline', exact: true });
+    const latest = dialog.getByRole('treeitem', { name: /latest/u });
+    await latest.waitFor();
+    await dialog.getByRole('button', { name: 'Before', exact: true }).click();
+    await dialog.getByRole('treeitem', { name: /earliest/u }).waitFor();
+    await dialog.getByRole('button', { name: 'After', exact: true }).click();
+    await latest.waitFor();
+    assert.equal(lateDiffs, 0);
+    assert.equal(await card.count(), 0);
+    for (const width of [1440, 940, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const box = await dialog.boundingBox();
+      assert(box !== null && box.width > 0 && box.x >= 0 && box.x + box.width <= width);
+      await capture(page, `GB2-5WBQE7-outline-${width}`);
+    }
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForFunction(() => matchMedia('(prefers-color-scheme: dark)').matches);
+    await capture(page, 'GB2-5WBQE7-outline-dark-1440');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(() => matchMedia('(prefers-color-scheme: light)').matches);
+    await latest.click();
+    await dialog.waitFor({ state: 'hidden' });
+    const cursor = card.locator('.diff-cell[data-cursor][data-after-line="1"]');
+    await cursor.waitFor();
+    await comparison.getByText('Loading File…', { exact: true }).first().waitFor({ state: 'hidden' });
+    await page.waitForFunction(
+      (element) => {
+        if (element !== document.activeElement) return false;
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return element.contains(hit);
+      },
+      await cursor.elementHandle(),
+    );
+    await comparison.getByRole('button', { name: 'Show More Files', exact: true }).waitFor({ state: 'attached' });
+    assert.equal(lateDiffs, 1);
+    assert.equal(await comparison.count(), 1, 'revealing the card preserves the multi-file selection');
+    await capture(page, 'GB2-5WBQE7-revealed-1440');
+  });
+});
+
 // GB2-T8EFA6: while several files show as cards, Symbol Outline lists their declarations grouped by file, and a
 // chosen one is shown in its card on the chosen side; one outside the card's lines opens its file alone.
 test(

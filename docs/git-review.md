@@ -172,7 +172,7 @@ file's diff in the comparison's layout and wrap settings, which the toolbar
 keeps (Side by Side, Inline, Wrap, Settings). The analysis tools and Diagram act
 on one file and are not offered here (`GB2-8S4R03` plans them per card).
 
-Symbol Outline lists the declarations of every loaded text card in one tree
+Symbol Outline lists declarations for every supported selected file in one tree, including cards that have yet to render
 grouped by file, in list order (`GB2-T8EFA6`). A file whose language has no
 declarations support, or that has none, has no group. The Before and After switch
 applies to every file, and an added or deleted file keeps its only side. The
@@ -180,6 +180,7 @@ filter runs across all files. Choosing a declaration that a card's lines show
 marks that line in its card and puts the line cursor on it, rendering the row
 first in a long card. A declaration outside the card's changed lines opens its
 file alone at the declaration, as the one-file outline does.
+Choosing a declaration in an unrendered card loads that card before revealing its line. Use **Show More Files** to fill the gap above the revealed card without displacing the declaration automatically (GB2-5WBQE7).
 
 Find runs through every rendered text card in list order (`GB2-K06SPH`). Its
 readout counts the matches across all of them ("3 of 12"), and Enter, Shift+Enter

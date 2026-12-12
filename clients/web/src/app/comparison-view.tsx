@@ -98,10 +98,16 @@ export function createComparisonView({
           kind: 'files',
           readout: countReadout(found.query, found.total, found.current),
           matches: found.total,
-          // GB2-T8EFA6: one outline grouped by file, for the loaded cards whose language has declarations.
+          // GB2-5WBQE7: the outline covers the selected files even before their cards have loaded.
           symbolsAvailable:
             source.activeSource.value?.kind === 'git' &&
-            cards.textCards().some(({ path }) => supportsDefinitions(path)),
+            cards
+              .targets()
+              .some(
+                ({ file }) =>
+                  supportsDefinitions(file.path) ||
+                  (file.previous_path !== null && supportsDefinitions(file.previous_path)),
+              ),
         } as ComparisonToolbarContent,
         snapshot: false,
         files,
@@ -269,7 +275,7 @@ export function createComparisonView({
         const file = index === undefined ? undefined : review.files[index];
         const visible =
           cardTargets.length > 0
-            ? cardTargets.slice(0, cards.shown.value)
+            ? cards.visibleTargets(cardTargets)
             : index !== undefined && file !== undefined
               ? [{ index, file }]
               : [];

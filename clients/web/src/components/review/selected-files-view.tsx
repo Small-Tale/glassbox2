@@ -125,10 +125,16 @@ export function SelectedFilesView({
   renderPreview?: (target: CardTarget) => SafeHtml;
 }) {
   const targets = cards.targets();
-  const shown = targets.slice(0, cards.shown.value);
+  const limit = cards.shown.value;
+  const shown = cards.visibleTargets(targets);
+  const more = (
+    <div data-key="selected-files-more" data-selected-files-more={id}>
+      <Button action={`${id}:more`}>Show More Files</Button>
+    </div>
+  );
   return (
     <div class="selected-files-view" id={id} aria-label={`${targets.length} Selected Files`} role="region">
-      {shown.map((target) => {
+      {shown.map((target, position) => {
         const { file } = target;
         const content = cards.content(target);
         const preview = cards.diagram(target);
@@ -140,64 +146,66 @@ export function SelectedFilesView({
             ? statusLabels[file.status]
             : `${statusLabels[file.status]} from ${file.previous_path}`;
         return (
-          <ContentItem
-            appearance="surface"
-            frame="framed"
-            ariaLabel={file.path}
-            rootAttributes={{ 'data-selected-file': String(target.index) }}
-          >
-            <Row hAlign="space-between" vAlign="middle" wrap={false}>
-              <Text variant="h2" size="medium" weight="strong" flush wrap="truncate" truncate="middle">
-                {file.path}
+          <>
+            {position === limit && limit + 1 < targets.length ? more : null}
+            <ContentItem
+              appearance="surface"
+              frame="framed"
+              ariaLabel={file.path}
+              rootAttributes={{
+                'data-key': `card:${target.index}:${file.path}`,
+                'data-selected-file': String(target.index),
+              }}
+            >
+              <Row hAlign="space-between" vAlign="middle" wrap={false}>
+                <Text variant="h2" size="medium" weight="strong" flush wrap="truncate" truncate="middle">
+                  {file.path}
+                </Text>
+                {hasDiagram ? (
+                  <ToolbarControlGroup label="Diagram View" content="icon">
+                    <ToolbarButton
+                      action={`${id}:diagram`}
+                      disabled={preview?.kind === 'pending'}
+                      pressed={diagramShown}
+                      ariaLabel={diagramLabel}
+                      title={preview?.kind === 'pending' ? 'Rendering diagram…' : diagramLabel}
+                      icon={
+                        diagramShown ? (
+                          <LucideIcon icon={Code} name="code" />
+                        ) : (
+                          <LucideIcon icon={Workflow} name="workflow" />
+                        )
+                      }
+                    />
+                  </ToolbarControlGroup>
+                ) : null}
+              </Row>
+              <Text tone="quiet" size="compact" flush>
+                {status}
               </Text>
-              {hasDiagram ? (
-                <ToolbarControlGroup label="Diagram View" content="icon">
-                  <ToolbarButton
-                    action={`${id}:diagram`}
-                    disabled={preview?.kind === 'pending'}
-                    pressed={diagramShown}
-                    ariaLabel={diagramLabel}
-                    title={preview?.kind === 'pending' ? 'Rendering diagram…' : diagramLabel}
-                    icon={
-                      diagramShown ? (
-                        <LucideIcon icon={Code} name="code" />
-                      ) : (
-                        <LucideIcon icon={Workflow} name="workflow" />
-                      )
-                    }
-                  />
-                </ToolbarControlGroup>
+              {analysis !== undefined && content.kind === 'text' ? (
+                <AnalysisContext
+                  id={`${id}:guidance`}
+                  state={analysis}
+                  selection={{ path: file.path, revision: content.revision }}
+                  cardStep={cards.guidanceStep(target)}
+                />
               ) : null}
-            </Row>
-            <Text tone="quiet" size="compact" flush>
-              {status}
-            </Text>
-            {analysis !== undefined && content.kind === 'text' ? (
-              <AnalysisContext
-                id={`${id}:guidance`}
-                state={analysis}
-                selection={{ path: file.path, revision: content.revision }}
-                cardStep={cards.guidanceStep(target)}
-              />
-            ) : null}
-            {preview?.kind === 'pending' ? (
-              <Text role="status" flush>
-                Rendering diagram…
-              </Text>
-            ) : null}
-            {preview?.kind === 'unavailable' ? (
-              <StateBanner tone="warning" title="Diagram Preview Unavailable" />
-            ) : null}
-            {renderPreview?.(target)}
-            {body(id, target, content, text, cards, discussion, find?.get(file.path))}
-          </ContentItem>
+              {preview?.kind === 'pending' ? (
+                <Text role="status" flush>
+                  Rendering diagram…
+                </Text>
+              ) : null}
+              {preview?.kind === 'unavailable' ? (
+                <StateBanner tone="warning" title="Diagram Preview Unavailable" />
+              ) : null}
+              {renderPreview?.(target)}
+              {body(id, target, content, text, cards, discussion, find?.get(file.path))}
+            </ContentItem>
+          </>
         );
       })}
-      {shown.length < targets.length ? (
-        <div data-selected-files-more={id}>
-          <Button action={`${id}:more`}>Show More Files</Button>
-        </div>
-      ) : null}
+      {shown.length === limit && shown.length < targets.length ? more : null}
     </div>
   );
 }
@@ -216,16 +224,17 @@ export function wireSelectedFilesView(root: HTMLElement, id: string, cards: Sele
     }
     return null;
   };
+  const hasDetachedCard = () => cards.visibleTargets().length > cards.shown.peek();
   const check = () => {
     frame = 0;
     const more = root.querySelector(`[data-selected-files-more="${CSS.escape(id)}"]`);
     // Observe afresh after each render: a new observation reports at once, even for the same element.
     observer?.disconnect();
     observer = undefined;
-    if (more === null) return;
+    if (more === null || hasDetachedCard()) return;
     observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some(({ isIntersecting }) => isIntersecting)) cards.more();
+        if (!hasDetachedCard() && entries.some(({ isIntersecting }) => isIntersecting)) cards.more();
       },
       { root: scroller(more), rootMargin: '100% 0px' },
     );
@@ -235,14 +244,15 @@ export function wireSelectedFilesView(root: HTMLElement, id: string, cards: Sele
     if (frame === 0) frame = requestAnimationFrame(check);
   };
   const stopEffect = effect(() => {
-    // Rendering more cards, or their content, replaces the end of the list.
-    if (cards.shown.value >= 0 && cards.contents.value.size >= 0) schedule();
+    // A distant card temporarily uses the explicit Show More Files control so inserting
+    // cards above it cannot scroll the revealed declaration out of the viewport.
+    if (cards.visibleTargets().length >= 0 && cards.contents.value.size >= 0) schedule();
   });
   // Each image card's Focus buttons and zoom act on that card alone; region comments stay in the one-file view.
   const media = new Map<string, () => void>();
   const stopMedia = effect(() => {
     const live = new Set<string>();
-    for (const target of cards.targets()) {
+    for (const target of cards.visibleTargets()) {
       const content = cards.content(target);
       const preview = cards.diagram(target);
       if (content.kind !== 'media' && !(preview?.kind === 'ready' && preview.shown)) continue;
@@ -260,7 +270,7 @@ export function wireSelectedFilesView(root: HTMLElement, id: string, cards: Sele
   const rows = new Map<number, { window: TextDiffState['window']; stop: () => void }>();
   const stopRows = effect(() => {
     const live = new Set<number>();
-    for (const target of cards.targets()) {
+    for (const target of cards.visibleTargets()) {
       const content = cards.content(target);
       if (content.kind !== 'text') continue;
       // Split rows never outnumber lines, so a diff with fewer lines and headers stays whole.

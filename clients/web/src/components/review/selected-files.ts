@@ -64,6 +64,8 @@ export function createSelectedFiles(
   // Each long card keeps its own window of rendered rows (GB2-2N5PPJ).
   const windows = new Map<string, CardWindow>();
   const shown = signal(FIRST_CARDS);
+  const extra = signal<number | null>(null);
+  const loads = new Map<string, Promise<void>>();
   /** GB2-T8EFA6: the declaration Symbol Outline last showed in a card, marked there until the cards change. */
   const declaration = signal<Definition | null>(null);
   let controller = new AbortController();
@@ -71,10 +73,17 @@ export function createSelectedFiles(
 
   const cardKey = ({ index, file }: CardTarget) => `${index}:${file.path}`;
 
+  function visibleTargets(targets = cardTargets(state), limit = shown.value, extraIndex = extra.value) {
+    const visible = targets.slice(0, limit);
+    const revealed = targets.find((target, position) => position >= limit && target.index === extraIndex);
+    if (revealed !== undefined) visible.push(revealed);
+    return visible;
+  }
+
   function loadShown() {
     const source = state.activeSource.peek();
     if (source === null) return;
-    const targets = cardTargets(state).slice(0, shown.peek());
+    const targets = visibleTargets(cardTargets(state), shown.peek(), extra.peek());
     const missing = targets.filter((target) => !contents.peek().has(cardKey(target)));
     if (missing.length === 0) return;
     const next = new Map(contents.peek());
@@ -83,7 +92,8 @@ export function createSelectedFiles(
     const { signal: abort } = controller;
     for (const target of missing) {
       const selection = { source, index: target.index, path: target.file.path };
-      void load(selection, abort)
+      const id = cardKey(target);
+      const pending = load(selection, abort)
         .then(async (content): Promise<CardContent> => {
           if (content.kind !== 'media') return content;
           const [before, after] = await Promise.allSettled([
@@ -109,8 +119,28 @@ export function createSelectedFiles(
               abort,
             );
           },
-        );
+        )
+        .finally(() => {
+          if (loads.get(id) === pending) loads.delete(id);
+        });
+      loads.set(id, pending);
     }
+  }
+
+  /** Render the chosen card while leaving the intervening cards in their lazy batches. */
+  async function revealContent(target: CardTarget) {
+    const position = cardTargets(state).findIndex(({ index }) => index === target.index);
+    if (position < 0) return undefined;
+    const abort = controller.signal;
+    if (position >= shown.peek()) extra.value = target.index;
+    loadShown();
+    await loads.get(cardKey(target));
+    if (abort.aborted) return undefined;
+    const preview = diagrams.peek().get(cardKey(target));
+    if (preview?.kind === 'ready' && preview.shown) {
+      diagrams.value = new Map(diagrams.peek()).set(cardKey(target), { ...preview, shown: false });
+    }
+    return { content: content(target), abort };
   }
 
   function settle(target: CardTarget, content: CardContent, abort: AbortSignal) {
@@ -145,8 +175,10 @@ export function createSelectedFiles(
       key = next;
       controller.abort();
       controller = new AbortController();
+      loads.clear();
       resetCardTools();
       shown.value = FIRST_CARDS;
+      extra.value = null;
       declaration.value = null;
       // Loads that were stopped are dropped so they start again when needed.
       const kept = new Map<string, CardContent>();
@@ -171,6 +203,8 @@ export function createSelectedFiles(
     return () => {
       stop();
       controller.abort();
+      loads.clear();
+      extra.value = null;
       for (const [id, content] of contents.peek()) drop(id, content);
       contents.value = new Map();
       resetCardTools();
@@ -248,20 +282,20 @@ export function createSelectedFiles(
 
   /** GB2-K06SPH: the rendered cards whose text has loaded, in list order, for Find. */
   function textCards() {
-    return cardTargets(state)
-      .slice(0, shown.value)
-      .flatMap((target) => {
-        const loaded = content(target);
-        const preview = diagram(target);
-        if (preview?.kind === 'ready' && preview.shown) return [];
-        return loaded.kind === 'text' ? [{ path: target.file.path, hunks: loaded.hunks }] : [];
-      });
+    return visibleTargets().flatMap((target) => {
+      const loaded = content(target);
+      const preview = diagram(target);
+      if (preview?.kind === 'ready' && preview.shown) return [];
+      return loaded.kind === 'text' ? [{ path: target.file.path, hunks: loaded.hunks }] : [];
+    });
   }
 
   return {
     textCards,
     contents,
     shown,
+    visibleTargets,
+    revealContent,
     declaration,
     more,
     watch: watching,

@@ -49,7 +49,7 @@ listed. A filter keeps matching declarations with their containers, and a matchi
 Choosing a row, with the pointer or with Arrow keys and Enter, closes the dialog and reveals the declaration the
 same way a definition jump does: highlighted in the diff when that line is on screen, otherwise as a read-only
 source excerpt, with the same back and forward history.
-While several files show as cards, the outline groups every card's declarations by file; see
+While several files show as cards, the outline groups every supported selected file's declarations, including unrendered cards; see
 [several files in the comparison](git-review.md#several-files-in-the-comparison-gb2-nxf851) (`GB2-T8EFA6`).
 
 Dismiss the outline with the Close button in its header or with Escape.
@@ -72,8 +72,8 @@ check the object type and size before fetching bytes, using one Git process
 per requested side. This endpoint gives the grouped outline declarations
 without transferring file bodies. The single-file outline still accepts a
 displayed diff revision and returns source text for declaration navigation.
-The Workbench integration for cards beyond the rendered set is tracked by
-GB2-5WBQE7. See the [local batch benchmark](benchmarks/2026-12-12-grouped-symbol-outline.md).
+Choosing a result loads its card and verifies the source revision against the
+single-file outline before revealing the declaration (GB2-5WBQE7). See the [local batch benchmark](benchmarks/2026-12-12-grouped-symbol-outline.md).
 
 AI discussions can link to source on the note's Git side (`HS2-VES1BF`).
 An observation can include numbered references such as `[initialization](0)`
