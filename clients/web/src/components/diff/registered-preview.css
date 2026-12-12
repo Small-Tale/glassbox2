@@ -1,0 +1,6 @@
+.registered-preview__document {
+  display: block;
+  inline-size: 100%;
+  block-size: clamp(15rem, 42vh, 28rem);
+  border: 0;
+}

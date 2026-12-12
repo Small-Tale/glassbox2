@@ -4,8 +4,8 @@
 
 The scope decision in `GB2-SFTETH` covers any associated file type, including
 UTF-8 text and binary files. A renderer plugin can turn a file into an image
-preview (SVG or a supported raster format). Isolated HTML presentation is
-planned. Glassbox associates each file type with one installed renderer plugin. A person can
+preview (SVG or a supported raster format) or an isolated static HTML document.
+Glassbox associates each file type with one installed renderer plugin. A person can
 choose a different plugin by replacing that association.
 
 The host contract for registered renderers is described below (`GB2-0QZ09Y`).
@@ -20,8 +20,8 @@ An associated discussion attachment includes `plugin_preview: true`. These
 fields are omitted when no plugin applies. The Workbench requests the renderer
 revision and output when a person chooses to show a preview.
 
-`GB2-X6RHMP` supplies the static HTML host contract. `GB2-T6MTGV` tracks its
-isolated Workbench presentation.
+`GB2-X6RHMP` supplies the static HTML host contract. The Workbench displays
+those documents in an isolated preview frame (`GB2-T6MTGV`).
 
 ### Registered image renderer host contract
 
@@ -107,7 +107,8 @@ navigation and remote resource markup and applies its own document styles.
 Both decoded input and sanitized document have a 4 MiB limit. The host rejects
 input with more than 16,384 entity markers (`&`) before parsing. The response
 is JSON with `content_type: "text/html"` and the sanitized `data_base64`.
-The Workbench display must embed the document in a separate sandboxed frame.
+The Workbench displays the document in a frame with no sandbox exceptions.
+The original file view remains available beneath the preview.
 Requests without the HTML opt-in still receive images only and get `422` if a
 renderer attempts to return a document.
 

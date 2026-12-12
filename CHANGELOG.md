@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Organize Plugins settings around installed renderers and explicit file type associations (GB2-EP9QE5, GB2-PV6GH4).
+- Display static HTML renderer previews in isolated Workbench frames (GB2-T6MTGV).
 - Show registered image renderer previews for associated comparison sides and discussion attachments (GB2-TKS6TB).
 - Show risk and guidance results above each comparison card's diff and offer Render Diagram in diagram cards (GB2-8S4R03).
 - Add opt-in static HTML output to the registered renderer host API (GB2-X6RHMP).

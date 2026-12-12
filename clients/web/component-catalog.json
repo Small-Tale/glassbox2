@@ -580,6 +580,9 @@
         "text"
       ],
       "source": "src/components/diff/registered-preview.tsx",
+      "styleSources": [
+        "src/components/diff/registered-preview.css"
+      ],
       "demoSource": "src/ux-demo/demos/diff/registered-preview.tsx",
       "geometry": {
         "margin": "none",

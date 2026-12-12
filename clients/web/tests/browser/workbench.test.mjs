@@ -3991,8 +3991,134 @@ test(
           executable = join(scratch, `preview-fixture${process.platform === 'win32' ? '.exe' : ''}`);
           if (!existsSync(executable)) {
             const fixture = join(root, 'crates', 'glassbox-server', 'tests', 'fixtures', 'image_renderer.rs');
-            execFileSync('rustc', [fixture, '-o', executable], { windowsHide: true });
+            execFileSync('rustc', ['--cfg', 'renderer_fixture_image_only', fixture, '-o', executable], {
+              windowsHide: true,
+            });
           }
+          return {};
+        },
+      },
+    );
+  },
+);
+
+test(
+  'GB2-T6MTGV displays static documents in isolated comparison and attachment frames',
+  { timeout: 90_000 },
+  async () => {
+    let executable;
+    await withWorkbench(
+      async (page, url, { repo }) => {
+        const report = join(repo, 'drawing.report');
+        await writeFile(report, Buffer.from([0, 255, 16]));
+        const git = (...args) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd: repo });
+        git('add', 'drawing.report');
+        git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'add report');
+        await writeFile(report, 'invalid-html');
+        await writeFile(join(repo, 'long.txt'), 'quarterly report');
+
+        const setting = (path, data) => page.request.put(new URL('/api/v1/settings/' + path, url).href, { data });
+        assert(
+          (await setting('renderer-registration/static-report', { name: 'Static Report Fixture', executable })).ok(),
+        );
+        for (const file_type of ['.report', '.txt']) {
+          assert((await setting('renderer-association', { file_type, renderer: 'static-report' })).ok());
+        }
+        let attemptedExternal = 0;
+        await page.route('https://preview.example.invalid/**', (route) => {
+          attemptedExternal += 1;
+          return route.abort();
+        });
+
+        async function assertDocument(surface, title) {
+          const activeUrl = page.url();
+          const selector = `iframe[title="${title}"]`;
+          const frame = surface.locator(selector);
+          await frame.waitFor({ state: 'visible' });
+          assert.equal(await frame.getAttribute('sandbox'), '');
+          assert.equal(await frame.getAttribute('referrerpolicy'), 'no-referrer');
+          const contents = surface.frameLocator(selector);
+          const heading = contents.getByRole('heading', { name: 'Static report', exact: true });
+          assert.equal(await heading.evaluate((element) => element.ownerDocument.defaultView.origin), 'null');
+          await contents.getByRole('table', { name: 'Totals', exact: true }).waitFor();
+          assert.equal(await contents.getByRole('cell', { name: 'North', exact: true }).count(), 1);
+          const graphic = contents.getByRole('img', { name: 'Embedded sample', exact: true });
+          assert(await graphic.evaluate((element) => element.decode().then(() => element.naturalWidth > 0)));
+          await contents.getByAltText('External fixture', { exact: true }).waitFor({ state: 'hidden' });
+          assert.equal(
+            await contents.locator('script, a[href], form, meta[http-equiv="refresh"], [src^="http"]').count(),
+            0,
+          );
+          await contents.getByText('External reference', { exact: true }).click();
+          assert.equal(attemptedExternal, 0);
+          assert.equal(page.context().pages().length, 1);
+          assert.equal(page.url(), activeUrl);
+          return frame;
+        }
+        await page.goto(url);
+        const button = (name) => page.getByRole('button', { name, exact: true });
+        const file = (name) => page.getByRole('treeitem', { name });
+        await page.getByRole('textbox', { name: 'Repository Path', exact: true }).fill(repo);
+        await button('Open Comparison').click();
+        await file(/drawing\.report/u).click();
+        await button('Show Before Plugin Preview').click();
+        const before = await assertDocument(page, 'Before document preview');
+        await button('Show After Plugin Preview').click();
+        await page.getByText('Plugin Preview Unavailable', { exact: true }).waitFor();
+        await before.waitFor({ state: 'visible' });
+        await page.getByText('Binary File Changed', { exact: true }).waitFor();
+
+        await file(/long\.txt/u).click({ modifiers: ['ControlOrMeta'] });
+        const card = page.getByRole('region', { name: 'long.txt', exact: true });
+        await card.getByRole('button', { name: 'Show After Plugin Preview', exact: true }).click();
+        const textDocument = await assertDocument(card, 'After document preview');
+        await card.getByText('quarterly report', { exact: true }).waitFor();
+        for (const width of [1440, 940, 390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForFunction((viewport) => {
+            const main = document.querySelector('[data-workbench-main]')?.getBoundingClientRect();
+            if (main === undefined) return false;
+            if (viewport === 390) return main.left < 1 && main.right > viewport - 1;
+            if (viewport === 940) return main.left > 200 && main.right > viewport - 1;
+            return main.left > 200 && main.right < viewport - 250;
+          }, width);
+          const bounds = await textDocument.boundingBox();
+          assert(bounds !== null && bounds.width > 0 && bounds.x >= 0 && bounds.x + bounds.width <= width);
+          await capture(page, `GB2-T6MTGV-static-document-${width}`);
+        }
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await capture(page, 'GB2-T6MTGV-static-document-dark-1440');
+        await page.emulateMedia({ colorScheme: 'light' });
+        await card.getByRole('button', { name: 'Hide After Plugin Preview', exact: true }).click();
+        await textDocument.waitFor({ state: 'detached' });
+        await card.getByText('quarterly report', { exact: true }).waitFor();
+
+        await file(/bundle\.ts/u).click();
+        await commentLine(page, 1).click();
+        const inspector = page.getByRole('region', { name: 'Discussion' });
+        await inspector.getByRole('textbox', { name: 'Comment', exact: true }).fill('Synthetic report.');
+        await button('Add Comment').click();
+        await button('Attach to Thread').waitFor();
+        const saved = page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/discussion') && response.request().postDataJSON().operation?.kind === 'attach',
+        );
+        await page.locator('input[type="file"]').setInputFiles({
+          name: 'report.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('quarterly attachment'),
+        });
+        assert((await saved).ok());
+        await button('Show Plugin Preview for report.txt').click();
+        await assertDocument(inspector, 'report.txt document preview');
+        await capture(page, 'GB2-T6MTGV-static-attachment-1440');
+        assert.equal(attemptedExternal, 0);
+      },
+      {
+        environment: ({ scratch }) => {
+          executable = join(scratch, `static-preview-fixture${process.platform === 'win32' ? '.exe' : ''}`);
+          const fixture = join(root, 'crates', 'glassbox-server', 'tests', 'fixtures', 'html_renderer.rs');
+          execFileSync('rustc', [fixture, '-o', executable], { windowsHide: true });
           return {};
         },
       },

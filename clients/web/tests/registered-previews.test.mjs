@@ -26,7 +26,7 @@ test('GB2-TKS6TB sides render independently and reject obsolete results after co
   await setImmediate();
   renders.get('after').resolve(fixture);
   await after;
-  assert.equal(previews.state('after').kind, 'ready');
+  assert.equal(previews.state('after').kind, 'image');
   assert.equal(previews.state('before').kind, 'pending');
   previews.sync(context, targets);
   assert.equal(renders.get('before').abort.aborted, false);
@@ -45,7 +45,7 @@ test('GB2-TKS6TB rejected renderer images keep the preview action retryable', as
     (_target, _abort, revision) => {
       if (revision === undefined) return Promise.resolve({ revision: String(++probes) });
       assert.equal(revision, String(probes));
-      return Promise.resolve(++attempts === 1 ? { ...fixture, content_type: 'text/html' } : fixture);
+      return Promise.resolve(++attempts === 1 ? { ...fixture, content_type: 'application/pdf' } : fixture);
     },
     () => Promise.resolve(),
   );
@@ -55,8 +55,25 @@ test('GB2-TKS6TB rejected renderer images keep the preview action retryable', as
   assert.equal(previews.state('before').kind, 'failed');
   await previews.toggle('before');
   assert.equal(probes, 2);
-  assert.equal(previews.state('before').kind, 'ready');
+  assert.equal(previews.state('before').kind, 'image');
   await previews.toggle('before');
   assert.equal(previews.state('before').kind, 'available');
+  previews.clear();
+});
+
+test('GB2-T6MTGV keeps typed static documents separate from decoded images', async () => {
+  let response = { content_type: 'text/html', data_base64: '/w==' };
+  const previews = createRegisteredPreviews((_target, _abort, revision) =>
+    Promise.resolve(revision === undefined ? { revision: 'fixture' } : response),
+  );
+  previews.sync({}, new Map([['0:after', targets.get('after')]]));
+  await previews.toggle('0:after');
+  assert.equal(previews.state('0:after').kind, 'failed');
+  response = { content_type: 'text/html', data_base64: btoa('<h1>Static report</h1>') };
+  await previews.toggle('0:after');
+  assert.deepEqual(previews.state('0:after'), { kind: 'document', html: '<h1>Static report</h1>' });
+  assert.equal(previews.visible().size, 0);
+  await previews.toggle('0:after');
+  assert.equal(previews.state('0:after').kind, 'available');
   previews.clear();
 });

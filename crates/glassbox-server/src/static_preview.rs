@@ -16,7 +16,7 @@ const DOCUMENT_START: &str = concat!(
     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; ",
     "img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">",
     "<style>html{color-scheme:light dark}body{font-family:system-ui,sans-serif;margin:1rem;overflow-wrap:anywhere}",
-    "img{max-width:100%;height:auto}table{border-collapse:collapse}",
+    "img{max-width:100%;height:auto}img:not([src]){display:none}table{border-collapse:collapse}",
     "th,td{border:1px solid gray;padding:.25em .5em}pre{white-space:pre-wrap}</style>",
     "</head><body>",
 );

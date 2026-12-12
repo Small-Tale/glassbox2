@@ -1,14 +1,19 @@
 import { signal } from 'kerfjs';
 
 import {
-  readPreviewImage,
   readPreviewMetadata,
+  readRenderedPreview,
   type RendererPreviewTarget,
 } from '../../shared/contract/renderer-preview.ts';
 import { createMediaDiffState, type MediaDiffState } from './media-diff-state.ts';
 import type { MediaImage } from './selected-diff.js';
 
-type State = { kind: 'available' } | { kind: 'pending' } | { kind: 'ready'; image: MediaImage } | { kind: 'failed' };
+type State =
+  | { kind: 'available' }
+  | { kind: 'pending' }
+  | { kind: 'image'; image: MediaImage }
+  | { kind: 'document'; html: string }
+  | { kind: 'failed' };
 
 type PreviewEntry = {
   target: RendererPreviewTarget;
@@ -21,7 +26,7 @@ async function request(target: RendererPreviewTarget, signal: AbortSignal, revis
   const response = await fetch('/api/v1/review/renderer-preview', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ target, revision }),
+    body: JSON.stringify({ target, revision, accept_html: revision === undefined ? undefined : true }),
     signal,
   });
   if (!response.ok) throw new Error('Renderer preview unavailable');
@@ -73,7 +78,7 @@ export function createRegisteredPreviews(load = request, decode = decodeImage) {
     if (entry === undefined) return;
     const state = entry.state.peek();
     if (state.kind === 'pending') return;
-    if (state.kind === 'ready') {
+    if (state.kind === 'image' || state.kind === 'document') {
       const viewer = imageViews.get(group(key));
       if (viewer !== undefined) {
         viewer.mode.value = 'split';
@@ -87,14 +92,16 @@ export function createRegisteredPreviews(load = request, decode = decodeImage) {
     try {
       const { revision } = readPreviewMetadata(await load(entry.target, abort));
       abort.throwIfAborted();
-      const image = readPreviewImage(await load(entry.target, abort, revision));
+      const result = readRenderedPreview(await load(entry.target, abort, revision));
       abort.throwIfAborted();
-      await decode(image.url);
+      if (result.kind === 'image') await decode(result.url);
       abort.throwIfAborted();
-      entry.state.value = {
-        kind: 'ready',
-        image: { ...image, revision },
-      };
+      if (result.kind === 'image') {
+        const { url, size, content_type } = result;
+        entry.state.value = { kind: 'image', image: { url, size, content_type, revision } };
+      } else {
+        entry.state.value = result;
+      }
     } catch {
       if (!abort.aborted) entry.state.value = { kind: 'failed' };
     }
@@ -109,7 +116,7 @@ export function createRegisteredPreviews(load = request, decode = decodeImage) {
     visible: () => {
       const visible = new Set<string>();
       for (const [key, entry] of entries.value) {
-        if (entry.state.value.kind === 'ready') visible.add(group(key));
+        if (entry.state.value.kind === 'image') visible.add(group(key));
       }
       return visible;
     },

@@ -20,7 +20,7 @@ fn main() {
         return;
     }
     if request.contains(r#""source_base64":"c3RhdGljLXJlcG9ydA==""#)
-        || (request.contains(r#""accept_html":true"#)
+        || (!cfg!(renderer_fixture_image_only) && request.contains(r#""accept_html":true"#)
             && (request.contains(r#""source_base64":"AP8Q""#)
                 || request.contains(r#""source_base64":"YXR0YWNobWVudC1ub3Rl""#)))
     {

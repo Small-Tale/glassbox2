@@ -1,3 +1,5 @@
+import './registered-preview.css';
+
 import { Button } from '@kerfjs/ui/button';
 import { Row } from '@kerfjs/ui/row';
 import { StateBanner } from '@kerfjs/ui/state-banner';
@@ -26,15 +28,16 @@ export function RegisteredPreview({
     { side: 'after', state: after, name: 'After' },
   ] as const;
   const images = {
-    before: before?.kind === 'ready' ? before.image : null,
-    after: after?.kind === 'ready' ? after.image : null,
+    before: before?.kind === 'image' ? before.image : null,
+    after: after?.kind === 'image' ? after.image : null,
   };
   return (
     <div class="registered-preview" data-key={`${id}:${target}`}>
       <Row wrap controlInsets="trbl">
         {sides.map(({ side, state, name }) => {
           if (state === null) return null;
-          const verb = state.kind === 'ready' ? 'Hide' : state.kind === 'failed' ? 'Retry' : 'Show';
+          const opened = state.kind === 'image' || state.kind === 'document';
+          const verb = opened ? 'Hide' : state.kind === 'failed' ? 'Retry' : 'Show';
           const label = attachment === undefined ? `${verb} ${name} Plugin Preview` : `${verb} Plugin Preview`;
           return (
             <Button
@@ -67,6 +70,24 @@ export function RegisteredPreview({
           showLabels={attachment === undefined}
           flush
         />
+      )}
+      {sides.map(({ side, state, name }) =>
+        state?.kind !== 'document' ? null : (
+          <section data-key={`registered-preview-document-${side}`}>
+            {attachment === undefined ? (
+              <Text weight="strong" flush>
+                {name}
+              </Text>
+            ) : null}
+            <iframe
+              class="registered-preview__document"
+              title={`${attachment ?? name} document preview`}
+              sandbox=""
+              referrerPolicy="no-referrer"
+              srcDoc={state.html}
+            />
+          </section>
+        ),
       )}
     </div>
   );

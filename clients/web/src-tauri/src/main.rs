@@ -41,6 +41,10 @@ fn new_window_navigation(target: &Url, local: &Url) -> Navigation {
 }
 
 fn route_external(target: &Url, local: &Url) -> bool {
+    // GB2-T6MTGV: WebKit applies this policy to the Workbench's sandboxed srcdoc frame too.
+    if target.as_str() == "about:srcdoc" {
+        return true;
+    }
     route(navigation(target, local), target)
 }
 
@@ -147,6 +151,23 @@ mod tests {
 
     fn url(value: &str) -> Url {
         value.parse().unwrap()
+    }
+
+    #[test]
+    fn only_the_inline_preview_document_survives_the_about_navigation_policy() {
+        let local = url("http://127.0.0.1:4100/");
+        assert!(route_external(&url("about:srcdoc"), &local));
+        for blocked in [
+            "about:blank",
+            "about:srcdoc?external",
+            "data:text/html,report",
+        ] {
+            assert!(!route_external(&url(blocked), &local), "{blocked}");
+        }
+        assert_eq!(
+            new_window_navigation(&url("about:srcdoc"), &local),
+            Navigation::Block
+        );
     }
 
     #[test]

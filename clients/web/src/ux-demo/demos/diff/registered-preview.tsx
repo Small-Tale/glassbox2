@@ -14,6 +14,7 @@ const selection = {
 } as const;
 const samples = [
   { name: 'Ready', key: 'ready', attachment: 'report.txt' },
+  { name: 'Static Report', key: 'static' },
   { name: 'No Association', key: 'empty' },
   { name: 'Rendering Preview', key: 'pending' },
   { name: 'Preview Unavailable', key: 'failed' },
@@ -37,6 +38,14 @@ const previews = createRegisteredPreviews((target, abort, revision) => {
     });
   }
   if (target.kind === 'comparison' && target.file.path === 'failed') return Promise.reject(new Error('Unavailable'));
+  if (target.kind === 'comparison' && target.file.path === 'static') {
+    return Promise.resolve({
+      content_type: 'text/html',
+      data_base64: btoa(
+        '<h1>Monthly report</h1><table><tr><th>Region</th><th>Count</th></tr><tr><td>North</td><td>14</td></tr></table>',
+      ),
+    });
+  }
   return Promise.resolve({
     content_type: 'image/svg+xml',
     data_base64: btoa(

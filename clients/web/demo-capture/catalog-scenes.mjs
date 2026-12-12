@@ -18,7 +18,7 @@ const examples = {
     overflow: 'Long Executable Path',
   },
   'registered-preview': {
-    populated: 'Ready',
+    populated: 'Static Report',
     empty: 'No Association',
     loading: 'Rendering Preview',
     error: 'Preview Unavailable',

@@ -2925,7 +2925,8 @@
         "avoidWhen": ["Show the original file or expose direct access to renderer bytes."],
         "uses": ["button", "media-diff-view", "row", "state-banner", "text"],
         "demoSource": "src/ux-demo/demos/diff/registered-preview.tsx",
-        "documentation": "../../docs/content-plugins.md"
+        "documentation": "../../docs/content-plugins.md",
+        "styleSources": ["src/components/diff/registered-preview.css"]
       }
     },
     {
