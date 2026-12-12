@@ -12,6 +12,7 @@
 - Add a batched Git source endpoint for the grouped Symbol Outline (GB2-7NHBMA).
 - Offer Symbol Outline across multi-file comparison cards, grouped by file, and show a chosen declaration in its card (GB2-T8EFA6).
 - Move the diff line cursor to the first or last line with Home and End, including in long diffs (GB2-TXVC77).
+- Upgrade Kerf to 5.0.0-beta.160 so reopened dialogs finish animating and backward text selections survive rerenders (GB2-25PZVT).
 - Upgrade Kerf to 5.0.0-beta.159: settings section headings sit closer to their rows, and Safari keeps Tab inside narrow overlay rails (GB2-YF2W1P).
 - Find across every multi-file comparison card, with one count and stepping from card to card (GB2-K06SPH).
 - Show threads under their lines in multi-file comparison cards, and comment on a card's line by clicking it or with the line cursor (GB2-N7C83S).
